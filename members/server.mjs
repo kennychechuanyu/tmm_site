@@ -1,0 +1,135 @@
+import { isIP } from 'node:net'
+import { authentication, identity, authActions, protectAuth } from './auth.mjs'
+import { check, digest, limit, MemberError, queries, transaction } from './core.mjs'
+import { peopleActions } from './people.mjs'
+import { activityActions } from './activities.mjs'
+import { communityActions } from './community.mjs'
+import { recognitionActions } from './recognition.mjs'
+
+const actions = {
+  ...authActions,
+  ...peopleActions,
+  ...activityActions,
+  ...recognitionActions,
+  ...communityActions,
+}
+const publicReads = new Set(['state', 'directory', 'person', 'activity', 'artwork', 'verify', 'verifyLink'])
+const maxBytes = 810000
+
+async function payload(req) {
+  check(Number(req.headers['content-length'] || 0) <= maxBytes, 'Request too large.', 413)
+  if (req.body !== undefined) {
+    const body = typeof req.body === 'string' ? req.body : JSON.stringify(req.body)
+    check(Buffer.byteLength(body) <= maxBytes, 'Request too large.', 413)
+    return JSON.parse(body)
+  }
+  const chunks = []
+  let length = 0
+  for await (const chunk of req) {
+    length += chunk.length
+    check(length <= maxBytes, 'Request too large.', 413)
+    chunks.push(chunk)
+  }
+  return JSON.parse(Buffer.concat(chunks).toString())
+}
+
+export function endpoint(config) {
+  const { pool, secret, origin, local = false } = config
+  const auth = authentication(config)
+  const host = new URL(origin).host
+  return async function handle(req, res) {
+    res.setHeader('Cache-Control', 'private, no-store, max-age=0')
+    res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'")
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('Content-Type', 'application/json; charset=utf-8')
+    res.setHeader('Referrer-Policy', 'no-referrer')
+    try {
+      check(req.method === 'POST', 'Use POST.', 405)
+      check(req.headers.host === host && req.headers.origin === origin)
+      check(!req.headers['sec-fetch-site'] || req.headers['sec-fetch-site'] === 'same-origin')
+      check(req.headers['content-type']?.split(';')[0] === 'application/json', 'Use JSON.', 415)
+      const ip = local ? req.socket.remoteAddress : req.headers['x-vercel-forwarded-for']
+      check(isIP(ip))
+      const input = await payload(req).catch((err) => {
+        if (err instanceof MemberError) throw err
+        throw new MemberError(400, 'Invalid request.')
+      })
+      const key = input?.action
+      check(typeof key === 'string' && Object.hasOwn(actions, key), 'Unknown action.', 400)
+      delete input.action
+      const result = actions[key].schema.safeParse(input)
+      check(result.success, 'Please check the required fields, formats and lengths.', 400)
+      await limit(pool, secret, 'traffic', ip, 300, 60)
+      const headers = new Headers({
+        origin,
+        'content-type': 'application/json',
+        'x-forwarded-for': ip,
+        cookie: req.headers.cookie || '',
+      })
+      const ctx = { ...config, local, auth, ...queries(pool), ip, headers, cookies: [], after: [] }
+      Object.assign(ctx, await identity(ctx, headers))
+      // Prevent a form left open in one tab from acting on another tab's newer session.
+      // This marker is a consistency check only. Authorization always uses the cookie and database.
+      if (ctx.user) ctx.view = digest(secret, 'session-view', ctx.session.id)
+      if (req.headers['x-tmm-view'] !== undefined) {
+        check(ctx.user && ctx.view === req.headers['x-tmm-view'], 'Sign in again.', 401)
+      }
+      let response
+      if (Object.hasOwn(authActions, key)) {
+        await protectAuth(ctx, key, result.data)
+        response = await actions[key].handle(ctx, result.data)
+      } else {
+        check(ctx.user || publicReads.has(key), 'Sign in to continue.', 401)
+        response = await transaction(pool, async (db) => {
+          const c = { ...ctx, ...db, staff: false }
+          if (c.user) {
+            // Pin the account and re-check the session, roles and membership on each operation.
+            const valid = await c.one(
+              `SELECT u.id FROM "user" u JOIN session s ON s."userId"=u.id
+              WHERE u.id=$1 AND s.id=$2 AND s."expiresAt">now() AND u."emailVerified" AND u.email=$3
+              AND (NOT coalesce(u."twoFactorEnabled",false) OR EXISTS (SELECT 1 FROM strong_session WHERE id=s.id))
+              FOR UPDATE OF u`,
+              c.user.id,
+              c.session.id,
+              c.user.email,
+            )
+            check(valid, 'Sign in again.', 401)
+            c.me = await c.one('SELECT * FROM person WHERE account=$1 FOR UPDATE', c.user.id)
+            c.staff = !!(
+              c.me?.status === 'member' &&
+              c.strong &&
+              (await c.one('SELECT 1 FROM staff WHERE person=$1', c.me.id))
+            )
+          }
+          c.audit = (action, target) =>
+            c.one('INSERT INTO audit(actor,action,target) VALUES($1,$2,$3)', c.me?.id, action, target)
+          return actions[key].handle(c, result.data)
+        })
+      }
+      for (const deliver of ctx.after) {
+        try {
+          await deliver()
+        } catch {
+          throw new MemberError(503, 'Delivery failed. Check mail settings and reissue the invitation.')
+        }
+      }
+      if (ctx.cookies.length) res.setHeader('Set-Cookie', ctx.cookies)
+      res.end(JSON.stringify(response))
+    } catch (error) {
+      const known = error instanceof MemberError
+      const conflict = error.code === '23505'
+      if (!known && !conflict && config.debug)
+        console.error(error.code || error.name, error.stack?.split('\n').slice(1, 4))
+      res.statusCode = known ? error.status : conflict ? 409 : 500
+      res.end(
+        JSON.stringify({
+          error: known
+            ? error.message
+            : conflict
+              ? 'This entry already exists.'
+              : 'Unable to complete this request. Try again later.',
+        }),
+      )
+    }
+  }
+}

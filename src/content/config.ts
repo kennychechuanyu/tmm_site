@@ -1,11 +1,13 @@
-import { defineCollection, z } from "astro:content";
+import { defineCollection } from "astro:content";
+import { z } from "astro/zod";
+import { glob } from "astro/loaders";
 
 const news = defineCollection({
-  type: "content",
+  loader: glob({ pattern: "**/*.md", base: "./src/content/news" }),
   schema: z.object({
     title: z.string(),
     description: z.string(),
-    date: z.date(),
+    date: z.coerce.date(),
     author: z.string().optional(),
     type: z.enum(["meeting-notes", "announcement", "update"]).default("update"),
     featured: z.boolean().default(false),
@@ -30,12 +32,12 @@ const personSchema = z.object({
 });
 
 const events = defineCollection({
-  type: "content",
+  loader: glob({ pattern: "**/*.md", base: "./src/content/events" }),
   schema: z.object({
     title: z.string(),
     description: z.string(),
-    date: z.date().optional(),
-    endDate: z.date().optional(),
+    date: z.coerce.date().optional(),
+    endDate: z.coerce.date().optional(),
     location: z.string(),
     type: z.enum(["conference", "workshop", "webinar", "meetup"]),
     featured: z.boolean().default(false),
@@ -82,14 +84,14 @@ const events = defineCollection({
 });
 
 const resources = defineCollection({
-  type: "content",
+  loader: glob({ pattern: "**/*.md", base: "./src/content/resources" }),
   schema: z.object({
     title: z.string(),
     description: z.string(),
     type: z.enum(["tutorial", "paper", "software", "dataset", "slides", "video", "other"]),
     author: z.string().optional(),
     url: z.string().url().optional(),
-    date: z.date().optional(),
+    date: z.coerce.date().optional(),
   }),
 });
 

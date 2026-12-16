@@ -1,0 +1,321 @@
+import { html, app, api, act, heading, frame, render, nothing, note, date } from './ui.js'
+import { login, connect, settings, privacy } from './account.js'
+import { profile } from './profile.js'
+import {
+  records,
+  directory,
+  certificate,
+  loadArt,
+  roles,
+  statement,
+  badge,
+  series,
+  status,
+} from './records.js'
+import { activities, activity, manage } from './events.js'
+import { board, queue } from './community.js'
+
+function portrait(me) {
+  const initials = me.name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((s) => s[0])
+    .join('')
+    .toUpperCase()
+  return html`<div class="portrait-frame" aria-hidden="true">
+    <svg viewBox="0 0 500 260" fill="none" stroke="currentColor">
+      <g stroke-opacity=".5">
+        <circle cx="296" cy="130" r="115"/><circle cx="296" cy="130" r="121" stroke-dasharray="1 5"/>
+        <circle cx="296" cy="130" r="169"/><circle cx="296" cy="130" r="230"/>
+        <path d="M-20 174Q50 190 135 118T296 130T520 86 M2 63C164 10 203 245 335 190S420 42 530 64" />
+        <path d="M26 130H505M296 -2V262M110 32L432 231M132 229L485 21" stroke-dasharray="3 5"/>
+        <path d="M66 130L159 32 296 130 444 209 486 35M159 32L296 130 173 245 66 130" />
+      </g>
+      <g fill="#e1c282" stroke="none"><circle cx="66" cy="130" r="4"/><circle cx="159" cy="32" r="5"/>
+        <circle cx="444" cy="209" r="4"/><circle cx="173" cy="245" r="4"/><circle cx="486" cy="35" r="4"/></g>
+    </svg>
+    ${me.photo ? html`<img class="portrait" src=${me.photo} alt="">` : html`<span class="portrait initials">${initials}</span>`}
+  </div>`
+}
+async function overview() {
+  const { me } = app.state
+  const [{ records }, { events }] = await Promise.all([api('records'), api('calendar')])
+  const offers = records.filter((r) => r.state === 'offered')
+  const issued = records.filter((r) => r.state === 'issued')
+  const listed = issued.filter((r) => r.visible).length
+  const limited = issued.filter((r) => r.link_expires).length
+  const active = events.filter((e) => new Date(e.ends) > new Date() && e.state === 'open').reverse()
+  const mine = active.filter(
+    (e) => e.assigned || ['waitlist', 'registered', 'interested'].includes(e.booking),
+  )
+  const upcoming = mine.length ? mine : active
+  return html`<section class="overview">
+    <div class="member-copy">
+      <p class="eyebrow">Theory, Model, Measurement · Member</p>
+      <h1>${me.name}</h1>
+      <p>${[me.profile.position, me.institution].filter(Boolean).join(' · ')}</p>
+      <a href="#profile">Edit your profile →</a>
+    </div>
+    ${portrait(me)}
+  </section>
+  ${
+    offers.length > 0 &&
+    html`<a href="#records" class="attention">
+    <span>${offers.length === 1 ? 'One role needs your review.' : offers.length + ' roles need your review.'} Check the details before accepting.</span>
+    <b>Review now →</b></a>`
+  }
+  <div class="home-columns">
+    <section>
+      <div class="section-top"><h2>Contributions to TMM</h2><a href="#records">View all →</a></div>
+      ${
+        issued.length
+          ? html`<div class="highlights">
+        ${issued.slice(0, 4).map(
+          (r) => html`<article class="brief">
+          <a class="stamp" href=${'#certificate/' + r.id} aria-label=${'View certificate for ' + roles[r.role]}>${badge(r)}</a>
+          <div>
+            <p class="eyebrow">${series(r)} · ${date(r.starts)}</p>
+            <h3><a href=${'#certificate/' + r.id}>${roles[r.role]}</a></h3>
+            <p>${r.title}</p>
+            <span class=${'scope-label ' + (r.visible ? 'published' : '')}>${status(r)}</span>
+          </div>
+        </article>`,
+        )}
+      </div>
+      <a class="line" href="#statement">Prepare a service record →</a>`
+          : html`<p>After you accept a role, its certificate and badge will appear here. You choose which records to share.</p>`
+      }
+    </section>
+    <section class="member-aside">
+      <h2>What others can see</h2>
+      <dl class="facts">
+        <div><dt>Directory profile</dt><dd>${{ private: 'Only me', members: 'Members', public: 'Everyone' }[me.visibility]}</dd></div>
+        <div><dt>Public certificates</dt><dd>${listed || 'None'}</dd></div>
+        <div><dt>Active review links</dt><dd>${limited || 'None'}</dd></div>
+      </dl>
+      <div class="actions">
+        <a href="#profile" @click=${() => {
+          app.publicPreview = true
+        }}>Preview as a visitor</a>
+        ${
+          (me.visibility !== 'private' || !!listed || !!limited) &&
+          act(
+            'Hide profile and certificates',
+            'hideAll',
+            { person: me.id },
+            'link',
+            'Hide your directory profile and disable all public and temporary verification links? Board posts, past programmes and downloaded copies will remain.',
+          )
+        }</div>
+      <h2>${mine.length ? 'My next activities' : 'Activities'}</h2>
+      ${
+        upcoming.length
+          ? upcoming
+              .slice(0, 3)
+              .map(
+                (e) =>
+                  html`<article class="row"><p class="eyebrow">${date(e.starts)} · ${e.assigned ? 'Organizer' : e.booking || 'Open'}</p><a href="#activities">${e.title}</a></article>`,
+              )
+          : html`<p>No upcoming activities yet. Propose a reading group or find a co-organizer on the board.</p>`
+      }
+      <div class="actions"><a href="#activities">My activities →</a><a href="#board">Community board →</a></div>
+    </section>
+  </div>`
+}
+const views = { overview, settings, profile, records, activities, manage, board, queue, directory }
+function nav(route) {
+  const { email, me, staff } = app.state
+  if (app.directory || !email) return nothing
+  const tabs =
+    me?.status === 'member'
+      ? {
+          overview: 'My TMM',
+          profile: 'Profile',
+          records: 'Contributions',
+          activities: 'Activities',
+          directory: 'Directory',
+          board: 'Board',
+        }
+      : me
+        ? { records: 'Contributions' }
+        : { claim: 'Connect a record' }
+  if (staff) tabs.queue = 'Coordination'
+  tabs.settings = 'Settings'
+  return html`<nav class="tabs" aria-label="Member area">
+    ${Object.entries(tabs).map(([k, v]) => html`<a href=${'#' + k} aria-current=${route === k ? 'page' : nothing}>${v}</a>`)}
+    ${act('Sign out', 'logout', {}, 'link')}
+  </nav>`
+}
+let revision = 0,
+  reviewKey = '',
+  expiryTimer,
+  sessionTimer
+const resetView = () => {
+  clearTimeout(expiryTimer)
+  document.querySelectorAll('dialog.review-link').forEach((el) => el.remove())
+}
+app.expire = () => {
+  revision++
+  clearTimeout(sessionTimer)
+  resetView()
+  app.dirty = false
+  app.state = {}
+  app.auth = app.enroll = app.newAddress = null
+  app.invitation = reviewKey = ''
+  note()
+  render(html`<a href="/my-tmm/">Your session has ended. Sign in again.</a>`, frame)
+}
+function endReview() {
+  reviewKey = ''
+  render(html`<p class="aside">This review link has expired. Ask the recipient for a new one.</p>`, frame)
+}
+app.load = async () => {
+  const current = ++revision
+  note()
+  resetView()
+  const raw = location.hash.slice(1)
+  if (raw.startsWith('review=')) {
+    reviewKey = raw.slice(7)
+    history.replaceState(null, '', location.pathname + '#review')
+  } else if (raw !== 'review') reviewKey = ''
+  if (raw.startsWith('claim=')) {
+    app.invitation = raw.slice(6)
+    history.replaceState(null, '', location.pathname + '#claim')
+  }
+  const [route, id, selected] = location.hash.slice(1).split('/')
+  let tab = route
+  if (tab !== 'settings') {
+    app.enroll = null
+    app.newAddress = null
+  }
+  if (app.directory) tab = route === 'person' ? 'person' : 'directory'
+  try {
+    const reviewing = tab === 'review'
+    const state = app.directory || reviewing ? {} : await api('state')
+    if (current !== revision) return
+    app.state = state
+    clearTimeout(sessionTimer)
+    if (state.view) sessionTimer = setTimeout(app.expire, state.expiresIn)
+    let content
+    if (reviewing) {
+      if (!reviewKey) throw Error('Open the original link to review this certificate.')
+      const access = await api('verifyLink', { key: reviewKey })
+      if (current !== revision) return
+      state.local = access.local
+      if (access.remaining <= 0) {
+        endReview()
+        return
+      }
+      const end = Date.now() + access.remaining
+      const expire = () => {
+        if (current !== revision) return
+        const delay = end - Date.now()
+        if (delay <= 0) endReview()
+        else expiryTimer = setTimeout(expire, Math.min(delay, 86400000))
+      }
+      expire()
+      content = await certificate(null, true, access)
+    } else if (tab === 'privacy') content = privacy()
+    else if (tab === 'verify') content = await certificate(id, true)
+    else if (tab === 'activity') content = await activity(id)
+    else if (app.directory) content = await directory(tab === 'person' ? id : null)
+    else if (!state.email) {
+      app.next = location.hash.slice(1)
+      content = login()
+    } else if (tab === 'settings') content = settings()
+    else if (!state.me) {
+      tab = 'claim'
+      content = await connect()
+    } else if (tab === 'statement') content = await statement()
+    else if (tab === 'certificate') content = await certificate(id, false)
+    else if (state.me.status !== 'member') {
+      tab = 'records'
+      content = await records()
+    } else if (tab === 'person') content = await directory(id)
+    else {
+      if (!Object.hasOwn(views, tab)) tab = 'overview'
+      content = await views[tab](tab === 'manage' ? id : undefined, selected)
+    }
+    if (current !== revision) return
+    render(nothing, frame)
+    render(
+      html`
+      ${state.local && html`<div class="sample">Local preview · Mail is captured locally · Records are samples</div>`}
+      ${nav(['statement', 'certificate'].includes(tab) ? 'records' : tab)}${content}`,
+      frame,
+    )
+    loadArt()
+    if (tab === 'profile' && app.publicPreview) {
+      document.querySelector('.switches button:last-child')?.click()
+      app.publicPreview = false
+    }
+    if (tab === 'manage' && selected && document.getElementById('duty-' + selected))
+      document.getElementById('duty-' + selected).scrollIntoView()
+    else if (app.directory && route && !['directory', 'person'].includes(route))
+      document.getElementById(route)?.scrollIntoView()
+    else window.scrollTo({ top: 0, behavior: 'instant' })
+  } catch (err) {
+    if (current !== revision) return
+    render(
+      html`${nav(tab)}<p class="aside">${err.message}</p><a href="/my-tmm/">Return to My TMM</a> · <a href="/contact/">Contact us</a>`,
+      frame,
+    )
+  }
+}
+if (frame) {
+  frame.replaceChildren()
+  if (!app.directory && location.protocol !== 'file:' && 'BroadcastChannel' in window) {
+    app.channel = new BroadcastChannel('tmm-account')
+    app.channel.onmessage = ({ data }) => {
+      if (!app.state.email || data !== 'signed-out') return
+      app.expire()
+      history.replaceState(null, '', '/my-tmm/')
+      location.reload()
+    }
+  }
+  window.addEventListener('beforeunload', (event) => {
+    if (app.dirty) {
+      event.preventDefault()
+      event.returnValue = true
+    }
+  })
+  window.addEventListener('hashchange', (event) => {
+    if (app.dirty && !confirm('Leave the profile editor and discard your unsaved changes?')) {
+      history.replaceState(null, '', event.oldURL)
+      return
+    }
+    app.dirty = false
+    app.load()
+  })
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) app.load()
+  })
+  window.addEventListener('pagehide', () => {
+    revision++
+    resetView()
+    reviewKey = ''
+    render(nothing, frame)
+  })
+  document.addEventListener('visibilitychange', async () => {
+    if ((location.hash === '#review' && reviewKey) || location.hash.startsWith('#verify/')) {
+      if (document.hidden) {
+        revision++
+        render(nothing, frame)
+      } else app.load()
+      return
+    }
+    if (!app.state.view || document.hidden) return
+    const current = revision
+    try {
+      const latest = await api('sessionStatus')
+      if (
+        current === revision &&
+        (latest.status !== app.state.me?.status || latest.staff !== app.state.staff)
+      )
+        await app.load()
+    } catch {
+      if (current === revision) app.expire()
+    }
+  })
+  app.load()
+}

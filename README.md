@@ -6,6 +6,8 @@ Built with Astro and Tailwind CSS and hosted on Vercel. Pushing to `main` deploy
 
 ## Running it locally
 
+Use Node.js 22.23.4 or newer. Local builds default to the static directory. The hosted release uses My TMM for membership and the live directory. See [My TMM](members/README.md) for the local pilot, one-session preview, recovery, tests and administration. Use `npm run members:pilot` to keep test progress between restarts.
+
 ```bash
 npm install
 npm run dev
@@ -15,7 +17,8 @@ npm run dev
 
 ## Where things are
 
-- People: `src/data/people.ts`. Photos go in `public/images/people/` as `lastname-firstname.jpg`, at most 1200 px on the long side.
+- My TMM uses the live database for profiles, privacy, event registrations and academic service records. Maintain active records through the portal. See the [operations guide](members/OPERATIONS.md) for access, backups and handover.
+- The original roster in `src/data/people.ts` supplies the initial import and the static directory for local builds. Original photos go in `public/images/people/` as `lastname-firstname.jpg`, at most 1200 px on the long side.
   The site shows a 400 px WebP copy with the same name from `public/images/people/small/` when there is one.
   Network members who took part in a past event (as speaker, panelist or moderator) or are named under `participants` in a news post get a photo card; the others are listed with their `position`, institution and unit (`role`).
 - Events: `src/content/events/`

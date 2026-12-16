@@ -1,0 +1,18 @@
+---
+import "@fontsource/brygada-1918/latin-400.css";
+import "@fontsource/brygada-1918/latin-600.css";
+import "@fontsource/source-sans-3/latin-400.css";
+import "@fontsource/source-sans-3/latin-600.css";
+import "../members/portal.css";
+const { directory = false } = Astro.props;
+---
+<div class="container-wide portal" data-directory={directory ? "yes" : "no"} data-pagefind-ignore>
+  <div id="member-message" tabindex="-1" role="status" aria-live="polite"></div>
+  <div id="member-frame">
+    <p>Loading TMM…</p>
+    <noscript>Enable JavaScript to use My TMM or <a href="/contact/">contact the coordination team</a>.</noscript>
+  </div>
+</div>
+<script>
+  import "../members/app.js";
+</script>

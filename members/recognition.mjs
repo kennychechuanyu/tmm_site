@@ -1,0 +1,259 @@
+import { notify } from './mail.mjs'
+import QRCode from 'qrcode'
+import { z } from 'zod'
+import {
+  action,
+  check,
+  digest,
+  id,
+  missing,
+  name,
+  required,
+  requireRecent,
+  requireStaff,
+  short,
+  token,
+} from './core.mjs'
+import { managed } from './activities.mjs'
+import makeBadge from './art/badges.cjs'
+
+const roles = z.enum([
+  'speaker',
+  'panelist',
+  'moderator',
+  'organizer',
+  'contributor',
+  'discussant',
+  'challenge',
+  'reading',
+])
+const columns = `r.id,r.role,r.detail,r.affiliation,r.state,r.issued_name,r.issued_at,r.visible,r.session_no,
+  a.id AS activity,a.inaugural,a.title,a.starts,a.ends`
+const source = ' FROM recognition r JOIN activity a ON a.id=r.activity '
+export const records = (c, person, sharedOnly = false) =>
+  c.all(
+    `SELECT ${columns} ${sharedOnly ? '' : ', CASE WHEN r.link_expires > now() THEN r.link_expires END AS link_expires'} ${source}
+  WHERE r.person=$1 AND ((r.visible AND r.state='issued') OR (NOT $2 AND r.state<>'draft'))
+  ORDER BY a.starts DESC,r.role`,
+    person,
+    sharedOnly,
+  )
+
+async function accessible(c, record) {
+  return missing(
+    await c.one(
+      `SELECT ${columns} ${source}
+    WHERE r.id=$1 AND r.state='issued' AND (r.visible OR r.person=$2)`,
+      record,
+      c.me?.id,
+    ),
+  )
+}
+const cache = new Map()
+const completion = (role) => ['challenge', 'reading'].includes(role)
+function artwork(row, format) {
+  const series = row.inaugural ? 'first' : completion(row.role) ? 'completion' : 'service'
+  const year = row.starts.getUTCFullYear()
+  const key = [series, row.role, year, format].join(':')
+  if (!cache.has(key)) {
+    if (cache.size >= 80) cache.clear()
+    cache.set(key, Buffer.from(makeBadge(series, row.role, year, format)).toString('base64'))
+  }
+  return { image: 'data:image/svg+xml;base64,' + cache.get(key) }
+}
+
+export const recognitionActions = {
+  records: action({}, async (c) => {
+    check(c.me)
+    return { records: await records(c, c.me.id) }
+  }),
+  verify: action({ record: id }, async (c, { record }) => {
+    const row = missing(
+      await c.one(`SELECT ${columns} ${source} WHERE r.id=$1 AND r.state='issued' AND r.visible`, record),
+    )
+    const qr = await QRCode.toDataURL(c.origin + '/my-tmm/#verify/' + record, {
+      margin: 4,
+      width: 280,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#142e51' },
+    })
+    return { record: row, local: c.local, qr }
+  }),
+  issueLink: action(
+    { record: id, days: z.union([z.literal(1), z.literal(7), z.literal(30)]) },
+    async (c, d) => {
+      check(['guest', 'member'].includes(c.me?.status))
+      requireRecent(c)
+      const key = token()
+      const { link_expires } = missing(
+        await c.one(
+          `UPDATE recognition SET link_digest=$3,
+      link_expires=now()+$4 * interval '24 hours'
+      WHERE id=$1 AND person=$2 AND state='issued' AND NOT visible RETURNING link_expires`,
+          d.record,
+          c.me.id,
+          digest(c.secret, 'review', key),
+          d.days,
+        ),
+      )
+      await c.audit('link.create', d.record)
+      return { url: c.origin + '/my-tmm/#review=' + key, expires: link_expires }
+    },
+  ),
+  expireLink: action({ record: id }, async (c, { record }) => {
+    check(c.me)
+    missing(
+      await c.one(
+        `UPDATE recognition SET link_digest=NULL,link_expires=NULL WHERE id=$1 AND person=$2
+      AND state='issued' AND NOT visible RETURNING id`,
+        record,
+        c.me.id,
+      ),
+    )
+    await c.audit('link.end', record)
+    return { note: 'The review link is no longer active.' }
+  }),
+  verifyLink: action({ key: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }, async (c, { key }) => {
+    const row = missing(
+      await c.one(
+        `SELECT ${columns},r.link_expires,
+      EXTRACT(epoch FROM r.link_expires-clock_timestamp())*1000 AS remaining
+      ${source} WHERE r.link_digest=$1 AND NOT r.visible AND r.state='issued'
+      AND r.link_expires>clock_timestamp()`,
+        digest(c.secret, 'review', key),
+      ),
+    )
+    const { id: recordId, remaining, link_expires, ...record } = row
+    return {
+      record,
+      expires: link_expires,
+      remaining: Number(remaining),
+      ...artwork(row, 'seal'),
+      local: c.local,
+    }
+  }),
+  artwork: action({ record: id, format: z.enum(['seal', 'plate']) }, async (c, { record, format }) => {
+    const row = await accessible(c, record)
+    return artwork(row, format)
+  }),
+  draft: action({ activity: id, person: id, role: roles, detail: required(600) }, async (c, d) => {
+    const a = await managed(c, d.activity)
+    check(
+      !a.inaugural && a.ends <= new Date() && ['open', 'closed'].includes(a.state) && d.person !== c.me.id,
+    )
+    if (completion(d.role)) check(a.kind === d.role, 'This completion does not match the activity.', 400)
+    if (!c.staff)
+      check(
+        await c.one(
+          `SELECT person FROM registration WHERE activity=$1 AND person=$2 AND state='registered'`,
+          a.id,
+          d.person,
+        ),
+      )
+    const row = missing(
+      await c.one(
+        `INSERT INTO recognition(person,activity,role,detail,affiliation,recorded_by)
+      SELECT id,$1,$3,$4,institution,$5 FROM person WHERE id=$2 AND status IN ('guest','member') RETURNING id`,
+        a.id,
+        d.person,
+        d.role,
+        d.detail,
+        c.me.id,
+      ),
+    )
+    await c.audit('draft', row.id)
+    return {}
+  }),
+  revise: action({ record: id, name, affiliation: short(180), detail: required(600) }, async (c, d) => {
+    requireStaff(c)
+    requireRecent(c)
+    const row = missing(await c.one('SELECT * FROM recognition WHERE id=$1 FOR UPDATE', d.record))
+    check(row.person !== c.me.id)
+    check(
+      !(await c.one('SELECT id FROM recognition WHERE replaces=$1', row.id)),
+      'This record already has a replacement.',
+      409,
+    )
+    await c.one(
+      "UPDATE recognition SET state='revoked',visible=false,link_digest=NULL,link_expires=NULL WHERE id=$1",
+      row.id,
+    )
+    const next = await c.one(
+      `INSERT INTO recognition(person,activity,role,session_no,detail,affiliation,recorded_by,
+      approved_by,issued_name,state,replaces) VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$8,'offered',$9) RETURNING id`,
+      row.person,
+      row.activity,
+      row.role,
+      row.session_no,
+      d.detail,
+      d.affiliation,
+      c.me.id,
+      d.name,
+      row.id,
+    )
+    await notify(c, row.person, 'review')
+    await c.one(
+      `UPDATE request SET resolved_at=now() WHERE kind='record correction' AND target=$1 AND resolved_at IS NULL`,
+      row.id,
+    )
+    await c.audit('superseded', row.id)
+    await c.audit('corrected', next.id)
+    return { note: 'The old record was revoked. Its replacement needs recipient approval.' }
+  }),
+  review: action({ record: id, decision: z.enum(['offer', 'revoke']) }, async (c, d) => {
+    requireStaff(c)
+    const r = missing(
+      await c.one(
+        `SELECT r.person,r.state,p.name FROM recognition r
+      JOIN person p ON r.person=p.id WHERE r.id=$1 FOR UPDATE OF r,p`,
+        d.record,
+      ),
+    )
+    check(r.person !== c.me.id)
+    if (d.decision === 'offer') {
+      check(r.state === 'draft', 'This record has already been reviewed.', 409)
+      await c.one(
+        `UPDATE recognition SET state='offered',approved_by=$2,issued_name=$3 WHERE id=$1`,
+        d.record,
+        c.me.id,
+        r.name,
+      )
+    } else {
+      check(r.state !== 'revoked')
+      await c.one(
+        `UPDATE recognition SET state='revoked',visible=false,link_digest=NULL,link_expires=NULL WHERE id=$1`,
+        d.record,
+      )
+    }
+    await notify(c, r.person, 'review')
+    await c.audit(d.decision, d.record)
+    return {}
+  }),
+  respond: action({ record: id, accept: z.boolean() }, async (c, d) => {
+    check(c.me && c.me.status !== 'suspended')
+    missing(
+      await c.one(
+        `UPDATE recognition SET state=CASE WHEN $3 THEN 'issued' ELSE 'declined' END,
+      issued_at=CASE WHEN $3 THEN now() END,visible=false WHERE id=$1 AND person=$2 AND state='offered' RETURNING id`,
+        d.record,
+        c.me.id,
+        d.accept,
+      ),
+    )
+    await c.audit(d.accept ? 'issue' : 'decline', d.record)
+    return { note: d.accept ? 'Private certificate issued. Share only if you choose.' : 'Offer declined.' }
+  }),
+  share: action({ record: id, visible: z.boolean() }, async (c, d) => {
+    check(c.me && (!d.visible || ['guest', 'member'].includes(c.me.status)))
+    missing(
+      await c.one(
+        `UPDATE recognition SET visible=$3,link_digest=NULL,link_expires=NULL WHERE id=$1 AND person=$2 AND state='issued' RETURNING id`,
+        d.record,
+        c.me.id,
+        d.visible,
+      ),
+    )
+    await c.audit(d.visible ? 'publish' : 'hide', d.record)
+    return {}
+  }),
+}

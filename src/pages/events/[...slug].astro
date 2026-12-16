@@ -10,7 +10,7 @@ import { getCollection, render } from "astro:content";
 export async function getStaticPaths() {
   const events = await getCollection("events");
   return events.map((event) => ({
-    params: { slug: event.slug },
+    params: { slug: event.id },
     props: { event },
   }));
 }
@@ -91,7 +91,7 @@ const timeline = rows
     const label = r.at?.start ? `${wallClock(r.at.start)} – ${wallClock(end)}` : r.raw;
     return { ...r, end, minutes, label };
   });
-const icsHref = eventSpan ? `/events/${event.slug}.ics` : undefined;
+const icsHref = eventSpan ? `/events/${event.id}.ics` : undefined;
 
 const assigned = new Set(talks.flatMap((t) => t.panel ?? []));
 const unassigned = portraitsFirst(

@@ -4,8 +4,20 @@ dist/
 .astro/
 *.log
 .vercel/
+supabase/.temp/
+*.staging.json
+*.delivery.json
 *.docx
-package-lock.json
+.env.*
+!.env.example
+.members-dist/
+test-results/
+playwright-report/
+*.dump
+*.tmm-backup
+*.tmm-keys
+local-keys.json
+*.pem
 
 .DS_Store
 *.pdf

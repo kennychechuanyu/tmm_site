@@ -6,7 +6,7 @@ export const getStaticPaths: GetStaticPaths = async () => {
   const events = await getCollection("events");
   return events
     .filter((e) => toInstants(e.data.time, e.data.date, e.data.timezone) !== null)
-    .map((e) => ({ params: { slug: e.slug }, props: { event: e } }));
+    .map((e) => ({ params: { slug: e.id }, props: { event: e } }));
 };
 
 const stamp = (iso: string) => iso.replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
@@ -36,7 +36,7 @@ export const GET: APIRoute = ({ props, site }) => {
   const { event } = props;
   const span = toInstants(event.data.time, event.data.date, event.data.timezone)!;
   const end = span.end ?? new Date(new Date(span.start).getTime() + 2 * 60 * 60 * 1000).toISOString();
-  const pageUrl = new URL(`/events/${event.slug}/`, site).href;
+  const pageUrl = new URL(`/events/${event.id}/`, site).href;
 
   const description = [
     event.data.description,
@@ -53,7 +53,7 @@ export const GET: APIRoute = ({ props, site }) => {
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "BEGIN:VEVENT",
-    `UID:${event.slug}@tmm-network`,
+    `UID:${event.id}@tmm-network`,
     `DTSTAMP:${stamp(new Date().toISOString())}`,
     `DTSTART:${stamp(span.start)}`,
     `DTEND:${stamp(end)}`,

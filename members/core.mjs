@@ -1,0 +1,125 @@
+import { createHmac, randomBytes } from 'node:crypto'
+import { z } from 'zod'
+import pg from 'pg'
+
+export class MemberError extends Error {
+  constructor(status, message) {
+    super(message)
+    this.status = status
+  }
+}
+export function check(value, message = 'You do not have access to this action.', status = 403) {
+  if (!value) throw new MemberError(status, message)
+}
+export const missing = (row) => {
+  check(row, 'This item is unavailable.', 404)
+  return row
+}
+export const id = z.uuid()
+export const address = z.email().max(254).toLowerCase()
+export const short = (limit) =>
+  z
+    .string()
+    .trim()
+    .max(limit)
+    .regex(/^[^\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]*$/)
+export const required = (limit) => short(limit).min(1)
+export const name = required(120).regex(/^[^\r\n<>]+$/)
+export const token = () => randomBytes(32).toString('base64url')
+export const digest = (secret, purpose, value) =>
+  createHmac('sha256', secret)
+    .update(purpose + '\0' + value)
+    .digest('hex')
+
+export function database(options) {
+  const pool = new pg.Pool({
+    ...options,
+    max: 5,
+    idleTimeoutMillis: 10000,
+    connectionTimeoutMillis: 8000,
+    // Session poolers need not forward PostgreSQL startup options. Configure each connection before use.
+    onConnect: async (client) => {
+      await client.query(
+        "SET search_path=tmm; SET statement_timeout=12000; SET idle_in_transaction_session_timeout=15000; SET TIME ZONE 'UTC'",
+      )
+    },
+  })
+  pool.on('error', () => console.error('Membership database connection closed.'))
+  return pool
+}
+export function queries(db) {
+  const all = async (sql, ...args) => (await db.query(sql, args)).rows
+  const one = async (...args) => (await all(...args))[0]
+  return { all, one, db }
+}
+export async function transaction(pool, fn) {
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    const result = await fn(queries(client))
+    await client.query('COMMIT')
+    return result
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
+}
+export async function limit(pool, secret, type, value, max, seconds) {
+  const key = digest(secret, type, value)
+  const { hits } = await queries(pool).one(
+    `
+    INSERT INTO throttle AS t (key,hits,expires) VALUES($1,1,now()+$2*interval '1 second')
+    ON CONFLICT(key) DO UPDATE SET
+      hits=CASE WHEN t.expires<now() THEN 1 ELSE t.hits+1 END,
+      expires=CASE WHEN t.expires<now() THEN excluded.expires ELSE t.expires END
+    RETURNING hits`,
+    key,
+    seconds,
+  )
+  check(hits <= max, 'Please wait before trying again.', 429)
+}
+
+export function requireMember(ctx) {
+  check(ctx.me?.status === 'member')
+}
+export function requireStaff(ctx) {
+  requireMember(ctx)
+  check(ctx.staff)
+}
+export function requireRecent(ctx) {
+  check(
+    ctx.user && Date.now() - new Date(ctx.session.createdAt).getTime() < 15 * 60 * 1000 && !ctx.recovery,
+    'Please sign out and sign in again before making this change.',
+  )
+}
+export function action(fields, handle) {
+  return { schema: z.strictObject(fields), handle }
+}
+
+export async function verifyRuntime(pool) {
+  const role = await queries(pool).one(`
+    SELECT 1 FROM pg_roles WHERE rolname=current_user AND current_user='tmm_web'
+    AND NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication)
+    AND NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member=pg_roles.oid)
+    AND NOT EXISTS (
+      SELECT 1 FROM pg_namespace n, LATERAL aclexplode(n.nspacl) p
+      WHERE n.nspname='tmm' AND p.grantee=0
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM pg_roles client WHERE client.rolname IN ('anon','authenticated')
+      AND has_schema_privilege(client.oid,'tmm','USAGE,CREATE')
+    )
+    AND current_schema()='tmm'
+    AND NOT has_schema_privilege('tmm','CREATE')
+    AND has_function_privilege('tmm.expire_membership_data()','EXECUTE')
+    AND NOT has_table_privilege('tmm.staff','INSERT,UPDATE,TRUNCATE')
+    AND NOT has_table_privilege('tmm.audit','UPDATE,DELETE,TRUNCATE')
+    AND has_table_privilege('tmm.person','SELECT')
+    AND has_table_privilege('tmm.recognition','UPDATE')
+    AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='tmm' AND table_name='activity' AND column_name='meeting_url')
+    AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='tmm' AND table_name='person' AND column_name='profile_version')
+    AND (SELECT count(*) FROM information_schema.columns WHERE table_schema='tmm' AND table_name='recognition' AND column_name IN ('link_digest','link_expires'))=2`)
+  check(role, 'Invalid service role.', 503)
+}

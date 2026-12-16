@@ -1,0 +1,396 @@
+import { profileDetails } from './profile.js'
+import {
+  html,
+  app,
+  api,
+  btn,
+  act,
+  form,
+  fold,
+  select,
+  area,
+  heading,
+  change,
+  go,
+  note,
+  date,
+  eventUrl,
+  download,
+  render,
+} from './ui.js'
+
+export const roles = {
+  lead: 'Lead Organizer',
+  co: 'Co-lead Organizer',
+  organizer: 'Organizer',
+  speaker: 'Speaker',
+  panelist: 'Panelist',
+  moderator: 'Moderator',
+  discussant: 'Discussant',
+  contributor: 'Contributor',
+  reading: 'Reading Club Completion',
+  challenge: 'Challenge Participant',
+}
+const year = (r) => new Date(r.starts).getUTCFullYear()
+const url = (r) => location.origin + '/my-tmm/#verify/' + r.id
+export const series = (r) =>
+  r.inaugural
+    ? 'Inaugural Event'
+    : ['challenge', 'reading'].includes(r.role)
+      ? 'Participation'
+      : 'Academic Service'
+const bibliography = (r) =>
+  `${r.issued_name} (${year(r)}). ${roles[r.role]}, ${r.title}. Theory, Model, Measurement Network.${r.visible ? ' ' + url(r) : ''}`
+export const badge = (r, format = 'seal') =>
+  html`<img class=${format} data-art=${r.id} data-format=${format} alt=${'TMM ' + series(r) + ' ' + year(r) + ' · ' + roles[r.role]} />`
+export function loadArt(root = document) {
+  const images = [...root.querySelectorAll('[data-art]:not([src])')].filter(
+    (img) => !img.closest('details:not([open])'),
+  )
+  const assets = new Map()
+  async function next() {
+    const img = images.shift()
+    if (!img || !img.isConnected) return
+    try {
+      const key = img.dataset.art + img.dataset.format
+      if (!assets.has(key))
+        assets.set(key, api('artwork', { record: img.dataset.art, format: img.dataset.format }))
+      const { image } = await assets.get(key)
+      img.src = image
+      await img.decode()
+    } catch {
+      img.alt = 'Badge unavailable'
+    }
+    await next()
+  }
+  return Promise.all([next(), next()])
+}
+const saveBadge = (r, format) =>
+  btn('Save ' + format, async () => {
+    const { image } = await api('artwork', { record: r.id, format })
+    download('TMM-' + r.role + '-' + year(r) + '-' + format + '.svg', image)
+  })
+const sortKey = (p) =>
+  p.name
+    .replace(/\s*\(.*?\)\s*/g, ' ')
+    .trim()
+    .split(' ')
+    .pop()
+export async function directory(person) {
+  const publicOnly = app.directory
+  if (person) {
+    const result = await api('person', { person, publicOnly })
+    return html`<a href="#directory">← All people</a>
+      ${profileDetails(result.person)}
+      ${result.records.length > 0 && html`<h2>Contributions to TMM</h2>${years(result.records, false)}`}`
+  }
+  const { people } = await api('directory', { publicOnly })
+  const normalize = (value) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+  const results = (count) => (count === 1 ? '1 result' : count + ' results')
+  const filtered = (e) => {
+    const words = normalize(e.target.value).trim().split(/\s+/)
+    let count = 0
+    for (const card of document.querySelectorAll('[data-find]')) {
+      card.hidden = !words.every((word) => card.dataset.find.includes(word))
+      if (!card.hidden) count++
+    }
+    document.querySelector('#member-count').textContent = results(count)
+  }
+  return html`${!publicOnly && heading('Find members', 'Search public and members-only profiles.')}
+    <label class="directory-query">Search by name, institution, interests, methods, language or time zone
+      <input type="search" placeholder="e.g. measurement, modelling, psychometrics" @input=${filtered} />
+    </label>
+    <p id="member-count" aria-live="polite">${results(people.length)}</p>
+    <div class="people-grid">${people
+      .sort(
+        (a, b) =>
+          Number(b.team) - Number(a.team) ||
+          sortKey(a).localeCompare(sortKey(b)) ||
+          a.name.localeCompare(b.name),
+      )
+      .map(
+        (p) => html`
+      <article id=${p.legacy_key || p.id} data-find=${normalize([p.name, p.institution, p.position, p.group, p.interests, p.methods, p.looking, p.languages, p.timezone].filter(Boolean).join(' '))}>
+        ${p.team && html`<p class="eyebrow">Coordinating team</p>`}
+        <h3><a href=${'#person/' + p.id}>${p.name}</a></h3>
+        <p>${[p.position, p.institution].filter(Boolean).join(', ')}</p>
+        <small>${[p.interests, p.methods, p.looking].filter(Boolean).join(' · ') || p.group}</small>
+      </article>`,
+      )}</div>`
+}
+const timestamp = (value) =>
+  new Date(value).toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' })
+export const status = (r) =>
+  ({
+    offered: 'Awaiting your review',
+    issued: r.visible ? 'Public' : r.link_expires ? 'Limited access' : 'Private',
+    declined: 'Declined',
+    revoked: 'Revoked',
+  })[r.state]
+const displayYear = (rows) => [...new Set(rows.map(year))]
+const events = (rows) =>
+  [...new Set(rows.map((r) => r.activity))].map((id) => rows.filter((r) => r.activity === id))
+function linkDialog(r, result) {
+  const dialog = document.createElement('dialog')
+  dialog.className = 'review-link'
+  dialog.setAttribute('aria-labelledby', 'share-heading')
+  document.querySelector('.portal').append(dialog)
+  dialog.addEventListener(
+    'close',
+    () => {
+      dialog.remove()
+      document.querySelector('[data-record="' + r.id + '"] summary')?.focus()
+    },
+    { once: true },
+  )
+  render(
+    html`<p class="eyebrow">${roles[r.role]} · ${year(r)}</p>
+    <h2 id="share-heading">Review link created</h2>
+    <p>Anyone with this link can see this certificate until ${timestamp(result.expires)}. Copy it now. You can replace or revoke it later.</p>
+    <label>Temporary link<input readonly .value=${result.url} @click=${(e) => e.target.select()} /></label>
+    <div class="actions">
+      ${btn(
+        'Copy link',
+        async () => {
+          try {
+            await navigator.clipboard.writeText(result.url)
+            dialog.querySelector('[role=status]').textContent = 'Link copied.'
+          } catch {
+            dialog.querySelector('input').select()
+            dialog.querySelector('[role=status]').textContent = 'Press ⌘C or Ctrl+C to copy.'
+          }
+        },
+        'primary',
+      )}
+      <button type="button" class="line" @click=${() => dialog.close()}>Done</button>
+    </div><span role="status"></span>`,
+    dialog,
+  )
+  dialog.showModal()
+  dialog.querySelector('input').select()
+}
+
+function sharing(r) {
+  if (!['member', 'guest'].includes(app.state.me.status)) return null
+  return html`<details class="share-options">
+    <summary>${r.visible ? 'Public verification' : 'Sharing options'}</summary>
+    ${
+      r.visible
+        ? html`
+      <p>Anyone can verify this role, even if your directory entry is private.</p>
+      <div class="actions">
+        <a href=${url(r)}>Verification page</a>
+        ${btn('Copy verification link', async () => {
+          await navigator.clipboard.writeText(url(r))
+          note('Verification link copied.')
+        })}
+        ${act('Make private', 'share', { record: r.id, visible: false }, 'line', 'Disable public verification? Saved copies will remain.')}
+      </div>`
+        : html`
+      <section><h3>For a reviewer</h3>
+      <p>Give someone time to check this certificate without listing it on your profile. Anyone with the link can open it or forward it.</p>
+      ${
+        r.link_expires &&
+        html`<p>Link active until ${timestamp(r.link_expires)} ·
+        ${act('Revoke link', 'expireLink', { record: r.id }, 'link', 'End access for everyone with this link?')}</p>`
+      }
+      ${form(
+        r.link_expires ? 'Replace link' : 'Create review link',
+        select('days', 'Link duration', { 1: '24 hours', 7: '7 days', 30: '30 days' }, '7'),
+        async (d) => {
+          if (r.link_expires && !confirm('This will disable the previous link. Continue?')) return
+          const issued = await api('issueLink', { record: r.id, days: Number(d.days) })
+          await go()
+          linkDialog(r, issued)
+        },
+        'line',
+      )}
+      </section>
+      <section><h3>For your CV or website</h3>
+        <p>Publish a stable verification page with your name, role and affiliation. This also adds the certificate to any visible directory entry.</p>
+        ${act('Share publicly', 'share', { record: r.id, visible: true }, 'line', 'Publish your name, role and affiliation even if your profile is private? Any temporary link will end.')}
+      </section>`
+    }
+    </details>`
+}
+
+function tools(r) {
+  const pending = app.state.requests.some(
+    (t) => t.target === r.id && t.kind === 'record correction' && !t.resolved_at,
+  )
+  return html`
+    ${
+      r.state === 'offered' &&
+      html`<p>Check your name, affiliation and role. Your certificate will start private.</p>
+      <div class="actions">${act('Accept privately', 'respond', { record: r.id, accept: true }, 'primary')}
+      ${act('Decline', 'respond', { record: r.id, accept: false }, 'line', 'Decline this record?')}</div>`
+    }
+    ${
+      r.state === 'issued' &&
+      html`<div class="actions">
+        <a class="primary" href=${'#certificate/' + r.id}>View certificate</a>
+        ${btn(
+          'Copy CV entry',
+          async () => {
+            await navigator.clipboard.writeText(bibliography(r))
+            note('CV entry copied.')
+          },
+          'link',
+        )}
+      </div>
+      ${sharing(r)}
+      <details @toggle=${(e) => {
+        if (e.currentTarget.open) loadArt(e.currentTarget)
+      }}>
+        <summary>Badge downloads and CV entry</summary>
+        ${badge(r, 'plate')}
+        <div class="actions">${saveBadge(r, 'seal')}${saveBadge(r, 'plate')}</div>
+        <p>${bibliography(r)}</p>
+      </details>`
+    }
+    ${
+      ['offered', 'issued'].includes(r.state) &&
+      (pending
+        ? html`<p>Correction under review</p>`
+        : fold(
+            'Request a correction',
+            form(
+              'Send correction',
+              area('detail', 'What should change on this ' + roles[r.role] + ' record?'),
+              (d) => change('correctRecord', { record: r.id, ...d }),
+              'line',
+            ),
+          ))
+    }
+  `
+}
+function years(rows, mine) {
+  return displayYear(rows).map(
+    (y) => html`<section class="service-year">
+    <h2 class="year">${y}</h2>
+    <div>${events(rows.filter((r) => year(r) === y)).map(
+      (group) => html`
+      <div class="event-heading"><p class="eyebrow">${group[0].inaugural ? 'TMM Inaugural Event' : 'TMM'} · ${date(group[0].starts)}</p>
+        <h3><a href=${eventUrl({ ...group[0], session_no: null })}>${group[0].title} ↗</a></h3></div>
+      ${group.map(
+        (r) => html`
+        <article class="record" data-record=${r.id}>
+          <div class="record-art">
+            ${r.state === 'issued' ? badge(r) : html`<div class="unissued">${r.state === 'offered' ? 'For review' : status(r)}</div>`}
+          </div>
+          <div>
+            <div class="record-heading">
+              <h3>${roles[r.role]}</h3>
+              <span class=${'scope-label ' + (r.visible ? 'published' : '')}>${status(r)}</span>
+            </div>
+            <p>${r.issued_name}${r.affiliation ? ' · ' + r.affiliation : ''}</p>
+            <p class="detail">${r.session_no ? html`<a href=${eventUrl(r)}>${r.detail} ↗</a>` : r.detail}</p>
+            ${mine ? tools(r) : html`<a href=${url(r)}>Verify record →</a>`}
+          </div>
+        </article>`,
+      )}
+    `,
+    )}</div></section>`,
+  )
+}
+export async function records() {
+  const { records: rows } = await api('records')
+  const active = rows.filter((r) => r.state === 'issued' || r.state === 'offered')
+  const history = rows.filter((r) => !active.includes(r))
+  return html`<div class="title-row">
+    ${heading('Contributions to TMM', 'Review, document and share your academic service and completed activities.')}
+    ${active.some((r) => r.state === 'issued') && html`<a href="#statement" class="line">Prepare service record →</a>`}
+  </div>
+  ${active.length ? years(active, true) : html`<p class="aside">When a coordinator offers a record, you can review it here before accepting it.</p>`}
+  ${history.length > 0 && fold('Declined and revoked records', years(history, true))}`
+}
+const print = async (root) => {
+  await document.fonts.ready
+  const images = [...document.querySelectorAll(root + ' img')]
+  if (images.some((img) => !img.src)) throw Error('Wait for the artwork to load.')
+  await Promise.all(images.map((img) => img.decode()))
+  window.print()
+}
+export async function statement() {
+  const { records } = await api('records')
+  const issued = records.filter((r) => r.state === 'issued')
+  if (!issued.length) throw Error('You have no issued records yet.')
+  const selected = new Set(issued.map((r) => r.id))
+  const rows = () => issued.filter((r) => selected.has(r.id))
+  const entry = (r) => html`<section class="entry" data-entry=${r.id}>
+    ${badge(r)}<div>
+      <p class="eyebrow">${series(r)} · ${date(r.starts)}</p>
+      <h3>${roles[r.role]}</h3>
+      <a href=${eventUrl(r)}>${r.title}</a>
+      <p>${r.detail}</p>
+      <p>${r.issued_name}${r.affiliation ? ' · ' + r.affiliation : ''} · Issued ${date(r.issued_at)}</p>
+      ${r.visible && html`<a class="reference" href=${url(r)}>${url(r)}</a>`}
+    </div>
+  </section>`
+  function update(e, r) {
+    if (e.target.checked) selected.add(r.id)
+    else selected.delete(r.id)
+    document.querySelector('[data-entry="' + r.id + '"]').hidden = !e.target.checked
+    document
+      .querySelectorAll('.statement-tools button')
+      .forEach((button) => (button.disabled = !selected.size))
+    document.querySelector('.statement-empty').hidden = !!selected.size
+  }
+  return html`<a href="#records">← Contributions</a>
+    ${heading('Prepare a service record', 'Choose which confirmed roles to include. This selection does not change what is public.')}
+    <div class="statement-tools">
+      <fieldset><legend>Include in this copy</legend>${issued.map(
+        (r) => html`<label class="agree">
+        <input type="checkbox" checked @change=${(e) => update(e, r)} /><span>${roles[r.role]} · ${r.title} (${year(r)})</span></label>`,
+      )}
+      </fieldset>
+      <div><p>Only public certificates include a verification link. Private entries will be visible to anyone who receives your copy.</p>
+        <div class="actions">
+          ${btn('Print or save PDF', () => print('.statement .entry:not([hidden])'), 'primary')}
+          ${btn('Copy CV entries', async () => {
+            await navigator.clipboard.writeText(rows().map(bibliography).join('\n\n'))
+            note('Selected CV entries copied.')
+          })}
+        </div></div>
+    </div>
+    <article class="statement">
+      <p class="eyebrow">${app.state.local ? 'Local sample · ' : ''}Theory, Model, Measurement Network</p>
+      <h2>Contributions to TMM</h2>
+      <p class="statement-empty" hidden>Select at least one role to continue.</p>
+      ${issued.map(entry)}
+    </article>`
+}
+export async function certificate(id, publicOnly, access) {
+  let r, qr
+  if (access) r = access.record
+  else if (publicOnly) ({ record: r, qr } = await api('verify', { record: id }))
+  else {
+    r = (await api('records')).records.find((r) => r.id === id && r.state === 'issued')
+    if (r?.visible) ({ qr } = await api('verify', { record: id }))
+  }
+  if (!r) throw Error('This certificate is unavailable.')
+  const purpose = series(r) === 'Participation' ? 'Participation' : 'Academic Service'
+  return html`<div class="actions">
+    ${!publicOnly && html`<a href="#records">← Contributions</a>`}
+    ${!access && btn('Print or save PDF', () => print('.certificate'), 'primary')}
+    <a href=${eventUrl(r)}>Event programme ↗</a>
+  </div>
+  ${access && html`<p class="aside">Shared for review until ${timestamp(access.expires)}. This certificate is not listed publicly.</p>`}
+  <article class="certificate">
+    <div class="cert-inner">
+      <p class="eyebrow">${app.state.local ? 'Local sample · ' : ''}Theory, Model, Measurement Network</p>
+      <h1>Certificate of ${purpose}</h1>
+      ${access ? html`<img class="seal" src=${access.image} alt=${roles[r.role]} />` : badge(r)}
+      <p>Presented to</p><h2>${r.issued_name}</h2><p>${r.affiliation}</p>
+      <h3>${roles[r.role]} · ${r.inaugural ? 'TMM Inaugural Event' : 'TMM'} ${year(r)}</h3>
+      <p>${r.title} · ${date(r.starts)}</p>
+      <div class="cert-foot">
+        ${qr && html`<img class="qr" src=${qr} alt="Scan to verify this record at TMM" />`}
+        <div>Issued ${date(r.issued_at)} · ${r.visible ? 'Public verification' : access ? 'Limited review' : 'Private record'}
+          ${r.visible && html`<br><a href=${url(r)}>${url(r)}</a>`}
+        </div>
+      </div>
+    </div>
+  </article>
+  ${!access && html`<p>${publicOnly ? 'This record is currently shared by its recipient.' : 'The live record can be verified only while you share it. A saved PDF will not update when you change visibility.'}</p>`}`
+}

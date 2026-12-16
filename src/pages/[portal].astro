@@ -1,0 +1,11 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import MemberPortal from "../components/MemberPortal.astro";
+
+export function getStaticPaths() {
+  return import.meta.env.PUBLIC_TMM_MEMBERS === "1" ? [{ params: { portal: "my-tmm" } }] : [];
+}
+---
+<BaseLayout title="My TMM" description="Your TMM profile, activities and contributions." noindex>
+  <MemberPortal />
+</BaseLayout>

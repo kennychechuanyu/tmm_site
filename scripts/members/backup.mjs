@@ -1,0 +1,135 @@
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
+import { open, readFile } from 'node:fs/promises'
+import { digest, transaction } from '../../members/core.mjs'
+
+// Restore data only. Schema and privileges always come from reviewed migrations.
+// Credentials for the web service, outstanding challenges and sessions are not portable.
+const tables = [
+  'user',
+  'account',
+  'twoFactor',
+  'person',
+  'membership',
+  'staff',
+  'activity',
+  'organizer',
+  'registration',
+  'recognition',
+  'post',
+  'introduction',
+  'blocked',
+  'request',
+  'audit',
+  'delivery',
+]
+const transient = [
+  'session',
+  'strong_session',
+  'verification',
+  'invitation',
+  'notification',
+  'throttle',
+  'rateLimit',
+]
+const label = Buffer.from('TMM backup v1\n')
+function keyFor(config) {
+  const value = config.backupKey
+  if (!/^[A-Za-z0-9_-]{43}$/.test(value) || value === config.secret)
+    throw Error('Use an independent 32-byte backup key in base64url format.')
+  return Buffer.from(value, 'base64url')
+}
+
+async function schema(db) {
+  const info = await db.all(`SELECT table_name,column_name,udt_name FROM information_schema.columns
+    WHERE table_schema='tmm' ORDER BY table_name,ordinal_position`)
+  const names = new Set(info.map((r) => r.table_name))
+  const known = [...tables, ...transient]
+  if (known.some((t) => !names.has(t)) || names.size !== known.length)
+    throw Error('Review the backup table list for this schema.')
+  return info
+}
+function encode(data, key) {
+  const nonce = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', key, nonce)
+  cipher.setAAD(label)
+  const content = Buffer.concat([cipher.update(JSON.stringify(data), 'utf8'), cipher.final()])
+  return Buffer.concat([label, nonce, cipher.getAuthTag(), content])
+}
+export async function saveBackup(config, path) {
+  const key = keyFor(config)
+  const data = await transaction(config.pool, async (db) => {
+    await db.one('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
+    const rows = {}
+    const columns = await schema(db)
+    for (const table of tables) {
+      const expression =
+        table === 'recognition'
+          ? "to_jsonb(x)-'link_digest'-'link_expires'"
+          : table === 'activity'
+            ? "to_jsonb(x)-'meeting_url'"
+            : 'to_jsonb(x)'
+      // Use JSON strings so timestamps and int8 values keep their original precision.
+      const { items } = await db.one(
+        `SELECT coalesce(jsonb_agg(${expression}),'[]'::jsonb)::text AS items FROM tmm."${table}" x`,
+      )
+      rows[table] = items
+    }
+    return {
+      columns,
+      rows,
+      origin: config.origin,
+      secretId: digest(config.secret, 'backup', 'v1'),
+      created: new Date().toISOString(),
+    }
+  })
+  const encrypted = encode(data, key)
+  const file = await open(path, 'wx', 0o600)
+  try {
+    await file.writeFile(encrypted)
+    await file.sync()
+  } finally {
+    await file.close()
+  }
+  return { created: data.created, bytes: encrypted.length }
+}
+
+async function readBackup(config, path) {
+  const contents = await readFile(path)
+  if (!contents.subarray(0, label.length).equals(label)) throw Error('Unrecognized backup.')
+  const encrypted = contents.subarray(label.length)
+  const decipher = createDecipheriv('aes-256-gcm', keyFor(config), encrypted.subarray(0, 12))
+  decipher.setAAD(label)
+  decipher.setAuthTag(encrypted.subarray(12, 28))
+  const data = JSON.parse(
+    Buffer.concat([decipher.update(encrypted.subarray(28)), decipher.final()]).toString(),
+  )
+  if (data.origin !== config.origin || data.secretId !== digest(config.secret, 'backup', 'v1'))
+    throw Error('Check origin and authentication secret.')
+  return data
+}
+export async function restoreBackup(config, path) {
+  const data = await readBackup(config, path)
+  return transaction(config.pool, async (db) => {
+    if (JSON.stringify(data.columns) !== JSON.stringify(await schema(db)))
+      throw Error('Backup schema mismatch.')
+    for (const table of [...tables, ...transient]) {
+      await db.one(`LOCK TABLE tmm."${table}" IN ACCESS EXCLUSIVE MODE NOWAIT`)
+      if (await db.one(`SELECT 1 FROM tmm."${table}" LIMIT 1`))
+        throw Error('Restore requires an empty database.')
+    }
+    for (const table of tables) {
+      await db.one(
+        `INSERT INTO tmm."${table}" OVERRIDING SYSTEM VALUE SELECT * FROM jsonb_populate_recordset(NULL::tmm."${table}",$1::jsonb)`,
+        data.rows[table],
+      )
+    }
+    await db.one(`SELECT setval('tmm.audit_id_seq',COALESCE(max(id),0)+1,false) FROM tmm.audit`)
+    // Keep restored information offline until the operator reconciles privacy changes and access.
+    await db.one(`UPDATE person SET visibility='private',updates=false,profile_version=profile_version+1`)
+    await db.one(`UPDATE recognition SET visible=false,link_digest=NULL,link_expires=NULL`)
+    await db.one('DELETE FROM staff')
+    await db.one('DELETE FROM organizer')
+    await db.one(`INSERT INTO audit(action) VALUES('restore')`)
+    return { created: data.created }
+  })
+}

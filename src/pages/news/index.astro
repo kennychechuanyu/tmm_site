@@ -46,14 +46,14 @@ function typeLabel(type: string): string {
               {post.data.featured && <span class="font-semibold text-slate-800 dark:text-slate-200">Featured</span>}
             </p>
             <h2 class="mt-2 font-serif text-2xl leading-snug text-slate-900 dark:text-white">
-              <a href={`/news/${post.slug}`} class="decoration-1 underline-offset-4 hover:underline">
+              <a href={`/news/${post.id}`} class="decoration-1 underline-offset-4 hover:underline">
                 {post.data.title}
               </a>
             </h2>
             <p class="mt-2 text-slate-700 dark:text-slate-300">
               {post.data.description}
             </p>
-            <a href={`/news/${post.slug}`} class="text-link mt-3 inline-block">Read more</a>
+            <a href={`/news/${post.id}`} class="text-link mt-3 inline-block">Read more</a>
           </li>
         ))}
       </ol>

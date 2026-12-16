@@ -1,4 +1,5 @@
 ---
+import MemberPortal from "../components/MemberPortal.astro";
 import PageLayout from "../layouts/PageLayout.astro";
 import Section from "../components/Section.astro";
 import ChapterHeader from "../components/ChapterHeader.astro";
@@ -36,6 +37,7 @@ const slugOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").
   description="The coordinating team and members of the TMM network: researchers in cognitive modelling, mathematical psychology, psychometrics, machine learning and philosophy of science working on how theory, models and measurement fit together."
   image="/images/share/people.png"
 >
+  {import.meta.env.PUBLIC_TMM_MEMBERS === "1" ? <MemberPortal directory /> : <>
   <Section background="white">
     <div>
       <p class="mb-8 font-sans text-[0.9375rem] text-slate-600 dark:text-slate-400">
@@ -103,4 +105,5 @@ const slugOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").
       )}
     </div>
   </Section>
+  </>}
 </PageLayout>

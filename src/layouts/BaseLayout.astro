@@ -23,12 +23,15 @@ const { title, description, image, noindex } = Astro.props;
 
     <SEO title={title} description={description} image={image} noindex={noindex} />
 
+    {!(import.meta.env.PUBLIC_TMM_MEMBERS === "1" && /^\/(my-tmm|people)\/?$/.test(Astro.url.pathname)) && <>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Brygada+1918:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:ital,wght@0,400..700;1,400..700&display=swap"
       rel="stylesheet"
     />
+
+    </>}
 
     <script is:inline>
       const theme = localStorage.getItem("theme");

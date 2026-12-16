@@ -1,0 +1,326 @@
+import {
+  html,
+  app,
+  api,
+  btn,
+  act,
+  form,
+  fold,
+  select,
+  area,
+  text,
+  email,
+  agree,
+  heading,
+  change,
+  go,
+  note,
+  download,
+} from './ui.js'
+
+const password = (key = 'password', label = 'Password', fresh = false) =>
+  text(key, label, '', {
+    type: 'password',
+    min: fresh ? 15 : 1,
+    max: 128,
+    auto: fresh ? 'new-password' : 'current-password',
+  })
+const deliveryHelp = html`<p class="mail-help">Look for <strong>Your TMM verification code</strong> in your inbox or <strong>Junk or Spam</strong>. The code expires in 10 minutes. Enter it only here.</p>`
+const otp = () =>
+  text('otp', 'Eight-digit email code', '', {
+    auto: 'one-time-code',
+    pattern: '[0-9]{8}',
+    max: 8,
+    mode: 'numeric',
+  })
+const switchAuth = async (step, address) => {
+  app.auth = { step, address }
+  await go()
+}
+const signedIn = async () => {
+  app.auth = null
+  await go(app.invitation ? 'claim' : app.next || '')
+  app.next = ''
+}
+const challenge = (enrollment = false) => html`
+  ${form(
+    'Verify authenticator',
+    text('code', 'Six-digit authenticator code', '', {
+      auto: 'one-time-code',
+      mode: 'numeric',
+      max: 6,
+      pattern: '[0-9]{6}',
+    }),
+    async (d) => {
+      await api('challenge', { ...d, recovery: false })
+      app.enroll = null
+      if (enrollment) {
+        await go('settings')
+        note('Authenticator enabled. Other sessions have ended.')
+      } else await signedIn()
+    },
+  )}
+  ${
+    !enrollment &&
+    fold(
+      'Use a recovery code',
+      form('Use recovery code', text('code', 'One unused backup code'), async (d) => {
+        await api('challenge', { ...d, recovery: true })
+        await signedIn()
+      }),
+    )
+  }
+`
+export function login() {
+  const { step = app.invitation || app.next === 'join' ? 'create' : 'login', address = '' } = app.auth || {}
+  const choices = { login: 'Sign in', create: 'Create account', code: 'Email code', reset: 'Reset password' }
+  let content
+  if (step === 'totp') content = challenge()
+  else if (step === 'set')
+    content = form(
+      'Save password',
+      html`
+      <p>Check ${address} for your code.</p>${deliveryHelp}
+      ${otp()}${password('password', 'Choose a password of 15 to 128 characters', true)}
+    `,
+      async (d) => {
+        const r = await api('setPassword', { ...d, email: address })
+        await switchAuth('login', address)
+        note(r.note)
+      },
+    )
+  else if (step === 'enter')
+    content = form(
+      'Sign in with code',
+      html`
+      <p>Check ${address}. An account using an authenticator requires your password.</p>${deliveryHelp}${otp()}
+    `,
+      async (d) => {
+        await api('codeLogin', { ...d, email: address })
+        await signedIn()
+      },
+    )
+  else if (step === 'login')
+    content = form('Sign in', html`${email('email', 'Sign-in email', address)}${password()}`, async (d) => {
+      const result = await api('login', d)
+      if (result.challenge) return switchAuth('totp', d.email)
+      await signedIn()
+    })
+  else
+    content = form(
+      'Send verification code',
+      html`
+      <p>${step === 'code' ? 'For an existing, verified account without an authenticator.' : step === 'reset' ? 'Set a new password with your verified email.' : 'Choose an address you expect to keep. Your sign-in email stays private. Creating an account does not subscribe you or join the network.'}</p>
+      ${email('email', 'Sign-in email', address)}
+    `,
+      async ({ email }) => {
+        const r =
+          step === 'code'
+            ? await api('sendCode', { email })
+            : await api('start', { email, create: step === 'create' })
+        await switchAuth(step === 'code' ? 'enter' : 'set', email)
+        note(r.note)
+      },
+    )
+  return html`
+    <div class="columns welcome">
+      <div>
+        ${heading('My TMM', '', 'Theory, Model, Measurement')}
+        <p class="lead">Keep your research profile up to date, find collaborators and document your service to the network.</p>
+        <div class="aside">
+          <h2>Already in the directory?</h2>
+          <p>${app.invitation ? 'Your invitation is ready. Sign in or create an account with the address that received it.' : 'Create an account, then request access to your existing record. A coordinator will verify your connection.'}</p>
+          <p>Invited speakers and guests can receive certificates without joining TMM.</p>
+        </div>
+        <div class="actions"><a href="/people/">Explore the public directory →</a>
+          <a href="#privacy" target="_blank" rel="noopener">How My TMM uses your data ↗</a></div>
+      </div>
+      <section class="panel">
+        <h2>${choices[step] || { totp: 'Second verification', set: 'Set your password', enter: 'Verify your address' }[step]}</h2>
+        ${content}
+        <div class="actions separated">${Object.entries(choices)
+          .filter(([k]) => k !== step)
+          .map(([k, label]) => btn(label, () => switchAuth(k, address), 'link'))}</div>
+      </section>
+    </div>`
+}
+const rules = html`I agree to respectful academic exchange. I will share only material I have permission to share, protect other members’ details and avoid unsolicited advertising. <a href="#privacy" target="_blank" rel="noopener">Read about data and visibility ↗</a>`
+const joinForm = (me) =>
+  form(
+    'Join TMM',
+    html`
+  ${me ? html`<p>Join as ${me.name}. Your existing records will stay connected.</p>` : html`${text('name', 'Full name', '', { max: 120 })}${text('institution', 'Institution (optional)', '', { optional: true })}`}
+  ${agree(rules)}`,
+    (d) => change('join', me ? { name: me.name, institution: me.institution, agree: true } : d, 'profile'),
+  )
+export async function connect() {
+  if (app.invitation) {
+    const row = await api('previewInvite', { code: app.invitation })
+    return html`${heading('Connect your record', 'Check the name and affiliation before confirming.')}
+      <section class="panel narrow"><h2>${row.name}</h2><p>${row.institution} · ${row.status}</p>
+        <p>Your profile will be private after connecting. Historic event programmes remain unchanged.</p>
+        ${form('Connect this record', agree(rules), async () => {
+          await api('claim', { code: app.invitation, agree: true })
+          app.invitation = ''
+          await go('records')
+        })}
+        ${btn(
+          'This is not my record',
+          () => {
+            app.invitation = ''
+            return go('settings')
+          },
+          'link',
+        )}
+      </section>`
+  }
+  return html`${heading('Welcome to TMM', 'Your email is verified. Choose how you want to take part.')}
+    <div class="columns">
+      <section class="panel"><h2>Connect an existing profile</h2><p>Use this option if you are in People, or if you contributed as a guest. TMM will check your request against existing records.</p>
+        ${form('Request an invitation', area('detail', 'Your name, affiliation and activity'), (d) => change('help', { kind: 'claim', ...d }, 'settings'))}
+      </section>
+      <section class="panel"><h2>New to the network?</h2><p>Membership is free. Your profile starts private. Joining does not add you to any mailing list.</p>${joinForm()}</section>
+    </div>`
+}
+const saveExport = async () => {
+  const result = await api('export')
+  const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }))
+  download('my-tmm.json', url)
+  setTimeout(() => URL.revokeObjectURL(url), 2000)
+}
+export function settings() {
+  const { me, email: address, enrolled, requests, recovery } = app.state
+  return html`${heading('Account & privacy', address)}
+    <p><a href="#privacy">How My TMM uses your data →</a></p>
+    <div class="columns">
+      <section>
+        <h2>Sign-in and recovery</h2>
+        <p>For sensitive changes, sign out and sign back in within 15 minutes. Keep your email current before changing institutions.</p>
+        ${
+          enrolled
+            ? html`<p class="aside">Authenticator enabled. Sign in with a password and a six-digit code. ${recovery ? 'This recovery session cannot manage activities or change security settings. Contact TMM for a verified recovery.' : ''}</p>`
+            : app.enroll
+              ? html`<section class="panel">
+            <h3>Set up an authenticator</h3><img alt="Scan with your authenticator" src=${app.enroll.image} />
+            <p>Manual key</p><code>${app.enroll.key}</code>
+            <h3>Save these one-time backup codes</h3><p>Store them somewhere private. They are shown only now.</p>
+            <pre>${app.enroll.backupCodes.join('\n')}</pre>${challenge(true)}
+          </section>`
+              : fold(
+                  'Set up two-step sign-in',
+                  form(
+                    'Generate setup key',
+                    html`
+            <p>Required for coordinators and organizers. After setup, email codes alone can no longer sign you in.</p>${password()}`,
+                    async (d) => {
+                      app.enroll = await api('enroll', d)
+                      await go()
+                    },
+                  ),
+                )
+        }
+        ${fold(
+          'Change your password',
+          form(
+            'Save and sign out everywhere',
+            html`
+          ${password('currentPassword', 'Current password')}${password('newPassword', 'New password (at least 15 characters)', true)}
+        `,
+            (d) => change('changePassword', d),
+          ),
+        )}
+        ${fold(
+          'Change your sign-in email',
+          html`
+          <p>Check both addresses. Your profile and service history will stay connected.</p>${deliveryHelp}
+          ${btn('Send code to current address', async () => note((await api('currentCode')).note))}
+          ${form('Send code to new address', html`${otp()}${email('newEmail', 'New address')}`, async (d) => {
+            const result = await api('newCode', d)
+            app.newAddress = d.newEmail
+            await go()
+            note(result.note)
+          })}
+          ${app.newAddress && form('Confirm address and sign out', html`<p>Code sent to ${app.newAddress}</p>${otp()}`, (d) => change('changeAddress', { ...d, newEmail: app.newAddress }))}
+        `,
+        )}
+        ${act('Sign out on all devices', 'logoutAll')}
+        <h2>Membership and data</h2>
+        <p>Membership, a sign-in account and the <a href="https://groups.google.com/g/tmm-network" rel="noreferrer">Google Group</a> are separate. Manage newsletter subscriptions directly with Google Groups.</p>
+        ${
+          ['member', 'guest'].includes(me?.status) &&
+          html`<p>Optional email updates for activities, recognition and introductions are ${me.updates ? 'on' : 'off'}. Codes and account security notices are separate.</p>
+          <div class="actions">${act(me.updates ? 'Turn off updates' : 'Email me about updates', 'updates', { enabled: !me.updates })}</div>`
+        }
+        ${btn('Download my data (JSON)', saveExport)}
+        ${
+          me?.status === 'member'
+            ? fold(
+                'Leave TMM',
+                form(
+                  'End membership',
+                  html`
+          <p>This hides your profile and records, closes your calls, cancels future registrations and ends organizer access. Arrange a handover first. You can still sign in for your certificates.</p>
+          ${text('confirm', 'Type LEAVE to confirm')}`,
+                  (d) => change('leave', d, 'records'),
+                  'danger',
+                ),
+              )
+            : me && me.status !== 'suspended' && fold('Join TMM', joinForm(me))
+        }
+        ${
+          (!me || ['left', 'guest'].includes(me.status)) &&
+          fold(
+            'Close account',
+            form(
+              'Close and sign out',
+              html`
+          <p>Save your certificates and data first. Closure removes your login and hides shared records. Historical records are reviewed separately on a deletion request.</p>
+          ${text('confirm', 'Type CLOSE to confirm')}`,
+              (d) => change('close', d),
+              'danger',
+            ),
+          )
+        }
+      </section>
+      <section>
+        <h2>Requests and corrections</h2>
+        <p>Ask for a correction or deletion, report a concern or appeal a decision. A coordinator reviews each request privately. Never submit passwords or codes.</p>
+        ${form(
+          'Send for review',
+          html`
+          ${select('kind', 'Request type', { correction: 'Correct a record', claim: 'Claim a profile', deletion: 'Request erasure', report: 'Report a concern', appeal: 'Appeal a decision', recovery: 'Recover access' })}
+          ${area('detail', 'How can we help?')}`,
+          (d) => change('help', d),
+        )}
+        ${requests.map((r) => html`<p class="row">${dateLabel(r)} · ${r.kind} · ${r.resolved_at ? 'Reviewed' : 'Pending review'}</p>`)}
+        <p><a href="/contact/">Contact the coordinating team</a></p>
+      </section>
+    </div>`
+}
+const dateLabel = (row) => new Date(row.created_at).toLocaleDateString('en-GB')
+export function privacy() {
+  const local = app.state.local
+  return html`<article class="narrow">
+    ${heading('Your data at TMM', 'What others can see and how to change it')}
+    ${local && html`<p class="aside">Local trial. Use a disposable address and password. Codes appear in the terminal. Anyone with access to that terminal can see local messages. A persistent pilot keeps data and backups on this computer.</p>`}
+    <h2>Account and directory</h2>
+    <p>Signing in, joining TMM and subscribing to the mailing list are separate choices. We use your sign-in address to verify access, send account messages and handle requests. Your sign-in address stays out of the directory unless you add it as a contact address.</p>
+    <p>A new profile starts private. In Profile, choose who can see your academic details, portrait and contact information. Claiming an existing entry makes it private until you choose to list it again. Past public programmes and news pages are maintained separately.</p>
+    <h2>Activities and collaboration</h2>
+    <p>The team managing your activity can see your name, affiliation, registration and attendance. Coordinators review proposals, organizer applications, reports and requests. They can see the sign-in address linked to a request. Approved activity descriptions are public.</p>
+    <p>Members can read published board posts even if your directory entry is private. When you request an introduction, the author sees your name and message. Only after acceptance can you see each other's supplied contact addresses. Never put private information in a post.</p>
+    <h2>Recognition and verification</h2>
+    <p>Invited guests may accept recognition without joining. An accepted record starts private. A public certificate shows your name, affiliation, role and activity separately from your profile. Anyone holding a temporary link can view that one record until expiry or withdrawal.</p>
+    <p>Use Contributions to end sharing and request a correction. Withdrawing access prevents new checks. People may still hold copies of files, meeting links or addresses they saved earlier.</p>
+    ${
+      !local &&
+      html`<h2>Where your information goes</h2>
+      <p>Vercel runs the site. We store accounts, password hashes, profiles and records in a Supabase PostgreSQL database in Frankfurt. Our email service, Brevo, processes the delivery address and message. A message may show a Brevo sender address. TMM never asks you to send a password or verification code by email.</p>
+      <p>Sign-in cookies expire within 24 hours. Verification codes expire after 10 minutes and unused invitations after 48 hours. Daily maintenance removes expired sign-in data and unclaimed, unverified accounts more than seven days old. These time limits apply to TMM’s database. Email providers and recipients may keep their own copies.</p>`
+    }
+    <h2>Account controls</h2>
+    <p>Settings lets you download your data, change sign-in details, opt out of optional email, request help, leave TMM or close your account. Closing an account removes the login. Historical credits, case records and the administrative log can remain for review. Request deletion separately in Settings. Backups can contain earlier versions.</p>
+    <p>To recover access or discuss a record, ${local ? 'use the test request form in Settings.' : html`<a href="/contact/">contact the coordination team</a>.`} Never send a password, verification code or recovery key.</p>
+    <p><a href=${app.state.email ? '#settings' : '/my-tmm/'}>${app.state.email ? 'Account settings' : 'Return to My TMM'} →</a></p>
+  </article>`
+}

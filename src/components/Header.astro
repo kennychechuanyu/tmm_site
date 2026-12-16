@@ -13,6 +13,7 @@ const navItems = [
   { label: "Resources", href: "/resources" },
   { label: "Community", href: "/community" },
   { label: "Contact", href: "/contact" },
+  ...(import.meta.env.PUBLIC_TMM_MEMBERS === "1" ? [{ label: "My TMM", href: "/my-tmm/" }] : []),
 ];
 ---
 

@@ -1,0 +1,528 @@
+import sharp from 'sharp'
+import { z } from 'zod'
+import {
+  action,
+  address,
+  check,
+  digest,
+  id,
+  limit,
+  missing,
+  name,
+  requireMember,
+  requireRecent,
+  required,
+  requireStaff,
+  short,
+  token,
+} from './core.mjs'
+import { cancelUpcoming } from './activities.mjs'
+import { records } from './recognition.mjs'
+
+const visibility = z.enum(['private', 'members', 'public'])
+const web = z.union([
+  z.literal(''),
+  z
+    .url({ protocol: /^https?$/ })
+    .max(400)
+    .refine((s) => {
+      const url = new URL(s)
+      return !url.username && !url.password
+    }),
+])
+const orcid = z.union([
+  z.literal(''),
+  z
+    .string()
+    .regex(/^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/)
+    .refine((value) => {
+      const digits = value.replaceAll('-', '')
+      const sum = [...digits.slice(0, 15)].reduce((acc, d) => (acc + Number(d)) * 2, 0)
+      return '0123456789X'[(12 - (sum % 11)) % 11] === digits[15]
+    }),
+])
+const profile = z.strictObject({
+  position: short(120),
+  group: short(160),
+  bio: short(2400),
+  website: web,
+  website2: web,
+  orcid,
+  contact: z.union([z.literal(''), address]),
+  interests: short(360),
+  methods: short(360),
+  looking: short(360),
+  languages: short(100),
+  timezone: short(80),
+})
+async function preparePhoto(image) {
+  let photo = null
+  if (image) {
+    const match = /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(image)
+    check(match, 'Use a JPEG, PNG or WebP under 580 KB.', 400)
+    const bytes = Buffer.from(match[1], 'base64')
+    const jpeg = bytes.subarray(0, 3).toString('hex') === 'ffd8ff'
+    const png = bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
+    const webp = bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP'
+    check(jpeg || png || webp, 'Invalid photo.', 400)
+    const input = sharp(bytes, { limitInputPixels: 12000000 })
+    const metadata = await input.metadata().catch(() => null)
+    check(['jpeg', 'png', 'webp'].includes(metadata?.format), 'Invalid photo.', 400)
+    const data = await input
+      .rotate()
+      .resize(400, 400, { fit: 'cover' })
+      .webp({ quality: 82 })
+      .toBuffer()
+      .catch(() => null)
+    check(data, 'Invalid photo.', 400)
+    photo = 'data:image/webp;base64,' + data.toString('base64')
+  }
+  return photo
+}
+
+const inviteCode = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
+const normalize = (value) =>
+  value
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[\p{M}\s\p{P}]/gu, '')
+async function duplicate(c, value) {
+  const rows = await c.all('SELECT id,name FROM person')
+  return rows.some((row) => row.id !== c.me?.id && normalize(row.name) === normalize(value))
+}
+export async function createClaimCode(c, person, email) {
+  const row = missing(
+    await c.one(
+      `SELECT id FROM person WHERE id=$1 AND account IS NULL AND status IN ('member','guest','left') FOR UPDATE`,
+      person,
+    ),
+  )
+  const code = token()
+  await c.one('UPDATE invitation SET used=now() WHERE person=$1 AND used IS NULL', row.id)
+  await c.one(
+    'INSERT INTO invitation(digest,person,recipient) VALUES ($1,$2,$3)',
+    digest(c.secret, 'invite', code),
+    row.id,
+    digest(c.secret, 'recipient', email),
+  )
+  return code
+}
+export async function makeInvite(c, person, email) {
+  const code = await createClaimCode(c, person, email)
+  return () =>
+    c.mail(
+      email,
+      'Connect your record at TMM',
+      `Open ${c.origin}/my-tmm/#claim=${code} and sign in with this address within 48 hours. You can receive a service certificate without joining TMM. If this invitation is unexpected, please ignore it.`,
+    )
+}
+async function invitation(c, code) {
+  check(!c.me)
+  return missing(
+    await c.one(
+      `SELECT p.id,p.name,p.institution,p.status,i.digest
+    FROM invitation i JOIN person p ON p.id=i.person
+    WHERE i.digest=$1 AND i.recipient=$2 AND i.expires>now() AND i.used IS NULL
+    AND p.account IS NULL AND p.status<>'suspended' FOR UPDATE OF p,i`,
+      digest(c.secret, 'invite', code),
+      digest(c.secret, 'recipient', c.user.email),
+    ),
+  )
+}
+export async function request(c, kind, detail, target = null) {
+  const row = await c.one(
+    `INSERT INTO request(account,person,kind,detail,target)
+    VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id`,
+    c.user.id,
+    c.me?.id,
+    kind,
+    detail,
+    target,
+  )
+  if (!row)
+    return {
+      note: 'You already have an open request for this item. Your original message is still in the queue.',
+    }
+  await c.audit(kind, row.id)
+  return { note: 'Your request is in the review queue.' }
+}
+async function withdraw(c, person, status) {
+  await c.one(
+    `UPDATE person SET visibility='private',status=$2,profile_version=profile_version+1 WHERE id=$1`,
+    person,
+    status,
+  )
+  await c.one('UPDATE membership SET ended=now() WHERE person=$1 AND ended IS NULL', person)
+  await c.one('DELETE FROM notification WHERE person=$1', person)
+  await c.one('UPDATE person SET updates=false WHERE id=$1', person)
+  await c.one(
+    "UPDATE request SET resolved_at=now() WHERE kind='organizer application' AND person=$1 AND resolved_at IS NULL",
+    person,
+  )
+  await c.one('DELETE FROM staff WHERE person=$1', person)
+  await c.one('DELETE FROM organizer WHERE person=$1', person)
+  await c.one(
+    'UPDATE recognition SET visible=false,link_digest=NULL,link_expires=NULL WHERE person=$1',
+    person,
+  )
+  await c.one(`UPDATE post SET state='closed' WHERE person=$1`, person)
+  await c.one(
+    `UPDATE introduction SET state='withdrawn',address='',reply=NULL WHERE sender=$1 OR post IN (SELECT id FROM post WHERE person=$1)`,
+    person,
+  )
+  await c.one(`UPDATE activity SET state='cancelled' WHERE proposer=$1 AND state='proposed'`, person)
+  await cancelUpcoming(c, person)
+  await c.audit(status, person)
+}
+
+export const peopleActions = {
+  sessionStatus: action({}, async (c) => ({ status: c.me?.status, staff: c.staff })),
+  state: action({}, async (c) => {
+    if (!c.user) return { local: c.local }
+    const roles =
+      c.me?.status === 'member'
+        ? await c.all('SELECT activity FROM organizer WHERE person=$1 AND expires>now()', c.me.id)
+        : []
+    return {
+      local: c.local,
+      email: c.user.email,
+      view: c.view,
+      expiresIn: Math.max(0, new Date(c.session.expiresAt).getTime() - Date.now()),
+      me: c.me,
+      staff: c.staff,
+      strong: c.strong,
+      enrolled: !!c.user.twoFactorEnabled,
+      recovery: c.recovery,
+      organizer: roles.length > 0,
+      requests: await c.all(
+        'SELECT id,kind,target,created_at,resolved_at FROM request WHERE account=$1 ORDER BY created_at DESC',
+        c.user.id,
+      ),
+    }
+  }),
+  directory: action({ publicOnly: z.boolean() }, async (c, { publicOnly }) => {
+    const member = !publicOnly && c.me?.status === 'member'
+    return {
+      people: await c.all(
+        `SELECT id,legacy_key,name,institution,profile->>'position' AS position,
+      profile->>'group' AS "group",profile->'team' AS team,profile->>'interests' AS interests,profile->>'methods' AS methods,
+      profile->>'looking' AS looking,profile->>'languages' AS languages,profile->>'timezone' AS timezone
+      FROM person WHERE status='member' AND (visibility='public' OR ($1 AND visibility='members')) ORDER BY name`,
+        member,
+      ),
+    }
+  }),
+  person: action({ person: id, publicOnly: z.boolean() }, async (c, input) => {
+    const person = missing(
+      await c.one(
+        `SELECT id,name,institution,profile,photo FROM person WHERE id=$1 AND
+      status='member' AND (visibility='public' OR ($2 AND visibility='members'))`,
+        input.person,
+        !input.publicOnly && c.me?.status === 'member',
+      ),
+    )
+    return { person, records: await records(c, person.id, true) }
+  }),
+  join: action({ name, institution: short(180), agree: z.literal(true) }, async (c, data) => {
+    check(!c.me || ['left', 'guest'].includes(c.me.status))
+    await c.one('SELECT pg_advisory_xact_lock(930052)')
+    if (!c.me && (await duplicate(c, data.name))) {
+      return request(c, 'possible duplicate', data.name + ' · ' + data.institution)
+    }
+    const row = c.me
+      ? await c.one(`UPDATE person SET status='member',agreed_at=now() WHERE id=$1 RETURNING id`, c.me.id)
+      : await c.one(
+          `INSERT INTO person(name,institution,account,status,agreed_at)
+          VALUES ($1,$2,$3,'member',now()) RETURNING id`,
+          data.name,
+          data.institution,
+          c.user.id,
+        )
+    await c.one('INSERT INTO membership(person) VALUES ($1)', row.id)
+    await c.audit('join', row.id)
+    return { note: 'Welcome to TMM. Your profile is private until you choose to share it.' }
+  }),
+  previewInvite: action({ code: inviteCode }, async (c, { code }) => {
+    const { name, institution, status } = await invitation(c, code)
+    return { name, institution, status }
+  }),
+  claim: action({ code: inviteCode, agree: z.literal(true) }, async (c, { code }) => {
+    requireRecent(c)
+    const row = await invitation(c, code)
+    await c.one('UPDATE invitation SET used=now() WHERE digest=$1', row.digest)
+    await c.one(
+      `UPDATE person SET account=$1,visibility='private',agreed_at=now() WHERE id=$2`,
+      c.user.id,
+      row.id,
+    )
+    await c.one(
+      `UPDATE request SET resolved_at=now() WHERE account=$1 AND kind IN ('claim','possible duplicate')`,
+      c.user.id,
+    )
+    await c.audit('claim', row.id)
+    return { note: 'Record connected. Review your profile before making it visible.' }
+  }),
+  help: action(
+    {
+      kind: z.enum(['claim', 'correction', 'deletion', 'appeal', 'report', 'recovery']),
+      detail: required(1000),
+    },
+    (c, data) => request(c, data.kind, data.detail),
+  ),
+  applyOrganizer: action({ activity: id, detail: required(800) }, async (c, { activity, detail }) => {
+    requireMember(c)
+    const row = await c.one(
+      "SELECT id FROM activity WHERE id=$1 AND state='open' AND starts>now() FOR UPDATE",
+      activity,
+    )
+    check(row, 'Applications have closed.', 409)
+    check(
+      !(await c.one(
+        'SELECT 1 FROM organizer WHERE activity=$1 AND person=$2 AND expires>now()',
+        activity,
+        c.me.id,
+      )),
+      'You already organize this activity.',
+      409,
+    )
+    return request(c, 'organizer application', detail, activity)
+  }),
+  withdrawApplication: action({ ticket: id }, async (c, { ticket }) => {
+    requireMember(c)
+    missing(
+      await c.one(
+        "UPDATE request SET resolved_at=now() WHERE id=$1 AND account=$2 AND kind='organizer application' AND resolved_at IS NULL RETURNING id",
+        ticket,
+        c.user.id,
+      ),
+    )
+    await c.audit('application.withdraw', ticket)
+    return { note: 'Application withdrawn.' }
+  }),
+  correctRecord: action({ record: id, detail: required(1000) }, async (c, { record, detail }) => {
+    check(c.me)
+    missing(
+      await c.one(
+        `SELECT id FROM recognition WHERE id=$1 AND person=$2 AND state IN ('offered','issued') FOR UPDATE`,
+        record,
+        c.me.id,
+      ),
+    )
+    return request(c, 'record correction', detail, record)
+  }),
+  hideAll: action({ person: id }, async (c, { person }) => {
+    check(c.me?.id === person)
+    await c.one(
+      `UPDATE person SET visibility='private',profile_version=profile_version+1 WHERE id=$1`,
+      person,
+    )
+    await c.one(
+      'UPDATE recognition SET visible=false,link_digest=NULL,link_expires=NULL WHERE person=$1',
+      person,
+    )
+    await c.audit('privacy.hide', person)
+    return {
+      note: 'Profile hidden. All certificate links are off. Event programmes and board posts are unchanged.',
+    }
+  }),
+  saveProfile: action(
+    {
+      person: id,
+      version: z.int().nonnegative(),
+      image: z.string().max(800000).optional(),
+      name,
+      institution: short(180),
+      profile,
+      visibility,
+    },
+    async (c, data) => {
+      requireMember(c)
+      check(c.me.id === data.person)
+      check(
+        c.me.profile_version === data.version,
+        'This profile changed in another window. Copy your edits and reload to see the latest version.',
+        409,
+      )
+      const photo = data.image === undefined ? c.me.photo : await preparePhoto(data.image)
+      if (data.name !== c.me.name) {
+        await c.one('SELECT pg_advisory_xact_lock(930052)')
+        check(!(await duplicate(c, data.name)), 'Please request a name review in Settings.', 409)
+      }
+      await c.one(
+        `UPDATE person SET name=$2,institution=$3,profile=(CASE WHEN $7 THEN profile-'credit'-'creditUrl' ELSE profile END) || $4::jsonb,
+      visibility=$5,photo=$6,profile_version=profile_version+1 WHERE id=$1`,
+        c.me.id,
+        data.name,
+        data.institution,
+        data.profile,
+        data.visibility,
+        photo,
+        data.image !== undefined,
+      )
+      await c.audit('profile.' + data.visibility, c.me.id)
+      return { note: 'Profile saved.' }
+    },
+  ),
+  updates: action({ enabled: z.boolean() }, async (c, { enabled }) => {
+    check(c.me && ['guest', 'member'].includes(c.me.status))
+    await c.one('UPDATE person SET updates=$2 WHERE id=$1', c.me.id, enabled)
+    if (!enabled) await c.one('DELETE FROM notification WHERE person=$1', c.me.id)
+    return { note: 'Email preference saved.' }
+  }),
+  export: action({}, async (c) => {
+    requireRecent(c)
+    const p = c.me?.id
+    return {
+      email: c.user.email,
+      person: c.me,
+      memberships: await c.all('SELECT started,ended FROM membership WHERE person=$1', p),
+      registrations: await c.all(
+        'SELECT r.*,a.title FROM registration r JOIN activity a ON a.id=r.activity WHERE r.person=$1',
+        p,
+      ),
+      service: p ? await records(c, p) : [],
+      proposals: await c.all(
+        'SELECT id,title,notes,starts,ends,capacity,kind,state FROM activity WHERE proposer=$1',
+        p,
+      ),
+      posts: await c.all('SELECT * FROM post WHERE person=$1', p),
+      sent: await c.all('SELECT post,message,address,state FROM introduction WHERE sender=$1', p),
+      replies: await c.all(
+        'SELECT post,reply,state FROM introduction WHERE post IN (SELECT id FROM post WHERE person=$1)',
+        p,
+      ),
+      requests: await c.all(
+        'SELECT kind,detail,created_at,resolved_at FROM request WHERE account=$1',
+        c.user.id,
+      ),
+    }
+  }),
+  leave: action({ confirm: z.literal('LEAVE') }, async (c) => {
+    requireRecent(c)
+    requireMember(c)
+    check(!(await c.one('SELECT 1 FROM staff WHERE person=$1', c.me.id)), 'Arrange a staff handover first.')
+    await withdraw(c, c.me.id, 'left')
+    return { note: 'Membership ended. Your account and private records remain available.' }
+  }),
+  close: action({ confirm: z.literal('CLOSE') }, async (c) => {
+    requireRecent(c)
+    check(
+      !c.me || ['guest', 'left'].includes(c.me.status),
+      'End your membership or contact the coordination team first.',
+    )
+    if (c.me) {
+      await c.one(
+        'UPDATE recognition SET visible=false,link_digest=NULL,link_expires=NULL WHERE person=$1',
+        c.me.id,
+      )
+      await c.one('DELETE FROM notification WHERE person=$1', c.me.id)
+      await c.one('UPDATE person SET updates=false WHERE id=$1', c.me.id)
+      await c.audit('close', c.me.id)
+    }
+    await c.one('DELETE FROM "user" WHERE id=$1', c.user.id)
+    return { signedOut: true }
+  }),
+  queue: action({}, async (c) => {
+    requireStaff(c)
+    return {
+      people: await c.all(
+        `SELECT id,name,institution,status,account IS NOT NULL AS linked FROM person ORDER BY name`,
+      ),
+      requests: await c.all(
+        `SELECT r.id,r.kind,r.detail,r.target,r.person,r.created_at,u.email,x.activity,x.role,a.title AS event_title,p.name AS applicant,p.institution,
+          CASE WHEN a.id IS NOT NULL THEN u."twoFactorEnabled" AND p.status='member' AND a.starts>now() AND a.state='open' END AS eligible
+        FROM request r LEFT JOIN "user" u ON u.id=r.account
+        LEFT JOIN activity a ON a.id=r.target AND r.kind='organizer application'
+        LEFT JOIN person p ON p.id=r.person AND a.id IS NOT NULL
+        LEFT JOIN recognition x ON x.id=r.target AND r.kind='record correction'
+        WHERE r.resolved_at IS NULL AND r.account IS DISTINCT FROM $1
+        AND r.person IS DISTINCT FROM $2
+        AND NOT EXISTS (SELECT 1 FROM post t WHERE t.id=r.target AND t.person=$2 AND r.kind='post report')
+        ORDER BY r.created_at`,
+        c.user.id,
+        c.me.id,
+      ),
+      log: await c.all('SELECT action,actor,target,at FROM audit ORDER BY id DESC LIMIT 50'),
+    }
+  }),
+  separateProfile: action(
+    { ticket: id, name, institution: short(180), verified: z.literal(true) },
+    async (c, d) => {
+      requireStaff(c)
+      requireRecent(c)
+      const row = missing(
+        await c.one(
+          `SELECT r.account FROM request r JOIN "user" u ON u.id=r.account
+      WHERE r.id=$1 AND r.kind='possible duplicate' AND r.resolved_at IS NULL
+      AND u."emailVerified" AND r.account<>$2 FOR UPDATE OF u,r`,
+          d.ticket,
+          c.user.id,
+        ),
+      )
+      check(!(await c.one('SELECT id FROM person WHERE account=$1', row.account)))
+      const person = await c.one(
+        `INSERT INTO person(name,institution,account,status,agreed_at)
+      VALUES($1,$2,$3,'member',now()) RETURNING id`,
+        d.name,
+        d.institution,
+        row.account,
+      )
+      await c.one('INSERT INTO membership(person) VALUES ($1)', person.id)
+      await c.one('UPDATE request SET resolved_at=now() WHERE id=$1', d.ticket)
+      await c.audit('separate profile', person.id)
+      return { note: 'Created a separate private membership.' }
+    },
+  ),
+  invite: action({ person: id, email: address, verified: z.literal(true) }, async (c, { person, email }) => {
+    requireStaff(c)
+    requireRecent(c)
+    check(email !== c.user.email)
+    await limit(c.db, c.secret, 'invite', email, 3, 86400)
+    c.after.push(await makeInvite(c, person, email))
+    await c.audit('invite', person)
+    return { note: 'Invitation sent.' }
+  }),
+  guest: action({ name, institution: short(180) }, async (c, data) => {
+    requireStaff(c)
+    check(!(await duplicate(c, data.name)), 'Check for an existing person first.', 409)
+    const row = await c.one(
+      'INSERT INTO person(name,institution) VALUES ($1,$2) RETURNING id',
+      data.name,
+      data.institution,
+    )
+    await c.audit('guest', row.id)
+    return { note: 'Guest record created.' }
+  }),
+  resolve: action({ ticket: id }, async (c, { ticket }) => {
+    requireStaff(c)
+    missing(
+      await c.one(
+        `UPDATE request r SET resolved_at=now() WHERE id=$1 AND resolved_at IS NULL AND account IS DISTINCT FROM $2
+        AND person IS DISTINCT FROM $3 AND NOT EXISTS (SELECT 1 FROM post t WHERE t.id=r.target AND t.person=$3 AND r.kind='post report') RETURNING id`,
+        ticket,
+        c.user.id,
+        c.me.id,
+      ),
+    )
+    await c.audit('resolve', ticket)
+    return {}
+  }),
+  suspend: action({ person: id }, async (c, { person }) => {
+    requireStaff(c)
+    requireRecent(c)
+    check(person !== c.me.id && !(await c.one('SELECT 1 FROM staff WHERE person=$1', person)))
+    missing(await c.one(`SELECT id FROM person WHERE id=$1 AND status='member' FOR UPDATE`, person))
+    await withdraw(c, person, 'suspended')
+    await c.one('DELETE FROM session WHERE "userId"=(SELECT account FROM person WHERE id=$1)', person)
+    return {}
+  }),
+  reinstate: action({ person: id }, async (c, { person }) => {
+    requireStaff(c)
+    check(person !== c.me.id)
+    missing(
+      await c.one(`UPDATE person SET status='left' WHERE id=$1 AND status='suspended' RETURNING id`, person),
+    )
+    await c.audit('reinstate', person)
+    return {}
+  }),
+}

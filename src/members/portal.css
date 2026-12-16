@@ -1,0 +1,1078 @@
+.portal {
+  --ink: #142e51;
+  --muted: #465a71;
+  --line: #cbd4df;
+  --paper: #f6f8fb;
+  --base: white;
+  --link: #245184;
+  --brass: #93621b;
+  --danger: #95322c;
+  padding-block: 2rem 6rem;
+  font:
+    400 1.07rem/1.53 'Source Sans 3',
+    sans-serif;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.dark .portal {
+  --ink: #edf3fc;
+  --muted: #b9c9de;
+  --line: #354966;
+  --paper: #0e1e32;
+  --base: #020617;
+  --link: #a7cafd;
+  --brass: #ecc688;
+  --danger: #ffad9f;
+  color-scheme: dark;
+}
+.portal :where(h1, h2, h3) {
+  font-family: 'Brygada 1918', Georgia, serif;
+  line-height: 1.16;
+  text-wrap: pretty;
+}
+.portal h1 {
+  font-size: clamp(2.5rem, 5vw, 4.35rem);
+  letter-spacing: -0.04em;
+  margin: 0.55rem 0 1rem;
+}
+.portal h2 {
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+  letter-spacing: -0.02em;
+  margin: 2.4rem 0 0.85rem;
+}
+.portal h3 {
+  font-size: 1.38rem;
+  margin: 1.3rem 0 0.5rem;
+}
+.portal :is(section, .row, .panel, article) > :is(h2, h3):first-child {
+  margin-top: 0;
+}
+.portal p {
+  margin: 0.55rem 0 0.9rem;
+  max-width: 76ch;
+  color: var(--muted);
+}
+.portal small {
+  color: var(--muted);
+  font-size: 0.93rem;
+}
+.portal .lead {
+  font:
+    400 1.4rem/1.47 'Brygada 1918',
+    Georgia,
+    serif;
+  max-width: 36ch;
+  color: var(--ink);
+}
+.portal .eyebrow,
+.portal .sample {
+  font:
+    600 0.8rem/1.45 'Source Sans 3',
+    sans-serif;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+.portal .sample {
+  margin: 0 0 1.2rem;
+  letter-spacing: 0.06em;
+}
+.portal a,
+.portal .link {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+  color: var(--link);
+}
+.portal :is(a, button):hover {
+  text-decoration-thickness: 2px;
+}
+.portal :is(button, input, select, textarea, a, summary):focus-visible {
+  outline: 3px solid var(--brass);
+  outline-offset: 3px;
+}
+.portal .tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem 1.4rem;
+  border-bottom: 1px solid var(--line);
+  margin: 0 0 2.8rem;
+}
+.portal .tabs a {
+  text-decoration: none;
+  padding: 0.55rem 0;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+}
+.portal .tabs a[aria-current],
+.portal .tabs a:hover {
+  color: var(--ink);
+  border-color: var(--brass);
+}
+.portal .tabs a[aria-current] {
+  font-weight: 600;
+}
+.portal .tabs button {
+  margin-left: auto;
+}
+.portal .portal-head {
+  margin: 1rem 0 2.5rem;
+}
+.portal .portal-head > p:not(.eyebrow) {
+  font-size: 1.23rem;
+}
+.portal .columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(2rem, 7vw, 7.5rem);
+  align-items: start;
+}
+.portal .welcome {
+  padding-block: clamp(1rem, 5vw, 5rem);
+}
+.portal .aside {
+  padding: 1rem 1.5rem;
+  border-left: 3px solid var(--brass);
+  margin: 2rem 0;
+  background: var(--paper);
+}
+.portal .mail-help {
+  font-size: 1rem;
+  background: var(--base);
+  border-left: 3px solid var(--brass);
+  padding: 0.7rem 0.9rem;
+}
+.portal .mail-help strong {
+  color: var(--ink);
+}
+.portal .aside h2 {
+  font-size: 1.35rem;
+  margin: 0 0 0.8rem;
+}
+.portal .panel {
+  padding: clamp(1.4rem, 3.8vw, 3rem);
+  background: var(--paper);
+  border-top: 3px solid var(--ink);
+}
+.portal .narrow {
+  max-width: 45rem;
+}
+.portal .overview,
+.portal .profile-view {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2rem;
+  padding-block: 1.5rem 2.7rem;
+  margin-bottom: 2.8rem;
+  border-bottom: 1px solid var(--line);
+}
+.portal .overview .portal-head {
+  margin: 0 0 1rem;
+}
+.portal .profile-view {
+  align-items: start;
+  justify-content: start;
+  flex-wrap: wrap;
+}
+.portal .profile-view > div:last-child {
+  flex: 1 1 18rem;
+}
+.portal .profile-view h2 {
+  margin-top: 0;
+}
+.portal .portrait {
+  width: clamp(7.5rem, 14vw, 12rem);
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 50%;
+}
+.portal .row {
+  border-top: 1px solid var(--line);
+  padding: 1.3rem 0;
+}
+.portal .row h2,
+.portal .record h2,
+.portal .row h3 {
+  margin: 0.35rem 0 0.45rem;
+}
+.portal .brief {
+  display: flex;
+  gap: 1.2rem;
+  align-items: center;
+}
+.portal .brief p {
+  margin: 0.2rem 0;
+}
+.portal .prose-text {
+  white-space: pre-line;
+}
+.portal .actions {
+  display: flex;
+  gap: 0.8rem 1.3rem;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-block: 1rem;
+}
+.portal .separated {
+  border-top: 1px solid var(--line);
+  padding-top: 1.5rem;
+  margin-top: 1.5rem;
+}
+.portal :is(.primary, .line, .danger) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.56rem 1.1rem;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  line-height: 1.25;
+  text-align: center;
+}
+.portal .line {
+  color: var(--ink);
+}
+.portal .primary {
+  background: var(--ink);
+  color: var(--base);
+}
+.portal .danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.portal :is(.primary, .line, .danger):hover {
+  box-shadow: 0 0 0 1px var(--brass);
+}
+.portal [aria-busy='true'] button {
+  opacity: 0.7;
+  cursor: progress;
+  pointer-events: none;
+}
+.portal details {
+  border-block-start: 1px solid var(--line);
+  padding-block: 1rem;
+}
+.portal summary {
+  cursor: pointer;
+  font-size: 1.13rem;
+  font-weight: 600;
+  color: var(--link);
+  padding: 0.25rem 0;
+}
+.portal form {
+  margin: 1rem 0 1.7rem;
+  max-width: 44rem;
+}
+.portal label {
+  display: block;
+  margin-bottom: 1.05rem;
+  font-weight: 600;
+}
+.portal :is(input:not([type='checkbox']), textarea, select) {
+  display: block;
+  margin-top: 0.35rem;
+  width: 100%;
+  min-width: 0;
+  background: var(--base);
+  font:
+    400 1.05rem/1.4 'Source Sans 3',
+    sans-serif;
+  padding: 0.7rem;
+  border: 1px solid #8795a7;
+  border-radius: 3px;
+}
+.portal label.agree {
+  display: flex;
+  gap: 0.7rem;
+  font-weight: 400;
+}
+.portal input[type='checkbox'] {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex-shrink: 0;
+  margin-top: 0.25rem;
+  accent-color: var(--ink);
+}
+.portal .directory-query {
+  max-width: 46rem;
+}
+.portal .people-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem 2.5rem;
+}
+.portal .people-grid article {
+  border-top: 1px solid var(--line);
+  padding: 1rem 0;
+  scroll-margin-top: 6rem;
+}
+.portal .people-grid h3 {
+  margin: 0.25rem 0;
+}
+.portal .people-grid p {
+  margin: 0.3rem 0;
+}
+.portal .year {
+  font-variant-numeric: lining-nums;
+  color: var(--brass);
+}
+.portal .record {
+  display: grid;
+  grid-template-columns: clamp(7rem, 15vw, 12rem) minmax(0, 1fr);
+  gap: clamp(1.2rem, 4vw, 4rem);
+  padding: 2rem 0;
+  border-top: 1px solid var(--line);
+}
+.portal .record .seal {
+  width: 100%;
+  aspect-ratio: 1;
+}
+.portal .plate {
+  max-width: min(100%, 27rem);
+  margin-block: 1rem;
+}
+.portal .unissued {
+  color: var(--muted);
+  font-size: 1rem;
+  text-transform: capitalize;
+  border: 1px solid var(--line);
+  padding: 0.6rem;
+  text-align: center;
+}
+.portal .certificate {
+  background: #fffaf0;
+  color: #142e51;
+  padding: 1rem;
+  border: 1px solid #b28c48;
+  margin-block: 2rem;
+}
+.portal .cert-inner {
+  border: 4px double #b28c48;
+  text-align: center;
+  padding: clamp(1rem, 4vw, 3rem);
+}
+.portal .certificate p {
+  max-width: none;
+  color: #344b64;
+  margin: 0.38em 0;
+  line-height: 1.35;
+}
+.portal .certificate .eyebrow,
+.portal .certificate h3 {
+  color: #80571e;
+}
+.portal .certificate h1 {
+  font-size: clamp(1.8rem, 3.6vw, 3rem);
+}
+.portal .certificate h2 {
+  margin: 0.2em 0;
+  font-size: clamp(2rem, 4.4vw, 3.5rem);
+}
+.portal .certificate img {
+  width: 10rem;
+  margin: 1rem auto;
+}
+.portal .cert-foot {
+  border-top: 1px solid #b28c48;
+  margin-top: 2rem !important;
+  padding-top: 1rem;
+  font-size: 0.88rem;
+}
+#member-message:not(:empty) {
+  padding: 1rem;
+  margin: 0 0 1.3rem;
+  border-left: 3px solid var(--link);
+  background: var(--paper);
+  scroll-margin-top: 6rem;
+}
+#member-message.error {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+@media (max-width: 760px) {
+  .portal .columns,
+  .portal .record {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .portal .record > div:first-child {
+    max-width: 8rem;
+  }
+  .portal .tabs {
+    gap: 0.2rem 1rem;
+    font-size: 1rem;
+    margin-bottom: 2rem;
+  }
+  .portal .overview {
+    flex-direction: column-reverse;
+    align-items: start;
+  }
+  .portal .tabs button {
+    margin: 0;
+  }
+  .portal .profile-view {
+    flex-direction: column;
+  }
+  .portal .profile-view > div:last-child {
+    flex: auto;
+  }
+}
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 9mm;
+  }
+  body:has(.certificate) {
+    display: block !important;
+    background: white !important;
+  }
+  body:has(.certificate) > :not(main),
+  #member-frame:has(.certificate) > :not(.certificate),
+  #member-message {
+    display: none !important;
+  }
+  .portal:has(.certificate) {
+    max-width: none;
+    padding: 0;
+  }
+  .portal .certificate {
+    margin: 0;
+    padding: 3mm;
+    print-color-adjust: exact;
+    break-inside: avoid;
+  }
+  .portal .cert-inner {
+    padding: 6mm;
+  }
+  .portal .certificate h1 {
+    font-size: 24pt;
+    margin: 3mm auto;
+  }
+  .portal .certificate img {
+    width: 34mm;
+    margin: 3mm auto;
+  }
+  .portal .certificate h2 {
+    font-size: 27pt;
+  }
+  .portal .certificate h3 {
+    font-size: 16pt;
+    margin: 2mm auto;
+  }
+  .portal .certificate p {
+    font-size: 11pt;
+  }
+  .portal .certificate .eyebrow,
+  .portal .cert-foot {
+    font-size: 9pt !important;
+  }
+  .portal .cert-foot {
+    margin-top: 5mm !important;
+    padding-top: 3mm;
+  }
+}
+/* The member summary uses the same ink, paper and brass as the inaugural seals. */
+.portal .overview {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #142e51;
+  padding: clamp(1.6rem, 3vw, 2.4rem) clamp(1.5rem, 4vw, 3.8rem);
+  margin: 0 0 2.4rem;
+  border: 0;
+  align-items: center;
+  flex-direction: row;
+  min-height: 234px;
+}
+.portal .overview h1 {
+  color: #fffdf7;
+  margin: 0.4rem 0;
+  font-size: clamp(2.5rem, 4vw, 3.8rem);
+}
+.portal .overview p {
+  color: #e1eaf2;
+  font-size: 1.2rem;
+  margin: 0.5rem 0 1.15rem;
+}
+.portal .overview p.eyebrow {
+  color: #ecd098;
+  font-size: 0.81rem;
+  margin: 0 0 1rem;
+}
+.portal .overview a {
+  color: #fffdf7;
+  text-decoration-color: #cba668;
+}
+.portal .member-copy {
+  max-width: 58%;
+}
+.portal .portrait-frame {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 45%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #c5ae7f;
+  z-index: -1;
+}
+.portal .portrait-frame svg {
+  position: absolute;
+  width: 100%;
+  height: auto;
+  opacity: 0.76;
+}
+.portal .portrait-frame .portrait {
+  position: relative;
+  left: 9.2%;
+  width: 38%;
+  object-position: center 25%;
+  border: 5px solid #142e51;
+  outline: 1px solid #e6cc94;
+  max-width: none;
+}
+.portal .initials {
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: var(--base);
+  font:
+    3rem 'Brygada 1918',
+    serif;
+}
+.portal .attention {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.8rem;
+  border-left: 3px solid var(--brass);
+  background: var(--paper);
+  padding: 1rem 1.5rem;
+  margin: -1.3rem 0 2.3rem;
+  text-decoration: none;
+}
+.portal .home-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr);
+  gap: clamp(1.5rem, 5vw, 5rem);
+}
+.portal .member-aside {
+  border-left: 1px solid var(--line);
+  padding-left: clamp(1.25rem, 3vw, 3rem);
+}
+.portal .section-top {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding-bottom: 1.1rem;
+}
+.portal .section-top h2 {
+  margin: 0;
+}
+.portal .brief {
+  gap: clamp(1.4rem, 2.4vw, 2.5rem);
+  padding: 1.4rem 0;
+  border-top: 1px solid var(--line);
+}
+.portal .brief .stamp {
+  flex: 0 0 clamp(6.6rem, 10vw, 8.5rem);
+}
+.portal .brief img {
+  width: 100%;
+  height: auto;
+}
+.portal .brief h3 {
+  margin: 0.3rem 0;
+  font-size: clamp(1.3rem, 2.2vw, 1.72rem);
+}
+.portal .brief h3 a,
+.portal .event-heading h3 a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.portal :where(.brief, .event-heading) h3 a:hover {
+  text-decoration: underline;
+}
+.portal .brief p {
+  line-height: 1.3;
+}
+.portal .brief .scope-label {
+  margin-top: 0.35rem;
+}
+.portal .highlights {
+  margin-bottom: 1rem;
+}
+.portal .facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid var(--line);
+  padding: 0.6rem 0;
+}
+.portal .facts dd {
+  color: var(--ink);
+  font-weight: 600;
+}
+.portal .facts dt {
+  color: var(--muted);
+}
+.portal .member-aside h2 {
+  font-size: clamp(1.35rem, 2vw, 1.75rem);
+}
+.portal .member-aside .actions {
+  font-size: 1rem;
+}
+.portal .tabs {
+  margin-bottom: 1.8rem;
+}
+.portal .scope-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48rem;
+  color: var(--muted);
+  font-size: 0.98rem;
+}
+.portal .scope-label::before {
+  content: '';
+  height: 8px;
+  width: 8px;
+  border: 1px solid var(--brass);
+  border-radius: 50%;
+}
+.portal .scope-label.published::before {
+  background: var(--brass);
+}
+.portal .title-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 2.6rem;
+}
+.portal .title-row .portal-head {
+  margin: 0;
+}
+.portal .title-row .portal-head h1 {
+  font-size: clamp(2.2rem, 4.2vw, 3.8rem);
+}
+.portal .service-year {
+  display: grid;
+  grid-template-columns: clamp(6rem, 12vw, 10rem) minmax(0, 1fr);
+  gap: clamp(1.4rem, 4vw, 4rem);
+  border-top: 2px solid var(--ink);
+  padding: 1.45rem 0;
+}
+.portal .service-year .year {
+  font:
+    400 clamp(2.4rem, 5vw, 4rem)/1 'Brygada 1918',
+    serif;
+  letter-spacing: -0.05em;
+  margin: 0;
+}
+.portal .event-heading {
+  padding-bottom: 1.5rem;
+}
+.portal .event-heading h3 {
+  font-size: clamp(1.5rem, 2.65vw, 2.05rem);
+  margin: 0.35rem 0 0;
+}
+.portal .event-heading .eyebrow {
+  margin: 0.2rem 0;
+}
+.portal .record {
+  gap: clamp(1.5rem, 3vw, 3rem);
+  grid-template-columns: clamp(8rem, 14vw, 11rem) minmax(0, 1fr);
+  padding-block: 1.7rem 2rem;
+}
+.portal .record-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 1.2rem;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.portal .record-heading h3 {
+  margin: 0;
+  font:
+    400 clamp(1.5rem, 2.5vw, 2rem)/1.2 'Brygada 1918',
+    serif;
+}
+.portal .record p {
+  margin: 0.4rem 0;
+}
+.portal .record .detail {
+  font-style: italic;
+}
+.portal .record summary {
+  font-size: 1.02rem;
+}
+.portal .record details {
+  padding: 0.4rem 0;
+}
+.portal .record details[open] {
+  padding-block: 0.65rem 1.1rem;
+}
+.portal .record .share-options section {
+  padding: 0.6rem 1.2rem 1rem;
+  background: var(--paper);
+}
+.portal .share-options section + section {
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+.portal .share-options form {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin: 1rem 0 0.4rem;
+}
+.portal .share-options label {
+  margin: 0;
+}
+.portal .share-options select {
+  padding-block: 0.51rem;
+}
+.portal .review-link {
+  color: var(--ink);
+  background: var(--base);
+  margin: auto;
+  width: min(34rem, 92vw);
+  padding: 2rem;
+  border-top: 4px solid var(--brass);
+}
+.portal .review-link::backdrop {
+  background: #0b1c34aa;
+}
+.portal .review-link h2 {
+  margin-top: 0.5rem;
+}
+.portal button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.portal .cert-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+.portal .cert-foot a {
+  color: #142e51;
+}
+.portal .cert-foot img.qr {
+  width: 5.7rem;
+  margin: 0;
+}
+.portal .statement-tools,
+.portal .duty-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2rem;
+  background: var(--paper);
+  padding: 1.5rem 2rem;
+}
+.portal .statement-tools legend {
+  font-weight: 600;
+  margin-bottom: 1rem;
+}
+.portal .statement-tools p {
+  margin-top: 0;
+}
+.portal .statement {
+  padding: clamp(1.25rem, 4vw, 3rem);
+  margin-top: 1.5rem;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--ink);
+}
+.portal .statement h2 {
+  margin: 0 0 1.5rem;
+  font-size: clamp(1.8rem, 3.6vw, 2.9rem);
+}
+.portal .entry:not([hidden]) {
+  display: grid;
+  grid-template-columns: clamp(5rem, 12vw, 8rem) 1fr;
+  gap: 2rem;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 1.5rem 0;
+}
+.portal .entry h3 {
+  margin: 0.35rem 0;
+  font-size: 1.7rem;
+}
+.portal .entry p {
+  margin: 0.25rem 0;
+}
+.portal .entry .reference {
+  font-size: 0.9rem;
+}
+.portal .duty-filters {
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 1rem;
+}
+.portal .duty-filters label {
+  margin: 0;
+}
+.portal .duty-filters output {
+  grid-column: 1/-1;
+  color: var(--muted);
+}
+.portal [data-duty] {
+  scroll-margin-top: 6rem;
+}
+.portal [data-duty][aria-current='true'] {
+  border-left: 3px solid var(--brass);
+  background: var(--paper);
+  padding-inline: 1.25rem;
+}
+.portal .profile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(1.8rem, 5vw, 5rem);
+  align-items: start;
+}
+.portal .profile-edit form {
+  margin: 0;
+}
+.portal .save-bar {
+  position: sticky;
+  top: 4rem;
+  padding: 0.6rem 0;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--base);
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+  z-index: 1;
+}
+.portal .save-bar span {
+  font-size: 0.96rem;
+  color: var(--brass);
+}
+.portal .profile-edit input {
+  scroll-margin-top: 10rem;
+}
+.portal .live-preview {
+  padding: clamp(1rem, 2.5vw, 2.5rem);
+  background: var(--paper);
+  border-top: 3px solid var(--ink);
+  position: sticky;
+  top: 5rem;
+  max-height: calc(100vh - 6rem);
+  overflow: auto;
+}
+.portal .switches {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.24rem;
+  border: 1px solid var(--line);
+  margin: 0.85rem 0 1.2rem;
+  background: var(--base);
+}
+.portal .switches button {
+  flex: 1;
+  padding: 0.42rem 0.2rem;
+}
+.portal .switches [aria-pressed='true'] {
+  color: var(--base);
+  background: var(--ink);
+}
+.portal .live-preview .profile-view {
+  display: block;
+  margin: 0 0 1rem;
+  padding: 0.8rem 0 1.1rem;
+}
+.portal .live-preview .portrait {
+  width: 6.25rem;
+  margin-bottom: 1.25rem;
+}
+.portal .live-preview .prose-text {
+  white-space: pre-line;
+}
+.portal .privacy-foot h3 {
+  margin-top: 0;
+}
+.portal .hidden-profile {
+  text-align: center;
+  padding: 2.5rem 1.4rem;
+  border-block: 1px solid var(--line);
+  margin-bottom: 1.2rem;
+}
+.portal .hidden-profile span {
+  font:
+    2rem 'Brygada 1918',
+    serif;
+  color: var(--brass);
+}
+@media (max-width: 850px) {
+  .portal .home-columns,
+  .portal .profile-grid,
+  .portal .statement-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .portal .member-aside {
+    padding: 1.6rem 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .portal .live-preview {
+    position: static;
+    max-height: none;
+    order: -1;
+  }
+  .portal .profile-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .portal .profile-edit form {
+    max-width: none;
+  }
+  .portal .duty-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+  .portal .duty-filters label:first-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 650px) {
+  .portal .overview {
+    min-height: 188px;
+    gap: 1rem;
+    padding: 1.35rem;
+  }
+  .portal .member-copy {
+    max-width: 66%;
+  }
+  .portal .overview .portrait-frame {
+    width: 45%;
+    right: -2%;
+  }
+  .portal .portrait-frame .portrait {
+    width: 62%;
+    left: 0;
+    font-size: 1.65rem;
+  }
+  .portal .portrait-frame svg {
+    width: 160%;
+    max-width: none;
+    transform: translateX(-9%);
+  }
+  .portal .overview h1 {
+    font-size: 2rem;
+  }
+  .portal .overview p.eyebrow {
+    font-size: 0.69rem;
+    line-height: 1.4;
+  }
+  .portal .overview p {
+    font-size: 1.05rem;
+  }
+  .portal .service-year {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+  .portal .record {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+  .portal .record .record-art {
+    max-width: 7rem;
+  }
+  .portal .record .actions {
+    gap: 0.6rem 1.1rem;
+  }
+  .portal .brief {
+    gap: 1rem;
+  }
+  .portal .brief .stamp {
+    flex-basis: 26%;
+  }
+  .portal .brief .eyebrow {
+    font-size: 0.72rem;
+  }
+  .portal .statement-tools,
+  .portal .duty-filters {
+    padding: 1rem;
+  }
+  .portal .entry:not([hidden]) {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  .portal .entry .seal {
+    width: 6.25rem;
+  }
+  .portal .tabs {
+    column-gap: 1.1rem;
+  }
+  .portal .cert-foot {
+    flex-direction: column;
+  }
+}
+@media print {
+  @page service {
+    size: A4 portrait;
+    margin: 17mm;
+  }
+  body:has(.statement) {
+    display: block !important;
+    background: white !important;
+  }
+  body:has(.statement) > :not(main),
+  #member-frame:has(.statement) > :not(.statement) {
+    display: none !important;
+  }
+  .portal:has(.statement) {
+    padding: 0;
+    max-width: none;
+    --ink: #142e51;
+    --line: #cbd4df;
+    --muted: #465a71;
+    --brass: #93621b;
+    --link: #245184;
+    color: #142e51;
+    page: service;
+  }
+  .portal .statement {
+    padding: 7mm 0;
+    margin: 0;
+    border: 0;
+    border-top: 3pt solid #142e51;
+  }
+  .portal .entry:not([hidden]) {
+    display: grid;
+    grid-template-columns: 29mm 1fr;
+    gap: 8mm;
+    break-inside: avoid;
+  }
+  .portal .entry .seal {
+    width: 29mm;
+  }
+  .portal .entry p,
+  .portal .entry a {
+    font-size: 11pt;
+  }
+  .portal .entry h3 {
+    font-size: 15pt;
+  }
+  .portal .entry .reference {
+    font-size: 9pt;
+  }
+  .portal .cert-foot {
+    flex-direction: row;
+  }
+  .portal .cert-foot img.qr {
+    width: 21mm;
+    margin: 0;
+  }
+}

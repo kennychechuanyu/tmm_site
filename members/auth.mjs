@@ -1,0 +1,231 @@
+import { betterAuth } from 'better-auth'
+import { emailOTP, twoFactor } from 'better-auth/plugins'
+import QRCode from 'qrcode'
+import { z } from 'zod'
+import { action, address, check, limit, requireRecent, token } from './core.mjs'
+
+const purposes = {
+  'sign-in': 'sign in',
+  'forget-password': 'set your password',
+  'email-verification': 'confirm your address',
+  'change-email': 'change your sign-in address',
+}
+
+export function authentication({ pool, origin, secret, mail }) {
+  const secure = origin.startsWith('https://')
+  return betterAuth({
+    appName: 'TMM',
+    baseURL: origin,
+    trustedOrigins: [origin],
+    secret,
+    database: pool,
+    logger: { disabled: true },
+    telemetry: { enabled: false },
+    advanced: {
+      cookiePrefix: secure ? 'tmm' : 'tmm-' + new URL(origin).port,
+      useSecureCookies: secure,
+      defaultCookieAttributes: { httpOnly: true, sameSite: 'lax', secure },
+    },
+    session: { expiresIn: 86400, disableSessionRefresh: true, freshAge: 900 },
+    emailAndPassword: {
+      enabled: true,
+      autoSignIn: false,
+      requireEmailVerification: true,
+      minPasswordLength: 15,
+      maxPasswordLength: 128,
+      revokeSessionsOnPasswordReset: true,
+    },
+    emailVerification: { sendOnSignUp: false, sendOnSignIn: false, autoSignInAfterVerification: false },
+    rateLimit: { enabled: true, storage: 'database', window: 60, max: 60 },
+    plugins: [
+      emailOTP({
+        otpLength: 8,
+        expiresIn: 600,
+        allowedAttempts: 5,
+        storeOTP: 'hashed',
+        disableSignUp: true,
+        changeEmail: { enabled: true, verifyCurrentEmail: true },
+        async sendVerificationOTP({ email, otp, type }) {
+          await mail(
+            email,
+            'Your TMM verification code',
+            `Use ${otp} to ${purposes[type]} in My TMM.\n\nThis code expires in 10 minutes. Enter it only in the TMM page where you requested it. Never share it by email or in a message.\n\nIf you did not request a code, you can ignore this email.\n\nTheory, Model, Measurement Network`,
+          )
+        },
+      }),
+      twoFactor({ issuer: 'TMM', twoFactorCookieMaxAge: 300 }),
+    ],
+  })
+}
+
+export async function identity(ctx, headers) {
+  const login = await ctx.auth.api.getSession({ headers })
+  if (!login?.user.emailVerified) return {}
+  const strong = await ctx.one('SELECT recovery FROM strong_session WHERE id=$1', login.session.id)
+  if (login.user.twoFactorEnabled && !strong) return {}
+  return {
+    ...login,
+    strong: Boolean(strong && !strong.recovery && login.user.twoFactorEnabled),
+    recovery: Boolean(strong?.recovery),
+  }
+}
+
+// Forward only these operations. Never expose the auth handler or return bearer tokens to the browser.
+async function call(ctx, path, body, verify = false) {
+  const request = new Request(ctx.origin + '/api/auth/' + path, {
+    method: 'POST',
+    headers: ctx.headers,
+    body: JSON.stringify(body),
+  })
+  const response = await ctx.auth.handler(request)
+  const data = await response.json().catch(() => ({}))
+  if (ctx.debug && !response.ok) console.warn(path, response.status, data.code)
+  check(response.status !== 429, 'Please wait before trying again.', 429)
+  check(response.ok, 'Unable to verify your details. Check your credentials or request a new code.', 400)
+  const cookies = response.headers.getSetCookie()
+  if (verify) {
+    // Bind elevated rights to the exact session returned by this challenge.
+    const headers = new Headers(ctx.headers)
+    const jar = new Map()
+    for (const pair of [headers.get('cookie') || '', ...cookies.map((c) => c.split(';')[0])]
+      .join('; ')
+      .split(/;\s*/)) {
+      const i = pair.indexOf('=')
+      if (i > 0) jar.set(pair.slice(0, i), pair.slice(i + 1))
+    }
+    headers.set('cookie', [...jar].map(([key, value]) => key + '=' + value).join('; '))
+    const login = await ctx.auth.api.getSession({ headers })
+    check(login?.user.twoFactorEnabled && login.user.emailVerified)
+    await ctx.one(
+      'INSERT INTO strong_session(id,recovery) VALUES ($1,$2) ON CONFLICT DO NOTHING',
+      login.session.id,
+      path.endsWith('backup-code'),
+    )
+    if (ctx.user) {
+      await ctx.one('DELETE FROM session WHERE "userId"=$1 AND id<>$2', login.user.id, login.session.id)
+    }
+  }
+  ctx.cookies.push(...cookies)
+  return data
+}
+
+const password = z.string().min(15).max(128)
+const otp = z.string().regex(/^\d{8}$/)
+const note = 'If this address is eligible, your code should arrive shortly.'
+const send = async (c, email, type) => {
+  await call(c, 'email-otp/send-verification-otp', { email, type })
+  return { note }
+}
+async function endSessions(c) {
+  await c.one('DELETE FROM session WHERE "userId"=$1', c.user.id)
+  return { signedOut: true }
+}
+export const authActions = {
+  // A new address gets a random, unknown credential until the owner sets a password.
+  // This prevents a third party from pre-registering a password for someone else.
+  start: action({ email: address, create: z.boolean() }, async (c, { email, create }) => {
+    check(!c.user)
+    if (create) await call(c, 'sign-up/email', { email, password: token(), name: 'TMM' })
+    await call(c, 'email-otp/request-password-reset', { email })
+    return { note }
+  }),
+  setPassword: action({ email: address, otp, password }, async (c, input) => {
+    check(!c.user)
+    await call(c, 'email-otp/reset-password', input)
+    return { note: 'Password saved. Sign in to continue.' }
+  }),
+  login: action({ email: address, password: z.string().max(128) }, async (c, input) => {
+    check(!c.user)
+    const data = await call(c, 'sign-in/email', { ...input, rememberMe: false })
+    return { challenge: Boolean(data.twoFactorRedirect) }
+  }),
+  sendCode: action({ email: address }, async (c, { email }) => {
+    check(!c.user)
+    const allowed = await c.one(
+      'SELECT 1 FROM "user" WHERE email=$1 AND "emailVerified" AND NOT coalesce("twoFactorEnabled",false)',
+      email,
+    )
+    return allowed ? send(c, email, 'sign-in') : { note }
+  }),
+  codeLogin: action({ email: address, otp }, async (c, input) => {
+    check(!c.user)
+    const allowed = await c.one(
+      'SELECT 1 FROM "user" WHERE email=$1 AND "emailVerified" AND NOT coalesce("twoFactorEnabled",false)',
+      input.email,
+    )
+    check(allowed, 'Unable to verify your details. Try password sign-in.', 400)
+    await call(c, 'sign-in/email-otp', input)
+    return {}
+  }),
+  logout: action({}, async (c) => {
+    await call(c, 'sign-out', {})
+    return { signedOut: true }
+  }),
+  logoutAll: action({}, async (c) => {
+    check(c.user)
+    return endSessions(c)
+  }),
+  changePassword: action({ currentPassword: password, newPassword: password }, async (c, input) => {
+    requireRecent(c)
+    await call(c, 'change-password', { ...input, revokeOtherSessions: true })
+    return endSessions(c)
+  }),
+  currentCode: action({}, (c) => {
+    requireRecent(c)
+    return send(c, c.user.email, 'email-verification')
+  }),
+  newCode: action({ newEmail: address, otp }, async (c, input) => {
+    requireRecent(c)
+    await call(c, 'email-otp/request-email-change', input)
+    return { note }
+  }),
+  changeAddress: action({ newEmail: address, otp }, async (c, input) => {
+    requireRecent(c)
+    await call(c, 'email-otp/change-email', input)
+    const result = await endSessions(c)
+    try {
+      await c.mail(
+        c.user.email,
+        'TMM sign-in address changed',
+        'Your sign-in address has changed. If you did not request this, contact TMM immediately.',
+      )
+    } catch {
+      result.warning =
+        'Your address changed, but we could not send a notice to your old address. Sign in with your new address.'
+    }
+    return result
+  }),
+  enroll: action({ password }, async (c, input) => {
+    requireRecent(c)
+    check(!c.user.twoFactorEnabled)
+    const { totpURI, backupCodes } = await call(c, 'two-factor/enable', input)
+    return {
+      image: await QRCode.toDataURL(totpURI),
+      key: new URL(totpURI).searchParams.get('secret'),
+      backupCodes,
+    }
+  }),
+  challenge: action(
+    { code: z.string().trim().min(6).max(32), recovery: z.boolean() },
+    async (c, { code, recovery }) => {
+      check(!c.user || (!c.user.twoFactorEnabled && !recovery))
+      await call(
+        c,
+        recovery ? 'two-factor/verify-backup-code' : 'two-factor/verify-totp',
+        { code, trustDevice: false },
+        true,
+      )
+      return {}
+    },
+  ),
+}
+
+export async function protectAuth(c, action, input) {
+  const { pool, secret, ip } = c
+  await limit(pool, secret, 'auth', ip, 60, 300)
+  const target = input.email || input.newEmail || c.user?.email
+  if (target) {
+    const sends = ['start', 'sendCode', 'currentCode', 'newCode'].includes(action)
+    await limit(pool, secret, sends ? 'delivery' : 'attempt', target, sends ? 5 : 20, 900)
+  }
+}
