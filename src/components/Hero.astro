@@ -11,7 +11,7 @@ const members = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
     </h1>
   </div>
   <div class="hero-intro">
-    <p class="question">How do we know that what we measure is what our theories describe?</p>
+    <p class="hero-statement">Psychologists <em>theorize</em>, <em>model</em>, and <em>measure</em> in disconnected ways.</p>
     <p>TMM is an international network of researchers connecting psychological theory, computational modeling and measurement.</p>
     <div class="network-actions">
       {members ? <>
@@ -45,7 +45,7 @@ const members = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
     font: 400 clamp(1.08rem, 1.47vw, 1.23rem)/1.49 var(--humanist);
     text-wrap: pretty;
   }
-  .question {
+  .hero-statement {
     color: var(--navy);
     font: 400 clamp(1.6rem, 2.45vw, 2.15rem)/1.21 var(--display);
     letter-spacing: -.028em;
@@ -58,7 +58,7 @@ const members = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
     .hero { grid-template-columns: 1fr; gap: 1.8rem; padding-block: 2rem 1.5rem }
     .hero-title { font-size: min(13.45vw, 5.5rem) }
     .hero-intro { max-width: 57ch }
-    .question { max-width: 32ch; margin-bottom: .7rem }
+    .hero-statement { max-width: 32ch; margin-bottom: .7rem }
     .network-actions { margin-top: .6rem }
   }
 </style>
