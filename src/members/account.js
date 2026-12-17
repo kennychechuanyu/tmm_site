@@ -249,7 +249,9 @@ export function settings() {
                   form(
                     'Generate setup key',
                     html`
-            <p>Required for coordinators and organizers. After setup, email codes alone can no longer sign you in.</p>${password()}`,
+            <p>Required for coordinators and organizers. After setup, email codes alone can no longer sign you in.</p>
+            <p>Enter your current My TMM password. You’ll scan a QR code with an authenticator app in the next step.</p>
+            ${password('password', 'My TMM password')}`,
                     async (d) => {
                       app.enroll = await api('enroll', d)
                       await go()

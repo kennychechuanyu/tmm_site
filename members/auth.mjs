@@ -81,6 +81,22 @@ async function call(ctx, path, body, verify = false) {
   const data = await response.json().catch(() => ({}))
   if (ctx.debug && !response.ok) console.warn(path, response.status, data.code)
   check(response.status !== 429, 'Please wait before trying again.', 429)
+  if (!response.ok && path === 'two-factor/enable') {
+    check(
+      data.code !== 'INVALID_PASSWORD',
+      'The password did not match. Enter the password you use to sign in to My TMM.',
+      400,
+    )
+    check(data.code !== 'TOTP_ALREADY_ENABLED', 'An authenticator is already set up. Reload Settings.', 409)
+    check(response.status !== 401, 'Sign out and sign in again before setting up your authenticator.', 401)
+    check(response.status !== 403, 'Reopen Settings on the TMM website and sign in again.', 403)
+    check(
+      response.status < 500,
+      'The service could not create an authenticator key. Contact the coordinating team.',
+      503,
+    )
+    check(false, 'Authenticator setup could not start. Sign in again or contact the coordinating team.', 400)
+  }
   check(response.ok, 'Unable to verify your details. Check your credentials or request a new code.', 400)
   const cookies = response.headers.getSetCookie()
   if (verify) {

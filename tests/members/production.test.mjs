@@ -11,7 +11,7 @@ import { sandbox } from '../../scripts/members/sandbox.mjs'
 import { token } from '../../members/core.mjs'
 import { configuration, databaseConfiguration } from '../../members/config.mjs'
 import { preflight, projectDatabase, provision, webEnvironment } from '../../scripts/members/provision.mjs'
-import { password } from './client.mjs'
+import { password, totp } from './client.mjs'
 
 test('Supabase project binding and Vercel secret boundaries', () => {
   const ref = 'abcdefghijklmnopqrst'
@@ -214,6 +214,12 @@ test('Fresh installation, encrypted PostgreSQL, STARTTLS mail, activation and th
   await send('setPassword', { email, otp, password })
   await send('login', { email, password })
   assert.equal((await send('state')).email, email)
+  const rejected = await send('enroll', { password: password + '!' }, 400)
+  assert.match(rejected.error, /password did not match/)
+  const setup = await send('enroll', { password })
+  assert.match(setup.image, /^data:image\/png;base64,/)
+  await send('challenge', { code: totp(setup.key), recovery: false })
+  assert.equal((await send('state')).strong, true)
   await send('join', { name: 'Installation Test', institution: 'Example', agree: true })
   assert.equal((await send('state')).me.visibility, 'private')
   await send('logout')
