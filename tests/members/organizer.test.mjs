@@ -41,7 +41,7 @@ test('An organizer can manage one assigned event but cannot approve their own co
   assert.equal(await page.getByText('Offer to recipient').count(), 0)
   assert.equal(await page.getByText('Correct and reissue').count(), 0)
   assert.equal(await page.getByText('Grant event access').count(), 0)
-  assert.equal(await page.locator('article.row').count(), 29)
+  assert.equal(await page.locator('article.row').count(), 28)
   await page.locator('.duty-filters input').fill('Kenny')
   assert.equal(await page.locator('article.row:visible').count(), 2)
   await page.locator('.duty-filters [name=role]').selectOption('lead')

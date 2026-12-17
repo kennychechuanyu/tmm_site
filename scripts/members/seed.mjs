@@ -17,11 +17,6 @@ export async function seed(pool) {
   const people = [...coordinatingCommittee, ...networkMembers]
   const roster = new Map(people.map((person) => [person.name, person]))
   const visitors = new Set(['Marcel Binz', 'Jennifer Trueblood'])
-  const organizers = new Map([
-    ['Kenny Yu', 'lead'],
-    ['Maria Robinson', 'co'],
-    ['Niels Vanhasbroeck', 'co'],
-  ])
   const duties = []
   for (const role of ['speaker', 'panelist', 'moderator']) {
     for (const participant of event[role + 's']) {
@@ -34,13 +29,15 @@ export async function seed(pool) {
       )
       const detail = i < 0 ? 'Symposium moderation' : event.talks[i].title
       duties.push({ name, role, institution, detail, session: i < 0 ? null : i + 1 })
-      if (role === 'moderator')
-        duties.push({ name, role: organizers.get(name), institution, detail: 'Inaugural event organization' })
     }
+  }
+  for (const { name, institution, organizerRole: role } of event.organizers) {
+    if (!roster.has(name) || !['lead', 'co'].includes(role)) throw Error('Review the inaugural organizers.')
+    duties.push({ name, role, institution, detail: 'Inaugural event organization' })
   }
   if (
     new Set([...roster.keys()].map(slugOf)).size !== roster.size ||
-    duties.length !== 29 ||
+    duties.length !== 28 ||
     duties.some((d) => !d.role || (['speaker', 'panelist'].includes(d.role) && !d.session))
   ) {
     throw Error('Unexpected roster or programme. Check the source mapping.')

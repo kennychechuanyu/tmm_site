@@ -45,7 +45,7 @@ test('The inaugural programme, verified claims, guests, opt-in records and withd
   assert.equal(await seed(c.pool), false)
   assert.equal((await all('SELECT id FROM "user"')).length, 0)
   assert.equal((await all('SELECT id FROM person')).length, 89)
-  assert.equal((await all("SELECT id FROM recognition WHERE state='draft'")).length, 29)
+  assert.equal((await all("SELECT id FROM recognition WHERE state='draft'")).length, 28)
   assert.deepEqual(
     (
       await all(
@@ -57,6 +57,13 @@ test('The inaugural programme, verified claims, guests, opt-in records and withd
       ['Maria Robinson', 'co'],
       ['Niels Vanhasbroeck', 'co'],
     ],
+  )
+  const moderators = await all(
+    "SELECT name FROM recognition JOIN person ON person.id=recognition.person WHERE role='moderator' ORDER BY name",
+  )
+  assert.deepEqual(
+    moderators.map((r) => r.name),
+    ['Kenny Yu', 'Niels Vanhasbroeck'],
   )
   const staff = await coordinator(c)
   const { id: person } = await one("SELECT id FROM person WHERE legacy_key='kenny-yu'")
@@ -119,6 +126,26 @@ test('The inaugural programme, verified claims, guests, opt-in records and withd
   assert.equal(JSON.stringify(view).includes(email), false)
   assert.equal(view.account, undefined)
   assert.equal((await kenny('records')).records.length, 0)
+  const discarded = await one(
+    "INSERT INTO recognition(person,activity,role,detail,affiliation) VALUES($1,$2,'discussant','Incorrect role','') RETURNING id",
+    person,
+    activity,
+  )
+  await kenny('updates', { enabled: true })
+  await staff('review', { record: discarded.id, decision: 'revoke' })
+  assert.equal(
+    (await all("SELECT kind FROM notification WHERE person=$1 AND kind='review'", person)).length,
+    0,
+  )
+  await kenny('updates', { enabled: false })
+  assert.equal((await kenny('records')).records.length, 0)
+  assert.ok(!(await staff('dashboard', { activity })).duties.some((r) => r.id === discarded.id))
+  await staff('review', { record: discarded.id, decision: 'offer' }, 409)
+  await staff(
+    'revise',
+    { record: discarded.id, name: 'Kenny Yu', affiliation: 'KU Leuven', detail: 'Test' },
+    409,
+  )
   for (const r of rows) await staff('review', { record: r.id, decision: 'offer' })
   const record = rows[0].id
   await staff('respond', { record, accept: true }, 404)

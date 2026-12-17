@@ -161,8 +161,8 @@ test('Fresh installation, encrypted PostgreSQL, STARTTLS mail, activation and th
   }
   await assert.rejects(provision({ ...settings, TMM_ADMIN_ORIGIN: 'https://wrong.example.test' }))
   await assert.rejects(provision({ ...settings, TMM_DATABASE_CA: undefined }))
-  assert.deepEqual(await provision(settings), { imported: true, people: 89, drafts: 29, accounts: 0 })
-  assert.deepEqual(await provision(settings), { imported: false, people: 89, drafts: 29, accounts: 0 })
+  assert.deepEqual(await provision(settings), { imported: true, people: 89, drafts: 28, accounts: 0 })
+  assert.deepEqual(await provision(settings), { imported: false, people: 89, drafts: 28, accounts: 0 })
   await assert.rejects(provision({ ...settings, TMM_SECRET: token() }), /not managed/)
   await assert.rejects(preflight({ ...settings, TMM_SMTP_PASSWORD: 'wrong' }))
   await assert.rejects(preflight({ ...settings, TMM_SMTP_CA: undefined }))

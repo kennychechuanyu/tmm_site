@@ -106,6 +106,17 @@ test('Visitors can find people and return to an activity after joining on mobile
   assert.equal(await query.inputValue(), '')
   assert.ok(!(await page.locator('#directory-team').isChecked()))
   await fit('Mobile directory')
+  await open('/events/interpretability-panel/')
+  assert.deepEqual(await page.locator('#moderators li a').allTextContents(), [
+    'Kenny Yu',
+    'Niels Vanhasbroeck',
+  ])
+  assert.deepEqual(await page.locator('#organizers li a').allTextContents(), [
+    'Kenny Yu',
+    'Maria Robinson',
+    'Niels Vanhasbroeck',
+  ])
+  await fit('Inaugural programme')
   await open('/events/')
   assert.deepEqual(await navigation(), homeNavigation)
   await item.click()

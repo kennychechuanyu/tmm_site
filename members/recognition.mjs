@@ -33,7 +33,8 @@ const source = ' FROM recognition r JOIN activity a ON a.id=r.activity '
 export const records = (c, person, sharedOnly = false) =>
   c.all(
     `SELECT ${columns} ${sharedOnly ? '' : ', CASE WHEN r.link_expires > now() THEN r.link_expires END AS link_expires'} ${source}
-  WHERE r.person=$1 AND ((r.visible AND r.state='issued') OR (NOT $2 AND r.state<>'draft'))
+  WHERE r.person=$1 AND ((r.visible AND r.state='issued') OR (NOT $2 AND r.state<>'draft'
+    AND (r.state<>'revoked' OR r.approved_by IS NOT NULL)))
   ORDER BY a.starts DESC,r.role`,
     person,
     sharedOnly,
@@ -169,6 +170,7 @@ export const recognitionActions = {
     requireRecent(c)
     const row = missing(await c.one('SELECT * FROM recognition WHERE id=$1 FOR UPDATE', d.record))
     check(row.person !== c.me.id)
+    check(row.state !== 'revoked' || row.approved_by, 'A discarded draft cannot be reissued.', 409)
     check(
       !(await c.one('SELECT id FROM recognition WHERE replaces=$1', row.id)),
       'This record already has a replacement.',
@@ -225,7 +227,7 @@ export const recognitionActions = {
         d.record,
       )
     }
-    await notify(c, r.person, 'review')
+    if (r.state !== 'draft' || d.decision === 'offer') await notify(c, r.person, 'review')
     await c.audit(d.decision, d.record)
     return {}
   }),

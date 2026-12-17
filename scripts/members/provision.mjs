@@ -108,7 +108,7 @@ export async function provision(settings) {
       (SELECT count(*)::int FROM person) AS people,
       (SELECT count(*)::int FROM recognition WHERE state='draft') AS drafts,
       (SELECT count(*)::int FROM "user") AS accounts`)
-    if (imported && (counts.drafts !== 29 || counts.accounts !== 0))
+    if (imported && (counts.drafts !== 28 || counts.accounts !== 0))
       throw Error('Review the inaugural import.')
     return { imported, ...counts }
   } finally {

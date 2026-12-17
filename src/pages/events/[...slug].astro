@@ -41,6 +41,7 @@ const talks = event.data.talks ?? [];
 const speakers = event.data.speakers ?? [];
 const panelists = event.data.panelists ?? [];
 const moderators = event.data.moderators ?? [];
+const organizers = event.data.organizers ?? [];
 const slugOf = (name: string) =>
   name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 
@@ -441,13 +442,13 @@ const groupedPanels = talks.some((t) => (t.panel?.length ?? 0) > 0);
         )}
       </div>
 
-      {moderators.length > 0 && (
-        <div class="mt-20 max-w-4xl border-t border-slate-200 pt-7 dark:border-slate-700 md:mt-28">
+      {organizers.length > 0 && (
+        <div id="organizers" class="mt-20 max-w-4xl border-t border-slate-200 pt-7 dark:border-slate-700 md:mt-28">
           <p class="font-sans text-sm font-semibold text-slate-600 dark:text-slate-400">
-            Moderators
+            Organizers
           </p>
           <ul class="mt-5 flex flex-col gap-y-4 sm:flex-row sm:flex-wrap sm:gap-x-12">
-            {moderators.map((m) => (
+            {organizers.map((m) => (
               <li class="flex items-center gap-x-3.5">
                 {m.photo && (
                   <img
@@ -466,7 +467,25 @@ const groupedPanels = talks.some((t) => (t.panel?.length ?? 0) > 0);
                     class="font-serif text-base text-slate-900 decoration-1 underline-offset-4 hover:underline dark:text-slate-100"
                   >{m.name}</a>
                   <span class="font-sans text-sm text-slate-600 dark:text-slate-400">{m.institution}</span>
+                  <span class="mt-1 font-sans text-sm">{m.organizerRole === "lead" ? "Lead Organizer" : "Co-lead Organizer"}</span>
                 </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {moderators.length > 0 && (
+        <div id="moderators" class="mt-8 max-w-4xl border-t border-slate-200 pt-6 dark:border-slate-700">
+          <p class="font-sans text-sm font-semibold text-slate-600 dark:text-slate-400">
+            Moderators
+          </p>
+          <ul class="mt-3 flex flex-wrap gap-x-8 gap-y-2">
+            {moderators.map((person) => (
+              <li>
+                <a
+                  href={`/people/#${slugOf(person.name)}`}
+                  class="font-serif text-base text-slate-900 underline-offset-4 hover:underline dark:text-slate-100"
+                >{person.name}</a>
               </li>
             ))}
           </ul>

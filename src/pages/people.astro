@@ -21,6 +21,7 @@ const tookPart = new Set(
         ...(event.data.speakers ?? []),
         ...(event.data.panelists ?? []),
         ...(event.data.moderators ?? []),
+        ...(event.data.organizers ?? []),
       ])
       .map((person) => person.name),
     ...news.flatMap((post) => post.data.participants ?? []),

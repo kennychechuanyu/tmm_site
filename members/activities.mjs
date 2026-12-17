@@ -281,7 +281,8 @@ export const activityActions = {
     )
     const duties = await c.all(
       `SELECT r.id,r.person,r.role,r.state,r.detail,r.affiliation,p.name,r.issued_name,EXISTS(SELECT 1 FROM recognition n WHERE n.replaces=r.id) AS superseded
-      FROM recognition r JOIN person p ON p.id=r.person WHERE activity=$1 ORDER BY p.name,r.role`,
+      FROM recognition r JOIN person p ON p.id=r.person WHERE activity=$1
+      AND (r.state<>'revoked' OR r.approved_by IS NOT NULL) ORDER BY p.name,r.role`,
       activity,
     )
     const candidates = c.staff

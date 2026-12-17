@@ -106,11 +106,19 @@ sessionFormat: { talk: 15, discussion: 30 }
 moderators:
   - name: Kenny Yu
     institution: KU Leuven
+  - name: Niels Vanhasbroeck
+    institution: University of Amsterdam
+organizers:
+  - name: Kenny Yu
+    organizerRole: lead
+    institution: KU Leuven
     photo: /images/people/yu-kenny.jpg
   - name: Maria Robinson
+    organizerRole: co
     institution: University of Warwick
     photo: /images/people/robinson-maria.png
   - name: Niels Vanhasbroeck
+    organizerRole: co
     institution: University of Amsterdam
     photo: /images/people/vanhasbroeck-niels.jpg
 attendance:
