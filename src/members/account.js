@@ -1,4 +1,5 @@
 import { audienceSelect } from './profile.js'
+import { activities, callFor } from '../../members/open-call.mjs'
 import {
   html,
   app,
@@ -88,7 +89,10 @@ export function login() {
   const { step = app.invitation || app.next === 'join' ? 'create' : 'login', address = '' } = app.auth || {}
   const choices = { login: 'Sign in', create: 'Create account', code: 'Email code', reset: 'Reset password' }
   const destination = app.next?.split('/')[0]
+  const activityName = activities.find((a) => a.slug === app.next?.split('/')[1])?.name
   const guidance = {
+    organize: activityName && 'Sign in to volunteer for ' + activityName + ' as Lead or Co-lead.',
+    interest: activityName && 'Sign in to request a registration notice for ' + activityName + '.',
     board: 'Sign in to find collaborators and share a call.',
     activities:
       app.next === 'activities/propose'
@@ -180,6 +184,8 @@ export function login() {
 const rules = html`I agree to respectful academic exchange. I will share only material I have permission to share, protect other members’ details and avoid unsolicited advertising. <a href="#privacy" target="_blank" rel="noopener">Read about data and visibility ↗</a>`
 function afterJoin() {
   const target = location.hash.slice(1)
+  if (activities.some((a) => target === 'organize/' + a.slug || target === 'interest/' + a.slug))
+    return target
   return /^(?:activities(?:\/(?:propose|[0-9a-f-]{36}))?|board(?:\/post)?|directory|records)$/.test(target)
     ? target
     : 'profile'
@@ -195,6 +201,12 @@ const joinForm = (me) =>
     (d) => change('join', me ? { ...d, name: me.name, institution: me.institution } : d, afterJoin()),
   )
 export async function connect() {
+  if (app.state.me) {
+    return html`<section class="narrow">
+      ${heading('Join TMM', 'Membership is free. Join to respond to the activity call.')}
+      ${joinForm(app.state.me)}
+    </section>`
+  }
   if (app.invitation) {
     const row = await api('previewInvite', { code: app.invitation })
     return html`${heading('Connect your record', 'Check the name and affiliation before confirming.')}
@@ -339,7 +351,9 @@ export function settings() {
           ${area('detail', 'How can we help?')}`,
           (d) => change('help', d),
         )}
-        ${requests.map((r) => html`<p class="row">${dateLabel(r)} · ${r.kind} · ${r.resolved_at ? 'Reviewed' : 'Pending review'}</p>`)}
+        ${requests.map((r) => html`<p class="row">${dateLabel(r)} · ${r.kind} · ${callFor(r)
+          ? html`${callFor(r).name} · ${r.resolved_at ? 'Closed' : html`<a href="#activities">Manage response</a>`}`
+          : r.resolved_at ? 'Reviewed' : 'Pending review'}</p>`)}
         <p><a href="/contact/">Contact the coordinating team</a></p>
       </section>
     </div>`
@@ -354,6 +368,7 @@ export function privacy() {
     <p>Signing in, joining TMM and subscribing to the mailing list are separate choices. We use your sign-in address to verify access, send account messages and handle requests. Your sign-in address stays out of the directory unless you add it as a contact address.</p>
     <p>New member profiles are public by default. You can limit your profile to signed-in members or keep it private before joining and at any time in Profile. When you connect an existing entry, its current audience is preselected. Your choice covers your name, affiliation, portrait and other profile details. Published event programmes and news are separate.</p>
     <h2>Activities and collaboration</h2>
+    <p>Only the coordinating team reviews volunteer applications and registration notice requests. You can withdraw a pending response in My activities. A notice request covers one activity and is separate from the mailing list.</p>
     <p>The team managing your activity can see your name, affiliation, registration and attendance. Coordinators review proposals, organizer applications, reports and requests. They can see the sign-in address linked to a request. Approved activity descriptions are public.</p>
     <p>Members can read published board posts even if your directory entry is private. When you request an introduction, the author sees your name and message. Only after acceptance can you see each other's supplied contact addresses. Never put private information in a post.</p>
     <h2>Recognition and verification</h2>

@@ -27,12 +27,15 @@ const pastEvents = allEvents
 <PageLayout
   title="Events"
   description="TMM conferences, workshops, webinars, and meetups on psychological theory, modeling, and measurement."
-  subtitle="Conferences, workshops, and webinars on theory, modeling, and measurement"
+  subtitle="Meetings, discussions and challenges on theory, modeling and measurement."
   image="/images/share/events.png"
 >
   <Section compactTop>
+    {enabled && (
+      <p class="recruit">We’re looking for Leads and Co-leads. <a class="network-link" href="/activities/">Explore the five activities →</a></p>
+    )}
     <div class="network-heading mt-4">
-      <h2>Upcoming activities</h2>
+      <h2>Upcoming events</h2>
       {enabled && <a class="network-link" href="/my-tmm/#activities">My registrations →</a>}
     </div>
     {enabled && <Programme otherEvents={upcomingEvents.length>0} />}
@@ -152,3 +155,6 @@ const pastEvents = allEvents
     </div>
   </Section>
 </PageLayout>
+<style>
+  .recruit { padding-block: 1rem 1.5rem; margin-bottom: 2rem; border-bottom: 1px solid var(--rule); font: 400 1.1rem/1.5 var(--humanist); color: var(--text); }
+</style>

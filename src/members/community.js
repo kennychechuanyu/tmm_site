@@ -15,6 +15,8 @@ import {
   date,
 } from './ui.js'
 import { peopleList, approveOrganizer } from './events.js'
+import { callFor } from '../../members/open-call.mjs'
+import { reviewCalls } from './open-call.js'
 
 const categories = {
   collaboration: 'Research collaboration',
@@ -103,7 +105,8 @@ export async function board(selected) {
     })}`
 }
 export async function queue() {
-  const { requests, people, log } = await api('queue')
+  const { requests: all, people, log } = await api('queue')
+  const requests = all.filter((r) => !callFor(r))
   return html`${heading('Coordination', 'Verify identity through an independent, existing channel before sending an invitation.', 'Restricted')}
     ${fold(
       'Invite someone to connect a record',
@@ -144,6 +147,7 @@ export async function queue() {
       ${form('Allow rejoining', select('person', 'Suspended person', peopleList(people.filter((p) => p.status === 'suspended'))), (d) => change('reinstate', d))}
     `,
     )}
+    ${reviewCalls(all)}
     <h2>Requests awaiting review</h2>
     <p>Use the original correspondence to verify sensitive changes. Closing a request records the decision only. Complete the requested work and notify the requester first.</p>
     ${!requests.length && html`<p>No open requests.</p>`}

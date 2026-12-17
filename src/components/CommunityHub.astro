@@ -3,6 +3,7 @@ import ParticipationLinks from "./ParticipationLinks.astro";
 import SubscribeForm from "./SubscribeForm.astro";
 ---
 <div class="container-wide">
+  <p class="open-call">Interested in running a TMM activity? <a class="network-link" href="/activities/">Open call for Leads and Co-leads →</a></p>
   <section class="join-options" aria-label="Membership">
     <article>
       <p class="network-tag">New to TMM</p>
@@ -55,6 +56,7 @@ import SubscribeForm from "./SubscribeForm.astro";
   <SubscribeForm note="Google will email you to confirm your subscription." />
 </section>
 <style>
+  p.open-call { max-width: none; padding-block: 1rem; border-bottom: 1px solid var(--rule); }
   :is(.join-options,.recognition .container-wide,.subscribe){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(2rem,7vw,7.5rem);padding-block:clamp(2.2rem,4vw,3.8rem)}
   article{display:flex;flex-direction:column;align-items:flex-start}
   h2{color:var(--navy);font:400 clamp(1.75rem,2.65vw,2.25rem)/1.16 var(--display);letter-spacing:-.03em;margin:.5rem 0 .65rem}

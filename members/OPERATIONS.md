@@ -44,6 +44,15 @@ Set up the initial coordinator only after verifying the original lead organizer'
 
 This local procedure sends no invitations. It requires the schema owner, the inaugural lead record, verified email and a fresh authenticator session. It closes after the first appointment, including after a later removal. Use the regular operator workflow for subsequent independently verified appointments.
 
+## Activity calls
+
+The public overview at `/activities/` explains the process. Each entry in `members/open-call.mjs` has a stable request ID. Keep it separate from every scheduled meeting or round.
+
+1. In **Coordination → Activity responses**, review the volunteer's preferred role, idea and support needs. Agree privately on a Lead, who will do what and when to review the arrangement. Get permission from both parties before making introductions. An application or a notice request gives no access, place or credit.
+2. When a Lead has agreed and the team is ready, change that entry's stage from `recruiting` to `preparing` in the site release. This closes new applications for that activity. Follow up with pending applicants before closing their requests. If the team steps down, reopen recruitment by restoring `recruiting`.
+3. Use a separate dated proposal for each session with agreed timing, capacity and participation criteria. A coordinator other than the proposer approves it. Grant any event access separately to eligible organizers for that event only.
+4. Once registration opens, refresh the private notice list. Contact only current requesters individually and mark each notice sent. The site does not send recruitment mail, copy addresses to the mailing list or transfer interest into registration.
+
 ## Release and rollback
 
 - Run `npm test` and `npm run build`. Check the mobile and desktop flows, the public roster, the sender and delivery logs, profile consent, privacy contacts, case handling, retention, recovery and budget. Keep member traffic off until the responsible operators accept the results.

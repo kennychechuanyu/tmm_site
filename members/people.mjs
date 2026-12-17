@@ -18,6 +18,7 @@ import {
 } from './core.mjs'
 import { cancelUpcoming } from './activities.mjs'
 import { records } from './recognition.mjs'
+import { activities, interestKind, roles, teams, volunteerKind } from './open-call.mjs'
 
 const visibility = z.enum(['private', 'members', 'public'])
 const web = z.union([
@@ -166,8 +167,10 @@ async function withdraw(c, person, status) {
   await c.one('DELETE FROM notification WHERE person=$1', person)
   await c.one('UPDATE person SET updates=false WHERE id=$1', person)
   await c.one(
-    "UPDATE request SET resolved_at=now() WHERE kind='organizer application' AND person=$1 AND resolved_at IS NULL",
+    "UPDATE request SET resolved_at=now() WHERE kind IN ('organizer application',$2,$3) AND person=$1 AND resolved_at IS NULL",
     person,
+    volunteerKind,
+    interestKind,
   )
   await c.one('DELETE FROM staff WHERE person=$1', person)
   await c.one('DELETE FROM organizer WHERE person=$1', person)
@@ -320,6 +323,62 @@ export const peopleActions = {
     },
     (c, data) => request(c, data.kind, data.detail),
   ),
+  respondToCall: action(
+    {
+      opportunity: z.enum(activities.map((a) => a.slug)),
+      agree: z.literal(true),
+      response: z.discriminatedUnion('type', [
+        z.strictObject({ type: z.literal('interest') }),
+        z.strictObject({
+          type: z.literal('volunteer'),
+          role: z.enum(Object.keys(roles)),
+          team: z.enum(Object.keys(teams)),
+          motivation: required(400),
+          plan: required(600),
+          support: short(300),
+        }),
+      ]),
+    },
+    async (c, { opportunity, response }) => {
+      requireMember(c)
+      const activity = activities.find((a) => a.slug === opportunity)
+      await limit(c.db, c.secret, 'open-call', c.me.id, 20, 86400)
+      if (response.type === 'interest') {
+        return request(c, interestKind, activity.name + ' · Notify me when registration opens.', activity.id)
+      }
+      check(
+        activity.stage === 'recruiting',
+        'This activity has an organizing team. You can still request a notice.',
+        409,
+      )
+      const detail = [
+        activity.name + ' · ' + roles[response.role],
+        teams[response.team],
+        'Interest — ' + response.motivation,
+        'First session or round — ' + response.plan,
+        response.support && 'Support — ' + response.support,
+      ]
+        .filter(Boolean)
+        .join('\n')
+      return request(c, volunteerKind, detail, activity.id)
+    },
+  ),
+  withdrawCall: action({ ticket: id }, async (c, { ticket }) => {
+    requireMember(c)
+    missing(
+      await c.one(
+        `UPDATE request SET resolved_at=now() WHERE id=$1 AND account=$2 AND person=$3
+          AND kind IN ($4,$5) AND resolved_at IS NULL RETURNING id`,
+        ticket,
+        c.user.id,
+        c.me.id,
+        volunteerKind,
+        interestKind,
+      ),
+    )
+    await c.audit('call.withdraw', ticket)
+    return { note: 'Response withdrawn.' }
+  }),
   applyOrganizer: action({ activity: id, detail: required(800) }, async (c, { activity, detail }) => {
     requireMember(c)
     const row = await c.one(
@@ -491,7 +550,7 @@ export const peopleActions = {
           CASE WHEN a.id IS NOT NULL THEN u."twoFactorEnabled" AND p.status='member' AND a.starts>now() AND a.state='open' END AS eligible
         FROM request r LEFT JOIN "user" u ON u.id=r.account
         LEFT JOIN activity a ON a.id=r.target AND r.kind='organizer application'
-        LEFT JOIN person p ON p.id=r.person AND a.id IS NOT NULL
+        LEFT JOIN person p ON p.id=r.person AND (a.id IS NOT NULL OR r.kind IN ($3,$4))
         LEFT JOIN recognition x ON x.id=r.target AND r.kind='record correction'
         WHERE r.resolved_at IS NULL AND r.account IS DISTINCT FROM $1
         AND r.person IS DISTINCT FROM $2
@@ -499,6 +558,8 @@ export const peopleActions = {
         ORDER BY r.created_at`,
         c.user.id,
         c.me.id,
+        volunteerKind,
+        interestKind,
       ),
       log: await c.all('SELECT action,actor,target,at FROM audit ORDER BY id DESC LIMIT 50'),
     }

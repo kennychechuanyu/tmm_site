@@ -16,6 +16,7 @@ import {
 } from './ui.js'
 import { roles } from './records.js'
 import { eventCalendar } from './calendar.js'
+import { myResponses } from './open-call.js'
 
 const local = (iso) => {
   if (!iso) return ''
@@ -126,6 +127,7 @@ export async function activities(selected) {
   const visible = selected && selected !== 'propose' && events.find((e) => e.id === selected)
   if (visible) events.splice(0, 0, ...events.splice(events.indexOf(visible), 1))
   return html`${heading('My activities', 'Times are shown in ' + zone + '. Check here for schedule changes and waitlist promotions.')}
+    ${!selected && myResponses()}
     ${fold('Propose an activity or research project', eventForm(), selected === 'propose')}
     ${events.map((a) => {
       const upcoming = a.state === 'open' && new Date(a.starts) > new Date()

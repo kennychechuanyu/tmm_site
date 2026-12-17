@@ -14,6 +14,7 @@ import {
 } from './records.js'
 import { activities, activity, manage } from './events.js'
 import { board, queue } from './community.js'
+import { organize, interest } from './open-call.js'
 
 function portrait(me) {
   const initials = me.name
@@ -115,13 +116,25 @@ async function overview() {
                 (e) =>
                   html`<article class="row"><p class="eyebrow">${date(e.starts)} · ${e.assigned ? 'Organizer' : e.booking || 'Open'}</p><a href=${'#activities/' + e.id}>${e.title}</a></article>`,
               )
-          : html`<p>No upcoming activities yet. <a href="#activities/propose">Propose a reading group</a> or <a href="#board/post">find a co-organizer</a>.</p>`
+          : html`<p>No sessions scheduled yet. <a href="/activities/">Explore activities seeking organizers →</a></p>`
       }
       <div class="actions"><a href="#activities">My activities →</a><a href="#board">Community board →</a></div>
     </section>
   </div>`
 }
-const views = { overview, settings, profile, records, activities, manage, board, queue, directory }
+const views = {
+  overview,
+  settings,
+  profile,
+  records,
+  activities,
+  manage,
+  board,
+  queue,
+  directory,
+  organize,
+  interest,
+}
 function nav(route) {
   const { email, me, staff } = app.state
   if (app.directory || !email) return nothing
@@ -226,7 +239,9 @@ app.load = async () => {
     else if (!state.me) {
       tab = 'claim'
       content = await connect()
-    } else if (tab === 'statement') content = await statement()
+    } else if (['organize', 'interest'].includes(tab) && ['guest', 'left'].includes(state.me.status))
+      content = await connect()
+    else if (tab === 'statement') content = await statement()
     else if (tab === 'certificate') content = await certificate(id, false)
     else if (state.me.status !== 'member') {
       tab = 'records'
@@ -234,7 +249,9 @@ app.load = async () => {
     } else if (tab === 'person') content = await directory(id)
     else {
       if (!Object.hasOwn(views, tab)) tab = 'overview'
-      content = await views[tab](['manage', 'activities', 'board'].includes(tab) ? id : undefined, selected)
+      const withId = ['manage', 'activities', 'board', 'organize', 'interest'].includes(tab)
+      content = await views[tab](withId ? id : undefined, selected)
+      if (['organize', 'interest'].includes(tab)) tab = 'activities'
     }
     if (current !== revision) return
     render(nothing, frame)

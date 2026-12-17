@@ -7,7 +7,7 @@ const {compact=false,otherEvents=false}=Astro.props
   <div data-event-note class={compact ? "border-y border-slate-900/15 py-12 dark:border-slate-100/15" : "event-note"} hidden={otherEvents}>
     {compact ? (
       <p class="font-serif text-xl italic text-slate-600 dark:text-slate-400">
-        No events currently scheduled. Check back soon.
+        No events currently scheduled. <a class="link" href="/activities/">Explore TMM activities →</a>
       </p>
     ) : (
       <p>Follow the programme with <a href="/community/#updates">email updates →</a></p>
