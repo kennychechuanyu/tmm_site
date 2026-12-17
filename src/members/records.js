@@ -1,3 +1,4 @@
+import { directoryPhoto, watchPortraits } from './portraits.js'
 import { profileDetails } from './profile.js'
 import {
   html,
@@ -14,6 +15,7 @@ import {
   go,
   note,
   date,
+  external,
   eventUrl,
   download,
   render,
@@ -31,14 +33,11 @@ export const roles = {
   reading: 'Reading Club Completion',
   challenge: 'Challenge Participant',
 }
+const participation = (role) => ['reading', 'challenge'].includes(role)
 const year = (r) => new Date(r.starts).getUTCFullYear()
 const url = (r) => location.origin + '/my-tmm/#verify/' + r.id
 export const series = (r) =>
-  r.inaugural
-    ? 'Inaugural Event'
-    : ['challenge', 'reading'].includes(r.role)
-      ? 'Participation'
-      : 'Academic Service'
+  r.inaugural ? 'Inaugural Event' : participation(r.role) ? 'Participation' : 'Academic Service'
 const bibliography = (r) =>
   `${r.issued_name} (${year(r)}). ${roles[r.role]}, ${r.title}. Theory, Model, Measurement Network.${r.visible ? ' ' + url(r) : ''}`
 export const badge = (r, format = 'seal') =>
@@ -70,6 +69,22 @@ const saveBadge = (r, format) =>
     const { image } = await api('artwork', { record: r.id, format })
     download('TMM-' + r.role + '-' + year(r) + '-' + format + '.svg', image)
   })
+const roleLabel = (role) => ({ reading: 'Reading Club', challenge: 'Challenge' })[role] || roles[role]
+const roleMark = (role) => {
+  const shape = ['lead', 'co'].includes(role) ? 'organizer' : role
+  return html`<span class="role-mark" data-kind=${participation(role) ? 'participation' : 'service'}>
+    <svg aria-hidden="true" width="32" height="32"><use href=${'#role-' + shape}></use></svg>
+    ${roleLabel(role)}
+  </span>`
+}
+const roleSummary = (items) =>
+  items?.length
+    ? html`<div class="role-summary">
+        ${items.slice(0, 2).map(roleMark)}
+        ${items.length > 2 && html`<small>${items.length - 2} more ${items.length === 3 ? 'role' : 'roles'}</small>`}
+      </div>`
+    : null
+const directoryRank = (p) => (p.legacy_key === 'kenny-yu' ? 0 : p.team ? 1 : 2)
 const sortKey = (p) =>
   p.name
     .replace(/\s*\(.*?\)\s*/g, ' ')
@@ -82,7 +97,7 @@ export async function directory(person) {
     const result = await api('person', { person, publicOnly })
     return html`<a href="#directory">← All people</a>
       ${profileDetails(result.person)}
-      ${result.records.length > 0 && html`<h2>Contributions to TMM</h2>${years(result.records, false)}`}`
+      ${result.records.length > 0 && html`<h2>Contributions to TMM</h2>${result.records.length > 3 ? publicHistory(result.records) : years(result.records, false)}`}`
   }
   const { people } = await api('directory', { publicOnly })
   const normalize = (value) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
@@ -90,7 +105,18 @@ export async function directory(person) {
   const search = (app.peopleSearch ||= { value: '', team: false })
   const index = (p) =>
     normalize(
-      [p.name, p.institution, p.position, p.group, p.interests, p.methods, p.looking, p.languages, p.timezone]
+      [
+        p.name,
+        p.institution,
+        p.position,
+        p.group,
+        p.interests,
+        p.methods,
+        p.looking,
+        p.languages,
+        p.timezone,
+        ...(p.roles || []).map((role) => roles[role]),
+      ]
         .filter(Boolean)
         .join(' '),
     )
@@ -118,7 +144,7 @@ export async function directory(person) {
   }
   return html`${!publicOnly && heading('Find members', 'Search public and members-only profiles.')}
     <div class="directory-tools">
-      <label class="directory-query">Search by name, institution, interests, methods, language or time zone
+      <label class="directory-query">Search by name, institution, role, interests, methods, language or time zone
         <input type="search" autocomplete="off" .value=${search.value} placeholder="e.g. measurement, modelling, psychometrics"
          @input=${(e) => {
            search.value = e.currentTarget.value
@@ -137,22 +163,119 @@ export async function directory(person) {
       ${publicOnly && html`<a href="/my-tmm/#claim">Connect your profile →</a>`}
     </div>
     <p id="directory-empty" class="aside" ?hidden=${initial > 0}>No matching profiles. Try a surname or a single research term, or clear the filters.</p>
-    <div class="people-grid">${people
+    <div class="people-grid" ${watchPortraits(publicOnly)}>${people
       .sort(
         (a, b) =>
-          Number(b.team) - Number(a.team) ||
+          directoryRank(a) - directoryRank(b) ||
           sortKey(a).localeCompare(sortKey(b)) ||
           a.name.localeCompare(b.name),
       )
       .map(
         (p) => html`
       <article id=${p.legacy_key || p.id} data-find=${index(p)} data-team=${p.team ? 'yes' : 'no'} ?hidden=${!match(index(p), p.team, terms())}>
+        ${directoryPhoto(p)}
         ${p.team && html`<p class="eyebrow">Coordinating team</p>`}
         <h3><a href=${'#person/' + p.id}>${p.name}</a></h3>
         <p>${[p.position, p.institution].filter(Boolean).join(', ')}</p>
         <small>${[p.interests, p.methods, p.looking].filter(Boolean).join(' · ') || p.group}</small>
+        ${p.photo && p.credit && html`<small class="photo-credit">Photo by ${p.creditUrl ? external(p.creditUrl, p.credit) : p.credit}</small>`}
+        ${roleSummary(p.roles)}
       </article>`,
       )}</div>`
+}
+// Keep long public histories scannable. Only an opened record needs full seal artwork.
+function publicHistory(rows) {
+  const pageSize = 6
+  const years = displayYear(rows)
+  const counts = new Map()
+  for (const { role } of rows) counts.set(role, (counts.get(role) || 0) + 1)
+  const grouped = [...counts.keys()]
+  const countText = (shown, total) =>
+    total === 0
+      ? 'No public records match these filters.'
+      : (shown < total ? shown + ' of ' : '') + total + (total === 1 ? ' public record' : ' public records')
+  let selected = ''
+  let limit = pageSize
+  const update = (event, more = false) => {
+    const history = event.currentTarget.closest('.public-history')
+    const period = history.querySelector('select')?.value || ''
+    if (!more) limit = pageSize
+    else limit += pageSize
+    const entries = history.querySelectorAll('details')
+    let count = 0
+    let next
+    for (const entry of entries) {
+      const match =
+        (!selected || entry.dataset.role === selected) && (!period || entry.dataset.year === period)
+      if (match) count++
+      const hide = !match || count > limit
+      if (more && entry.hidden && !hide && !next) next = entry.querySelector('summary')
+      if (hide) entry.open = false
+      entry.hidden = hide
+    }
+    for (const button of history.querySelectorAll('button[data-role]'))
+      button.setAttribute('aria-pressed', String(button.dataset.role === selected))
+    history.querySelector('output').textContent = countText(limit, count)
+    history.querySelector('.more-records').hidden = limit >= count
+    next?.focus()
+  }
+  const choose = (event) => {
+    const role = event.currentTarget.dataset.role
+    selected = selected === role ? '' : role
+    update(event)
+  }
+  const roleGroup = (group, title) =>
+    group.length > 0 &&
+    html`<div class="history-roles" role="group" aria-label=${title}>
+      <h3>${title}</h3>
+      ${group.map(
+        (role) => html`<button type="button" data-role=${role} aria-pressed="false" @click=${choose}>
+        ${roleMark(role)} <span>(${counts.get(role)})</span></button>`,
+      )}
+    </div>`
+  return html`<section class="public-history" aria-label="Public contribution history">
+    <p>Role totals cover all years. Choose a role or year to filter the records below.</p>
+    ${roleGroup(
+      grouped.filter((role) => !participation(role)),
+      'Academic service',
+    )}
+    ${roleGroup(grouped.filter(participation), 'Participation')}
+    <div class="history-tools">
+      <button type="button" class="link" data-role="" aria-pressed="true" @click=${choose}>All roles</button>
+      ${
+        years.length > 1 &&
+        html`<select aria-label="Filter by year" @change=${(event) => update(event)}>
+        <option value="">All years</option>${years.map((y) => html`<option value=${y}>${y}</option>`)}
+      </select>`
+      }
+      <output>${countText(pageSize, rows.length)}</output>
+    </div>
+    ${rows.map(
+      (r, i) => html`<details class="history-line" data-year=${year(r)} data-role=${r.role}
+      ?hidden=${i >= pageSize} @toggle=${(event) => {
+        if (event.currentTarget.open) loadArt(event.currentTarget)
+      }}>
+      <summary>
+        <time datetime=${new Date(r.starts).toISOString()}>${date(r.starts)}</time>
+        <span>${r.title}</span>${roleMark(r.role)}
+      </summary>
+      <div class="record" data-record=${r.id}>
+        <div class="record-art">${badge(r)}</div>
+        <div>
+          <p>${series(r)} · ${roles[r.role]}</p>
+          <p>${r.issued_name}${r.affiliation ? ' · ' + r.affiliation : ''}</p>
+          <p class="detail">${r.detail}</p>
+          <div class="actions">
+            <a href=${eventUrl(r)}>${r.session_no ? 'View session' : 'View activity'} ↗</a>
+            <a href=${url(r)}>Verify record →</a>
+          </div>
+        </div>
+      </div>
+    </details>`,
+    )}
+    <button type="button" class="more-records link" ?hidden=${rows.length <= pageSize}
+      @click=${(event) => update(event, true)}>Show more records</button>
+  </section>`
 }
 const timestamp = (value) =>
   new Date(value).toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' })

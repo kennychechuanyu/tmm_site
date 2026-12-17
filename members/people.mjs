@@ -175,6 +175,10 @@ async function withdraw(c, person, status) {
   await c.audit(status, person)
 }
 
+// The list, its portraits and the detail view must agree on who is visible.
+const listed = "status='member' AND (visibility='public' OR ($1 AND visibility='members'))"
+const includeMembers = (c, publicOnly) => !publicOnly && c.me?.status === 'member'
+
 export const peopleActions = {
   sessionStatus: action({}, async (c) => ({ status: c.me?.status, staff: c.staff })),
   state: action({}, async (c) => {
@@ -200,25 +204,46 @@ export const peopleActions = {
       ),
     }
   }),
-  directory: action({ publicOnly: z.boolean() }, async (c, { publicOnly }) => {
-    const member = !publicOnly && c.me?.status === 'member'
-    return {
-      people: await c.all(
-        `SELECT id,legacy_key,name,institution,profile->>'position' AS position,
+  directory: action(
+    { publicOnly: z.boolean(), portraits: z.array(id).min(1).max(4).optional() },
+    async (c, { publicOnly, portraits }) => {
+      const member = includeMembers(c, publicOnly)
+      // Keep uploaded images out of the roster response. Recheck access for each small batch.
+      if (portraits) {
+        return {
+          portraits: await c.all(
+            `SELECT id, photo FROM person WHERE ${listed} AND id = ANY($2::uuid[])
+           AND photo LIKE 'data:image/webp;base64,%'`,
+            member,
+            portraits,
+          ),
+        }
+      }
+      return {
+        people: await c.all(
+          `SELECT id,legacy_key,name,institution,profile->>'position' AS position,
       profile->>'group' AS "group",profile->'team' AS team,profile->>'interests' AS interests,profile->>'methods' AS methods,
-      profile->>'looking' AS looking,profile->>'languages' AS languages,profile->>'timezone' AS timezone
-      FROM person WHERE status='member' AND (visibility='public' OR ($1 AND visibility='members')) ORDER BY name`,
-        member,
-      ),
-    }
-  }),
+      profile->>'looking' AS looking,profile->>'languages' AS languages,profile->>'timezone' AS timezone,
+      CASE WHEN photo LIKE '/images/people/%' THEN photo END AS photo,
+      coalesce(photo LIKE 'data:image/webp;base64,%',false) AS uploaded,
+      profile->>'credit' AS credit,profile->>'creditUrl' AS "creditUrl",
+      ARRAY(
+        SELECT r.role FROM recognition r JOIN activity a ON a.id=r.activity
+        WHERE r.person=person.id AND r.state='issued' AND r.visible
+        GROUP BY r.role ORDER BY max(a.starts) DESC,r.role
+      ) AS roles
+      FROM person WHERE ${listed} ORDER BY name`,
+          member,
+        ),
+      }
+    },
+  ),
   person: action({ person: id, publicOnly: z.boolean() }, async (c, input) => {
     const person = missing(
       await c.one(
-        `SELECT id,name,institution,profile,photo FROM person WHERE id=$1 AND
-      status='member' AND (visibility='public' OR ($2 AND visibility='members'))`,
+        `SELECT id,name,institution,profile,photo FROM person WHERE ${listed} AND id=$2`,
+        includeMembers(c, input.publicOnly),
         input.person,
-        !input.publicOnly && c.me?.status === 'member',
       ),
     )
     return { person, records: await records(c, person.id, true) }

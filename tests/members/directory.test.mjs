@@ -1,0 +1,170 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { chromium } from 'playwright'
+import { serve } from '../../scripts/members/http.mjs'
+import { queries } from '../../members/core.mjs'
+import { client, account } from './client.mjs'
+
+test('Portrait batches recheck the profile audience and removals', async (t) => {
+  const c = await serve()
+  t.after(() => c.stop())
+  const { one } = queries(c.pool)
+  const anon = client(c)
+  const viewer = await account(c, 'viewer@example.test')
+  const only = { publicOnly: true }
+  const internal = { publicOnly: false }
+  const photo =
+    'data:image/webp;base64,' +
+    (await readFile('public/images/people/small/yu-kenny.webp')).toString('base64')
+  const { id } = await one("UPDATE person SET photo=$1 WHERE legacy_key='kenny-yu' RETURNING id", photo)
+  const list = async (post, scope) => (await post('directory', scope)).people.find((p) => p.id === id)
+  const images = async (post, scope) => (await post('directory', { ...scope, portraits: [id] })).portraits
+  const p = await list(anon, only)
+  assert.ok(p.uploaded)
+  assert.equal(p.photo, null)
+  assert.deepEqual(p.roles, [])
+  assert.deepEqual(await images(anon, only), [{ id, photo }])
+  await anon('directory', { ...only, portraits: Array(5).fill(id) }, 400)
+  await anon('directory', { ...only, portraits: [] }, 400)
+  await one("UPDATE person SET visibility='members' WHERE id=$1", id)
+  assert.equal(await list(anon, internal), undefined)
+  assert.deepEqual(await images(anon, internal), [])
+  assert.deepEqual(await images(viewer, internal), [])
+  await viewer('join', { name: 'Anonymous Viewer', institution: 'Lab', agree: true })
+  assert.deepEqual(await images(viewer, only), [])
+  assert.equal(await list(viewer, only), undefined)
+  assert.deepEqual(await images(viewer, internal), [{ id, photo }])
+  await one("UPDATE person SET visibility='private' WHERE id=$1", id)
+  assert.deepEqual(await images(viewer, internal), [])
+  await one("UPDATE person SET visibility='public',status='left' WHERE id=$1", id)
+  assert.deepEqual(await images(anon, only), [])
+  await one("UPDATE person SET status='member',photo=NULL WHERE id=$1", id)
+  assert.deepEqual(await images(anon, only), [])
+  assert.equal((await list(anon, only)).uploaded, false)
+})
+
+test('People shows portraits and distinct public roles, with a searchable 30-record history', async (t) => {
+  const c = await serve({ dist: '.members-dist' })
+  t.after(() => c.stop())
+  const { one } = queries(c.pool)
+  const { id } = await one("SELECT id FROM person WHERE legacy_key='kenny-yu'")
+  const { id: reviewer } = await one("SELECT id FROM person WHERE legacy_key='maria-robinson'")
+  await one(
+    `WITH events AS (
+    INSERT INTO activity(title,notes,starts,ends,capacity,kind,state)
+    SELECT (ARRAY['Measurement across groups','Models of decision making','Research methods reading group',
+      'Theories of attention','Model comparison workshop'])[1 + (n % 5)],'Local example',
+      d,d+interval '1 hour',50,CASE WHEN n%5=2 THEN 'reading' ELSE 'event' END,'closed'
+      FROM generate_series(1,31) n, LATERAL (SELECT timestamptz '2030-12-01 15:00Z' - n * interval '1 month' AS d) dates
+    RETURNING id,starts
+  ), numbered AS (SELECT *,row_number() OVER (ORDER BY starts DESC)::int AS n FROM events)
+    INSERT INTO recognition(person,activity,role,detail,affiliation,approved_by,issued_name,issued_at,visible,state)
+    SELECT $1,id,CASE WHEN n=31 THEN 'discussant'
+      ELSE (ARRAY['speaker','organizer','reading','speaker','panelist'])[1+(n%5)] END,
+      'Local example','KU Leuven',$2,'Kenny Yu',starts,n<=30,'issued'
+    FROM numbered`,
+    id,
+    reviewer,
+  )
+  const list = (await client(c)('directory', { publicOnly: true })).people
+  const item = list.find((p) => p.id === id)
+  assert.deepEqual(item.roles, ['organizer', 'reading', 'speaker', 'panelist'])
+  assert.ok(!('contact' in item || 'profile' in item || 'account' in item))
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 1360, height: 940 }, reducedMotion: 'reduce' })
+  page.setDefaultTimeout(5200)
+  const errors = []
+  let artworks = 0
+  page.on('pageerror', (err) => errors.push(err.message))
+  await page.route('**/*', (route) => {
+    const req = route.request()
+    if (new URL(req.url()).origin !== c.origin) return route.abort()
+    if (req.method() === 'POST' && req.postDataJSON()?.action === 'artwork') artworks++
+    return route.continue()
+  })
+  const capture = async (name, selector) => {
+    if (!process.env.TMM_DIRECTORY_OUTPUT) return
+    await page.evaluate(() => document.fonts.ready)
+    const target = selector ? page.locator(selector) : page
+    await target.screenshot({ path: join(process.env.TMM_DIRECTORY_OUTPUT, name + '.png') })
+  }
+  await page.goto(c.origin + '/people/', { waitUntil: 'networkidle' })
+  const cards = page.locator('.people-grid article:visible')
+  const kenny = page.locator('#kenny-yu')
+  await kenny.waitFor()
+  assert.equal(await cards.first().getAttribute('id'), 'kenny-yu')
+  assert.equal(
+    await kenny.locator('.directory-photo').getAttribute('src'),
+    '/images/people/small/yu-kenny.webp',
+  )
+  await kenny.locator('img').evaluate((img) => img.decode())
+  assert.equal(await kenny.locator('.role-mark').count(), 2)
+  assert.equal(await kenny.getByText('2 more roles').count(), 1)
+  assert.equal(await page.locator('.directory-photo').count(), list.filter((p) => p.photo).length)
+  assert.equal(await page.locator('.photo-credit a').count(), 1)
+  assert.equal(artworks, 0)
+  await capture('people-sample')
+  await page.locator('.directory-query input').fill('speaker')
+  assert.equal(await cards.count(), 1)
+  await page.locator('.directory-query input').fill('discussant')
+  assert.equal(await cards.count(), 0)
+  await page.getByRole('button', { name: 'Clear filters' }).click()
+  await page.locator('#directory-team').check()
+  assert.equal(await cards.first().getAttribute('id'), 'kenny-yu')
+  await page.locator('.directory-query input').fill('Niels')
+  assert.equal(await cards.count(), 1)
+  assert.ok(await kenny.isHidden())
+  await page.getByRole('button', { name: 'Clear filters' }).click()
+  const photoBox = await kenny.locator('img').boundingBox()
+  await page.mouse.click(photoBox.x + photoBox.width / 2, photoBox.y + photoBox.height / 2)
+  const history = page.locator('.public-history')
+  await history.waitFor()
+  const visible = history.locator('.history-line:visible')
+  assert.equal(await visible.count(), 6)
+  assert.equal(await history.locator('output').innerText(), '6 of 30 public records')
+  assert.equal(await history.locator('[data-role=discussant]').count(), 0)
+  assert.equal(await history.locator('.history-roles button').count(), 4)
+  assert.equal(artworks, 0)
+  await capture('history-30', '.public-history')
+  await history.locator('button[data-role=speaker]').click()
+  assert.equal(await history.locator('output').innerText(), '6 of 12 public records')
+  await history.locator('.more-records').click()
+  assert.equal(await visible.count(), 12)
+  await history.locator('select').selectOption('2030')
+  assert.ok((await visible.count()) > 0 && (await visible.count()) < 12)
+  assert.equal(await history.locator('details:visible:not([data-role=speaker][data-year="2030"])').count(), 0)
+  await visible.first().locator('summary').click()
+  await visible
+    .first()
+    .locator('img.seal[src]')
+    .evaluate((img) => img.decode())
+  assert.equal(artworks, 1)
+  assert.ok(await visible.first().getByText('Verify record →').isVisible())
+  await capture('history-speaker', '.public-history')
+  await history.locator('button[data-role=""]').click()
+  await history.locator('select').selectOption('')
+  for (const width of [320, 390, 768, 1024, 1360]) {
+    await page.setViewportSize({ width, height: 844 })
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      'history at ' + width,
+    )
+    if (width === 390) await capture('history-mobile', '.public-history')
+  }
+  await page.getByText('← All people').click()
+  await kenny.waitFor()
+  const uploaded =
+    'data:image/webp;base64,' +
+    (await readFile('public/images/people/small/yu-kenny.webp')).toString('base64')
+  await one('UPDATE person SET photo=$2 WHERE id=$1', id, uploaded)
+  await page.reload()
+  await kenny.locator('img[src^="data:image/webp"]').evaluate((img) => img.decode())
+  await one("UPDATE person SET visibility='private' WHERE id=$1", id)
+  await page.reload()
+  await cards.first().waitFor()
+  assert.equal(await kenny.count(), 0)
+  assert.deepEqual(errors, [])
+})

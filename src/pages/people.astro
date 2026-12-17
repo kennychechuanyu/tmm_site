@@ -5,7 +5,7 @@ import Section from "../components/Section.astro";
 import ChapterHeader from "../components/ChapterHeader.astro";
 import PersonCard from "../components/PersonCard.astro";
 
-import { coordinatingCommittee, networkMembers, sortByName } from "../data/people";
+import { coordinatingCommittee, networkMembers, slugOf, sortByName } from "../data/people";
 import { hasEnded } from "../utils/eventTime";
 import { getCollection } from "astro:content";
 
@@ -29,7 +29,9 @@ const tookPart = new Set(
 const members = networkMembers.sort(sortByName);
 const withPhoto = members.filter((member) => tookPart.has(key(member.name)));
 const listed = members.filter((member) => !tookPart.has(key(member.name)));
-const slugOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+const team = [...coordinatingCommittee].sort((a, b) =>
+  Number(slugOf(b.name) === "kenny-yu") - Number(slugOf(a.name) === "kenny-yu") || sortByName(a, b)
+);
 ---
 
 <PageLayout
@@ -42,12 +44,12 @@ const slugOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").
   <Section>
     <div>
       <p class="mb-8 font-sans text-[0.9375rem] text-slate-600 dark:text-slate-400">
-        Each group is ordered alphabetically by last name.
+        Network members are ordered alphabetically by last name within each group.
       </p>
       <ChapterHeader title="Coordinating Team" />
 
       <div class="mt-10 grid grid-cols-2 gap-x-5 gap-y-10 sm:gap-x-8 sm:gap-y-12 lg:grid-cols-3">
-        {coordinatingCommittee.sort(sortByName).map((member) => (
+        {team.map((member) => (
           <PersonCard
             name={member.name}
             institution={member.institution}

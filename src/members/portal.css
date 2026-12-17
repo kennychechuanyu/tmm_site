@@ -1133,6 +1133,181 @@
   align-items: center;
   min-height: 40px;
 }
+.portal .people-grid .directory-photo {
+  float: right;
+  width: clamp(4.5rem, 6vw, 5.5rem);
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: center 30%;
+  border-radius: 50%;
+  margin: 0 0 0.45rem 0.9rem;
+}
+.portal .directory-photo:not([src]) {
+  visibility: hidden;
+}
+.portal .people-grid .photo-credit {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+}
+.portal .photo-credit a {
+  position: relative;
+  z-index: 1;
+}
+.portal .role-summary,
+.portal .history-roles,
+.portal .history-roles button,
+.portal .history-tools,
+.portal .role-mark {
+  display: flex;
+  align-items: center;
+}
+.portal .role-summary {
+  flex-wrap: wrap;
+  clear: both;
+  gap: 0.45rem 1rem;
+  padding-top: 0.85rem;
+}
+.portal .role-mark {
+  font: 600 0.97rem/1.25 var(--humanist);
+  color: var(--ink);
+  gap: 0.42rem;
+}
+.portal .role-mark svg {
+  color: var(--link);
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+}
+.portal .role-mark[data-kind='participation'] svg {
+  color: #286965;
+}
+.dark .portal .role-mark[data-kind='participation'] svg {
+  color: #8bcac1;
+}
+.portal .history-roles {
+  flex-wrap: wrap;
+  gap: 0.4rem 1.7rem;
+  padding: 0.6rem 0;
+}
+.portal .history-roles h3 {
+  flex: 0 0 11rem;
+  margin: 0;
+  font-size: 1.2rem;
+}
+.portal .history-roles button {
+  min-height: 44px;
+  color: var(--muted);
+  gap: 0.35rem;
+  border-bottom: 2px solid transparent;
+}
+.portal .history-roles button[aria-pressed='true'],
+.portal .history-roles button:hover {
+  border-color: var(--brass);
+}
+.portal .history-tools {
+  gap: 0.55rem 1.6rem;
+  margin: 1.3rem 0 0.85rem;
+  flex-wrap: wrap;
+}
+.portal .history-tools button {
+  min-height: 44px;
+}
+.portal .history-tools [aria-pressed='true'] {
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+.portal .history-tools select {
+  width: auto;
+  margin: 0;
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
+}
+.portal .history-tools output {
+  color: var(--muted);
+  margin-left: auto;
+}
+.portal .history-line {
+  padding: 0;
+}
+.portal .history-line summary {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr) 12rem 1rem;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1.1rem 0;
+  font: 400 1.22rem/1.32 var(--display);
+  list-style: none;
+  color: var(--ink);
+}
+.portal .history-line summary::-webkit-details-marker {
+  display: none;
+}
+.portal .history-line time {
+  color: var(--muted);
+  font: 400 1rem/1.3 var(--humanist);
+}
+.portal .history-line summary::after {
+  content: '';
+  border-right: 1.5px solid var(--link);
+  border-bottom: 1.5px solid var(--link);
+  width: 0.56rem;
+  height: 0.56rem;
+  transform: rotate(45deg);
+}
+.portal .history-line[open] summary::after {
+  transform: rotate(225deg);
+}
+.portal .history-line summary:hover > span:first-of-type {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+.portal .history-line .record {
+  padding-block: 0.35rem 1.4rem;
+  border: none;
+}
+.portal .more-records {
+  margin-top: 0.9rem;
+  min-height: 44px;
+}
+@media (max-width: 760px) {
+  .portal .history-roles {
+    gap: 0.2rem 1.15rem;
+  }
+  .portal .history-roles h3 {
+    flex-basis: 100%;
+    margin-bottom: 0.35rem;
+  }
+  .portal .history-tools output {
+    width: 100%;
+    margin: 0;
+  }
+  .portal .history-line summary {
+    grid-template-columns: minmax(0, 1fr) 1rem;
+    gap: 0.48rem 0.7rem;
+  }
+  .portal .history-line summary > * {
+    grid-column: 1;
+  }
+  .portal .history-line summary::after {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .portal .history-line .record {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: start;
+  }
+  .portal .history-line .record .record-art {
+    flex: 0 0 6rem;
+  }
+  .portal .history-line .record > div:last-child {
+    flex: 1 1 11rem;
+  }
+}
 .portal .people-grid article {
   position: relative;
   padding-block: 1.3rem 1.6rem;
