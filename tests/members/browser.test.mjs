@@ -107,6 +107,11 @@ test('Kenny Yu connects an invitation, controls two records and prints a private
       .waitFor()
     await field('methods').fill('Mathematical psychology')
     const preview = page.locator('.live-preview')
+    await page.evaluate(() => document.fonts.ready)
+    const lines = await preview.locator('.profile-view .lead').evaluate((el) =>
+      Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)),
+    )
+    assert.equal(lines, 1)
     const choices = page.getByRole('group', { name: 'Open to (optional)' })
     const papers = choices.getByLabel('Discussing papers')
     const feedback = choices.getByLabel('Exchanging feedback on drafts')

@@ -38,7 +38,7 @@ export const profileDetails = ({ name, institution, photo, profile: p }) => html
       html`<div><img class="portrait" src=${photo} alt=${name} />
       ${p.credit && html`<small>${p.creditUrl ? external(p.creditUrl, p.credit) : p.credit}</small>`}</div>`
     }
-    <div>${app.directory ? html`<h1>${name}</h1>` : html`<h2>${name}</h2>`}<p class="lead">${[p.position, p.group, institution].filter(Boolean).join(' · ')}</p>
+    <div>${app.directory ? html`<h1>${name}</h1>` : html`<h2>${name}</h2>`}<p class="lead">${[...new Set([p.position, p.group, institution].filter(Boolean))].join(' · ')}</p>
       <p class="prose-text">${p.bio}</p>
       ${profileFields(p).map(([label, value]) => html`<p><b>${label}</b> · ${value}</p>`)}
       <div class="actions">
