@@ -280,7 +280,18 @@ test('Visitors can find people and return to an activity after joining on mobile
   assert.ok(!JSON.stringify(entries).includes(address))
   await open('/community/')
   await page.getByRole('heading', { name: 'How TMM works' }).waitFor()
-  await fit('Community guide')
+  for (const width of [1440, 810, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await fit('Community guide at ' + width)
+    for (const selector of ['.page-sub', '.handbook .paths']) {
+      const gap = await page.locator(selector).evaluate((element) => {
+        const parent = element.parentElement
+        const edge = parent.getBoundingClientRect().right - parseFloat(getComputedStyle(parent).paddingRight)
+        return Math.abs(edge - element.getBoundingClientRect().right)
+      })
+      assert.ok(gap <= 1, selector + ' should fill its column at ' + width)
+    }
+  }
   const contents = page.getByRole('navigation', { name: 'How TMM works' })
   for (const link of await contents.getByRole('link').all()) {
     const target = await link.getAttribute('href')

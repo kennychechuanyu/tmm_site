@@ -24,7 +24,7 @@ const withdraw = (r) =>
   )
 
 export function proposeActivity() {
-  return html`<section class="narrow">
+  return html`<section>
     <a href="/activities/">← TMM activities</a>
     ${heading('Propose an activity', 'A few sentences are enough. You can suggest an idea before you have a team or a date.')}
     ${form(
@@ -82,7 +82,7 @@ function responsePage(slug, kind) {
       agree,
       response: { type: volunteer ? 'volunteer' : 'interest', ...fields },
     })
-  return html`<section class="narrow">
+  return html`<section>
     <a href=${'/activities/#' + slug}>← Activity details</a>
     ${heading(activity.name, '', volunteer ? 'Volunteer to lead or co-lead' : 'Registration notice')}
     ${

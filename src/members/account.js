@@ -207,7 +207,7 @@ const joinForm = (me) =>
   )
 export async function connect() {
   if (app.state.me) {
-    return html`<section class="narrow">
+    return html`<section>
       ${heading('Join TMM', 'Membership is free. Join to use the Community board, propose an activity or respond to an open call.')}
       ${joinForm(app.state.me)}
     </section>`
@@ -219,7 +219,7 @@ export async function connect() {
   if (app.invitation || (found && (!manual || found.person === selected))) {
     const row = found || await api('previewInvite', { code: app.invitation })
     return html`${heading('Connect your record', 'Check the name and affiliation before confirming.')}
-      <section class="panel narrow"><h2>${row.name}</h2><p>${[row.institution, row.status === 'guest' ? 'Guest' : 'Member'].filter(Boolean).join(' · ')}</p>
+      <section class="panel"><h2>${row.name}</h2><p>${[row.institution, row.status === 'guest' ? 'Guest' : 'Member'].filter(Boolean).join(' · ')}</p>
         ${found && html`<h3>${row.title}</h3>
           <p>15 October 2026 · ${row.roles.map((role) => roles[role]).join(' · ')}</p>
           <p>Your verified email matches our event records. Connect once, then choose <strong>Accept privately</strong> for each correct entry to download its PDF.</p>
@@ -389,7 +389,7 @@ export function settings() {
 const dateLabel = (row) => new Date(row.created_at).toLocaleDateString('en-GB')
 export function privacy() {
   const local = app.state.local
-  return html`<article class="narrow">
+  return html`<article>
     ${heading('Your data at TMM', 'What others can see and how to change it')}
     ${local && html`<p class="aside">Local trial. Use a disposable address and password. Codes appear in the terminal. Anyone with access to that terminal can see local messages. A persistent pilot keeps data and backups on this computer.</p>`}
     <h2>Account and directory</h2>

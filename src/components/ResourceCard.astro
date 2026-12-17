@@ -40,7 +40,7 @@ const categoryLabels: Record<string, string> = {
 
   <div class="min-w-0 flex-1">
     <div class="flex items-center gap-2">
-      <h3 class="truncate font-semibold text-slate-900 group-hover:text-accent-800 dark:text-white dark:group-hover:text-accent-300 transition-colors">
+      <h3 class="min-w-0 break-words font-semibold text-slate-900 group-hover:text-accent-800 dark:text-white dark:group-hover:text-accent-300 transition-colors">
         {title}
       </h3>
       {external && (
@@ -49,7 +49,7 @@ const categoryLabels: Record<string, string> = {
         </svg>
       )}
     </div>
-    <p class="mt-1 text-sm text-slate-600 line-clamp-2 dark:text-slate-400">
+    <p class="mt-1 text-sm text-slate-600 break-words dark:text-slate-400">
       {description}
     </p>
     <span class="mt-2 inline-block text-xs font-medium text-accent-800 dark:text-accent-300">

@@ -154,7 +154,7 @@ const groupedPanels = talks.some((t) => (t.panel?.length ?? 0) > 0);
               </p>
               {event.data.timeNote && !isPast && (
                 <p
-                  class="mt-2 max-w-[15rem] font-sans text-sm leading-relaxed text-slate-600 dark:text-slate-400"
+                  class="mt-2 font-sans text-sm leading-relaxed text-slate-600 dark:text-slate-400"
                   data-local-note
                   data-source={event.data.time}
                   data-at={eventSpan?.start}
@@ -186,7 +186,7 @@ const groupedPanels = talks.some((t) => (t.panel?.length ?? 0) > 0);
                   <a class="network-link" href="/community/recognition/#inaugural">Get your certificate →</a>
                 )}
                 {event.data.recordingNote && (
-                  <p class="max-w-[17rem] font-sans text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                  <p class="font-sans text-sm leading-relaxed text-slate-600 dark:text-slate-400">
                     {event.data.recordingNote}
                   </p>
                 )}
@@ -258,7 +258,7 @@ const groupedPanels = talks.some((t) => (t.panel?.length ?? 0) > 0);
               <p class="font-sans text-sm font-semibold text-slate-600 dark:text-slate-400">
                 {block.label}
               </p>
-              <p class="mt-2 max-w-[56ch] text-pretty text-base leading-[1.75] text-slate-700 dark:text-slate-300">
+              <p class="mt-2 text-pretty text-base leading-[1.75] text-slate-700 dark:text-slate-300">
                 {block.text}
               </p>
             </div>
@@ -450,7 +450,7 @@ const groupedPanels = talks.some((t) => (t.panel?.length ?? 0) > 0);
       </div>
 
       {organizers.length > 0 && (
-        <div id="organizers" class="mt-20 max-w-4xl border-t border-slate-200 pt-7 dark:border-slate-700 md:mt-28">
+        <div id="organizers" class="mt-20 border-t border-slate-200 pt-7 dark:border-slate-700 md:mt-28">
           <p class="font-sans text-sm font-semibold text-slate-600 dark:text-slate-400">
             Organizers
           </p>
@@ -482,7 +482,7 @@ const groupedPanels = talks.some((t) => (t.panel?.length ?? 0) > 0);
         </div>
       )}
       {moderators.length > 0 && (
-        <div id="moderators" class="mt-8 max-w-4xl border-t border-slate-200 pt-6 dark:border-slate-700">
+        <div id="moderators" class="mt-8 border-t border-slate-200 pt-6 dark:border-slate-700">
           <p class="font-sans text-sm font-semibold text-slate-600 dark:text-slate-400">
             Moderators
           </p>
@@ -570,7 +570,7 @@ const groupedPanels = talks.some((t) => (t.panel?.length ?? 0) > 0);
 
   {hasBody && (
     <Section>
-      <div class="max-w-3xl">
+      <div>
         <div class="prose-tmm">
           <Content />
         </div>

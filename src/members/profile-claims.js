@@ -69,7 +69,7 @@ export function findProfile(people) {
 }
 
 export function confirmProfile(person, rules) {
-  return html`<section class="narrow">
+  return html`<section>
     <a href="#claim/search">← Search again</a>
     ${heading('Is this your profile?', 'Check the name and affiliation before submitting your request.')}
     <div class="panel">
@@ -94,7 +94,7 @@ export function pendingProfile(p) {
   const request = { ticket: p.ticket, revision: p.revision }
   const outdated = p.status === 'outdated'
   const needsReply = p.status === 'clarification'
-  return html`<section class="narrow">
+  return html`<section>
     ${heading(
       outdated
         ? 'Please check your request'

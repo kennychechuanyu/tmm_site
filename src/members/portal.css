@@ -47,7 +47,6 @@
 }
 .portal p {
   margin: 0.55rem 0 0.9rem;
-  max-width: 76ch;
   color: var(--muted);
 }
 .portal small {
@@ -59,7 +58,6 @@
     400 1.4rem/1.47 'Brygada 1918',
     Georgia,
     serif;
-  max-width: 36ch;
   color: var(--ink);
 }
 .portal .eyebrow {
@@ -179,9 +177,6 @@
   padding-block: 1.4rem;
   border-top: 1px solid var(--line);
 }
-.portal .narrow {
-  max-width: 45rem;
-}
 .portal .overview,
 .portal .profile-view {
   display: flex;
@@ -234,12 +229,6 @@
 .portal[data-directory='yes'] .profile-view .portrait {
   border-radius: 3px;
   object-position: center 30%;
-}
-.portal .profile-view p:not(.prose-text) {
-  max-width: none;
-}
-.portal .profile-view .prose-text {
-  max-width: 88ch;
 }
 .portal .profile-view .lead {
   text-wrap: balance;
@@ -437,7 +426,6 @@
   padding: clamp(1rem, 4vw, 3rem);
 }
 .portal .certificate p {
-  max-width: none;
   color: #344b64;
   margin: 0.38em 0;
   line-height: 1.35;
@@ -1109,8 +1097,6 @@
   grid-template-rows: auto 1fr;
   row-gap: 0;
   padding-block: clamp(0.65rem, 3vw, 2.7rem);
-  max-width: 72rem;
-  margin-inline: auto;
 }
 .welcome-title {
   grid-area: intro;
@@ -1123,7 +1109,6 @@
   padding: 0;
   border: 0;
   width: 100%;
-  max-width: 26rem;
 }
 .portal .welcome .panel h2 {
   font-size: clamp(1.65rem, 2.5vw, 2.18rem);
@@ -1141,7 +1126,6 @@
   margin-top: 0.85rem;
 }
 .portal .welcome .lead {
-  max-width: 31ch;
   text-wrap: pretty;
 }
 .portal .welcome .aside p {
@@ -1753,7 +1737,6 @@ main:has(.profile-view) .directory-title {
   .portal .welcome .lead {
     font: 400 1.04rem/1.35 var(--humanist);
     margin: 0.35rem 0 0;
-    max-width: 46ch;
   }
   .portal .welcome .aside {
     margin-block: 1.2rem;
@@ -1761,7 +1744,6 @@ main:has(.profile-view) .directory-title {
   .portal .welcome .panel {
     padding-top: 1.15rem;
     border-top: 1px solid var(--line);
-    max-width: none;
   }
   .portal .welcome .panel label {
     margin-bottom: 0.8rem;
@@ -1816,8 +1798,7 @@ main:has(.profile-view) .directory-title {
   font-size: 1rem;
 }
 .portal .verify-home {
-  max-width: 67rem;
-  margin: clamp(0.5rem, 3vw, 2.5rem) auto;
+  margin-block: clamp(0.5rem, 3vw, 2.5rem);
 }
 .portal .verify-home .columns {
   border-top: 1px solid var(--line);

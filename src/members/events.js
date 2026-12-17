@@ -70,7 +70,7 @@ export async function activity(activity) {
   const open = event.state === 'open' && new Date(event.starts) > new Date()
   const ongoing = event.state === 'open' && !open && new Date(event.ends) > new Date()
   const member = app.state.me?.status === 'member'
-  return html`<article class="panel narrow"><a href="/events/">← All events</a>
+  return html`<article class="panel"><a href="/events/">← All events</a>
     ${eventSummary(event)}
     <div class="actions">
       ${open && html`<a class="primary" href=${'#activities/' + event.id}>${member ? 'Registration & meeting access' : app.state.email ? 'Join TMM to register' : 'Sign in to register'} →</a>`}
@@ -129,7 +129,7 @@ function application(activity) {
 export async function activities(selected) {
   if (selected === 'propose') return proposeActivity()
   if (selected === 'schedule') {
-    return html`<section class="narrow">
+    return html`<section>
       <a href="#activities">← My activities</a>
       ${heading('Submit a scheduled session', 'Use this form when your group has agreed on a date and capacity.')}
       <p>Still developing the idea? <a href="#activities/propose">Propose an activity →</a></p>
