@@ -28,7 +28,7 @@ const calls = activities.filter((activity) => activity.stage === "recruiting");
 const routes = [
   ["Attend an event", "See dates and register for a session.", "/events/"],
   ["Organize an activity", "Volunteer as a Lead or Co-lead, or propose an idea.", "/activities/"],
-  ["Find collaborators", members ? "Explore People and the Community board." : "Search the public directory.", members ? "/community/#board" : "/people/"],
+  ["Find collaborators", members ? "Post a question or reply privately on the Community board." : "Search the public directory.", members ? "/community/#board" : "/people/"],
 ];
 
 const focusAreas = [

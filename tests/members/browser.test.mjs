@@ -242,7 +242,7 @@ test('Kenny Yu connects an invitation, controls two records and prints a private
     await button('Register').waitFor()
     assert.equal(await button('Join meeting').count(), 0)
     await nav('Board').click()
-    await page.getByText('Share a call').waitFor()
+    await page.getByText('Write a post', { exact: true }).waitFor()
     await nav('Settings').click()
     await page.getByText('Change your password').waitFor()
     const other = await page.context().newPage()

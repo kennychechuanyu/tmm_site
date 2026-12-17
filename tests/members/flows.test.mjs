@@ -348,11 +348,28 @@ test('Board moderation, mutual contact, blocking and email replacement', async (
   await staff('moderate', { post, decision: 'open' })
   const address = 'paper@example.test'
   await b('introduction', { post, address, message: 'I would like to help.', agree: true })
+  assert.equal((await b('board')).posts[0].my_introduction, 'pending')
+  assert.equal((await a('board')).posts[0].my_introduction, null)
+  assert.equal((await staff('board')).posts[0].my_introduction, null)
   const item = (await a('board')).introductions[0]
   assert.equal(item.address, null)
   await a('reply', { item: item.id, decision: 'accepted', address: 'author-contact@example.test' })
   assert.equal((await a('board')).introductions[0].address, address)
   assert.equal((await b('board')).introductions[0].reply, 'author-contact@example.test')
+  assert.equal((await b('board')).posts[0].my_introduction, 'accepted')
+  assert.equal((await staff('board')).posts[0].my_introduction, null)
+  for (const decision of ['withdrawn', 'declined']) {
+    const other = await member(c, decision)
+    await other('introduction', { post, address, message: 'Interested in helping.', agree: true })
+    const request = (await other('board')).introductions[0]
+    const respond = decision === 'withdrawn' ? other : a
+    await respond('reply', { item: request.id, decision })
+    const board = await other('board')
+    assert.equal(board.posts[0].my_introduction, decision)
+    assert.equal(board.introductions.length, decision === 'withdrawn' ? 0 : 1)
+    assert.ok(!JSON.stringify(board).includes('author-contact@example.test'))
+    assert.equal((await b('board')).posts[0].my_introduction, 'accepted')
+  }
   await a('block', { person: item.sender, block: true })
   assert.equal((await b('board')).posts.length, 0)
   assert.equal((await b('board')).introductions.length, 0)

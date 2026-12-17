@@ -10,7 +10,8 @@ export const communityActions = {
   board: action({}, async (c) => {
     requireMember(c)
     const posts = await c.all(
-      `SELECT t.*,p.name FROM post t JOIN person p ON t.person=p.id
+      `SELECT t.*,p.name,i.state AS my_introduction FROM post t JOIN person p ON t.person=p.id
+      LEFT JOIN introduction i ON i.post=t.id AND i.sender=$1
       WHERE (t.person=$1 OR ($2 AND t.state='pending') OR
         (t.state='open' AND t.expires>now() AND ${canContact('t.person', '$1')}))
       ORDER BY t.expires DESC`,

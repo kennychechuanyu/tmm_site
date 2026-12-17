@@ -98,7 +98,7 @@ export function login() {
   const guidance = {
     organize: activityName && 'Sign in to volunteer for ' + activityName + ' as Lead or Co-lead.',
     interest: activityName && 'Sign in to request a registration notice for ' + activityName + '.',
-    board: 'Sign in to find collaborators, ask a methods question or find a co-organizer.',
+    board: html`Sign in to the members-only Community board to post a question or reply privately. <a href="/community/#board">How introductions work →</a>`,
     activities:
       app.next === 'activities/schedule'
         ? 'Sign in to submit a scheduled session for review.'
@@ -189,7 +189,7 @@ function afterJoin() {
   const target = location.hash.slice(1)
   if (activities.some((a) => target === 'organize/' + a.slug || target === 'interest/' + a.slug))
     return target
-  return /^(?:activities(?:\/(?:propose|schedule|[0-9a-f-]{36}))?|board(?:\/post)?|directory|records)$/.test(
+  return /^(?:activities(?:\/(?:propose|schedule|[0-9a-f-]{36}))?|board(?:\/(?:post|introductions))?|directory|records)$/.test(
     target,
   )
     ? target
