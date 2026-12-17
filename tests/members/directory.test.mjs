@@ -76,6 +76,8 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
     JSON.stringify({
       interests: 'Visual perception',
       methods: 'Hierarchical inference',
+      openTo: ['papers', 'feedback'],
+      looking: 'Comparing memory models',
       timezone: 'Europe/Brussels',
     }),
   )
@@ -162,6 +164,9 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
   await query.fill('Kenny hierarchical')
   assert.equal(await cards.count(), 1)
   assert.equal(await context.innerText(), 'Methods · Hierarchical inference')
+  await query.fill('Kenny papers feedback memory')
+  assert.equal(await cards.count(), 1)
+  assert.equal(await context.innerText(), 'Open to · Discussing papers · Exchanging feedback on drafts · Comparing memory models')
   await query.fill('Kenny perception Brussels')
   assert.equal(await context.locator('p').count(), 2)
   await query.fill('Kenny Leuven')

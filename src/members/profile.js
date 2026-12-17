@@ -1,4 +1,5 @@
 import { ref } from 'lit-html/directives/ref.js'
+import { openToOptions } from '../../members/profile-options.mjs'
 import {
   html,
   app,
@@ -17,6 +18,19 @@ import {
   external,
 } from './ui.js'
 
+// Preview, profile and People search use the same wording and omit blank fields.
+export function profileFields(p) {
+  const choices = Object.entries(openToOptions)
+    .filter(([key]) => p.openTo?.includes(key))
+    .map(([, label]) => label)
+  return [
+    ['Research interests', p.interests],
+    ['Methods', p.methods],
+    ['Open to', [...choices, p.looking?.trim()].filter(Boolean).join(' · ')],
+    ['Time zone', p.timezone?.replaceAll('_', ' ')],
+  ].filter(([, value]) => value)
+}
+
 export const profileDetails = ({ name, institution, photo, profile: p }) => html`
   <article class="profile-view">
     ${
@@ -26,7 +40,7 @@ export const profileDetails = ({ name, institution, photo, profile: p }) => html
     }
     <div>${app.directory ? html`<h1>${name}</h1>` : html`<h2>${name}</h2>`}<p class="lead">${[p.position, p.group, institution].filter(Boolean).join(' · ')}</p>
       <p class="prose-text">${p.bio}</p>
-      ${Object.entries({ interests: 'Research interests', methods: 'Methods', looking: 'Open to', timezone: 'Time zone' }).map(([k, label]) => (p[k] ? html`<p><b>${label}</b> · ${k === 'timezone' ? p[k].replaceAll('_', ' ') : p[k]}</p>` : null))}
+      ${profileFields(p).map(([label, value]) => html`<p><b>${label}</b> · ${value}</p>`)}
       <div class="actions">
         ${external(p.website, 'Website')}${external(p.website2, 'Other work')}${p.links?.map((l) => external(l.url, l.label))}
         ${p.orcid && external('https://orcid.org/' + encodeURIComponent(p.orcid), 'ORCID')}
@@ -85,6 +99,8 @@ export async function profile() {
   const linked = records.filter((r) => r.link_expires).length
   const optional = (key, label, max = 360, type = 'text') =>
     text(key, label, p[key], { optional: true, max, type })
+  const selectedInterests = () =>
+    Array.from(document.querySelectorAll('.profile-edit .open-to input:checked'), (el) => el.value)
   let audience = 'self',
     image,
     pending = false,
@@ -122,7 +138,7 @@ export async function profile() {
     const editor = document.querySelector('.profile-edit form')
     if (!editor) return
     const { name, institution, visibility, portrait, ...profile } = Object.fromEntries(new FormData(editor))
-    const result = { ...p, ...profile }
+    const result = { ...p, ...profile, openTo: selectedInterests() }
     if (image !== undefined) delete result.credit
     render(
       preview({
@@ -200,7 +216,7 @@ export async function profile() {
       name,
       institution,
       visibility,
-      profile,
+      profile: { ...profile, openTo: selectedInterests() },
     })
     app.dirty = false
     await go()
@@ -225,7 +241,21 @@ export async function profile() {
           <h2>Research & collaboration</h2>
           ${area('bio', 'About my research', p.bio, 2400, true)}
           ${optional('interests', 'Research interests')}${optional('methods', 'Methods I use')}
-          ${optional('looking', 'What I am looking for')}${timeZoneSelect(p.timezone)}
+          <fieldset class="open-to">
+            <legend>Open to <span>(optional)</span></legend>
+            ${Object.entries(openToOptions).map(([key, label]) => html`
+              <label class="agree">
+                <input type="checkbox" value=${key} .checked=${!!p.openTo?.includes(key)} />
+                <span>${label}</span>
+              </label>`)}
+            <details ?open=${!!p.looking}>
+              <summary>Add your own</summary>
+              ${text('looking', 'Other ways to work together', p.looking, {
+                optional: true, max: 360, hint: 'e.g. Comparing models of decision making',
+              })}
+            </details>
+          </fieldset>
+          ${timeZoneSelect(p.timezone)}
           <h2>Links & contact</h2>
           ${text('orcid', 'ORCID iD', p.orcid, { optional: true, max: 19, pattern: orcidPattern, hint: '0000-0000-0000-0000' })}
           ${optional('website', 'Personal website', 400, 'url')}${optional('website2', 'Additional link', 400, 'url')}

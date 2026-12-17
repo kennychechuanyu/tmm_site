@@ -1,6 +1,6 @@
 import { ref } from 'lit-html/directives/ref.js'
 import { directoryPhoto, watchPortraits } from './portraits.js'
-import { profileDetails } from './profile.js'
+import { profileDetails, profileFields } from './profile.js'
 import { reviewStatus } from './verification.js'
 import { attendanceHelp } from './attendance.js'
 import roles from '../../members/roles.json'
@@ -206,14 +206,7 @@ export async function directory(person) {
   )
   const entries = people.map((p) => {
     const key = normalize([p.name, p.institution, p.position, p.group].filter(Boolean).join(' '))
-    const details = [
-      ['Research interests', p.interests],
-      ['Methods', p.methods],
-      ['Open to', p.looking],
-      ['Time zone', p.timezone?.replaceAll('_', ' ')],
-    ]
-      .filter(([, value]) => value)
-      .map(([label, value]) => ({ label, value, key: normalize(value) }))
+    const details = profileFields(p).map(([label, value]) => ({ label, value, key: normalize(value) }))
     return { person: p, key, details }
   })
   const words = () => normalize(search.value).trim().split(/\s+/).filter(Boolean)
@@ -345,7 +338,7 @@ export async function directory(person) {
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
             <circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 6 6"/>
           </svg>
-          <span class="sr-only">Search by name, institution, research interests, methods, role, event or time zone</span>
+          <span class="sr-only">Search by name, institution, research interests, methods, collaboration interests, role, event or time zone</span>
           <input type="search" autocomplete="off" .value=${search.value} placeholder="Name, field or event"
             @input=${(e) => {
               search.value = e.currentTarget.value

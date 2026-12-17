@@ -20,6 +20,7 @@ import {
 import { cancelUpcoming } from './activities.mjs'
 import { records } from './recognition.mjs'
 import { recipientKey } from './event-claims.mjs'
+import { openToOptions } from './profile-options.mjs'
 import { activities, ideaKind, interestKind, involvement, roles, teams, volunteerKind } from './open-call.mjs'
 
 const visibility = z.enum(['private', 'members', 'public'])
@@ -54,6 +55,7 @@ const profile = z.strictObject({
   contact: z.union([z.literal(''), address]),
   interests: short(360),
   methods: short(360),
+  openTo: z.array(z.enum(Object.keys(openToOptions))).max(Object.keys(openToOptions).length).optional(),
   looking: short(360),
   languages: short(100).optional(),
   timezone: short(80),
@@ -242,7 +244,7 @@ export const peopleActions = {
       const people = await c.all(
         `SELECT id,legacy_key,name,institution,profile->>'position' AS position,
       profile->>'group' AS "group",profile->'team' AS team,profile->>'interests' AS interests,profile->>'methods' AS methods,
-      profile->>'looking' AS looking,profile->>'timezone' AS timezone,
+      profile->'openTo' AS "openTo",profile->>'looking' AS looking,profile->>'timezone' AS timezone,
       CASE WHEN photo LIKE '/images/people/%' THEN photo END AS photo,
       coalesce(photo LIKE 'data:image/webp;base64,%',false) AS uploaded,
       profile->>'credit' AS credit,profile->>'creditUrl' AS "creditUrl",

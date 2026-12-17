@@ -118,11 +118,13 @@ test('The inaugural programme, verified claims, guests, opt-in records and withd
   }
   await kenny('saveProfile', { ...save, profile: { ...profile, website: 'javascript:alert(1)' } }, 400)
   await kenny('saveProfile', { ...save, profile: { ...profile, orcid: '0000-0002-1825-0098' } }, 400)
+  await kenny('saveProfile', { ...save, profile: { ...profile, openTo: ['invalid'] } }, 400)
   await kenny('saveProfile', { ...save, staff: true }, 400)
   await kenny('saveProfile', save)
   await anon('person', { person, publicOnly: false }, 404)
   const view = (await staff('person', { person, publicOnly: false })).person
   assert.equal(view.profile.methods, 'Modelling')
+  assert.equal(view.profile.looking, 'Collaborations')
   assert.equal(JSON.stringify(view).includes(email), false)
   assert.equal(view.account, undefined)
   assert.equal((await kenny('records')).records.length, 0)
