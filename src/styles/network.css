@@ -1,4 +1,6 @@
 :root {
+  color-scheme: only light;
+  background-color: var(--surface);
   --navy: #132e50;
   --text: #445973;
   --ink-blue: #245181;
@@ -10,16 +12,6 @@
   --humanist: 'Source Sans 3', system-ui, sans-serif;
   --mast-height: 76px;
   scroll-padding-top: calc(var(--mast-height) + 1rem);
-}
-:root.dark {
-  color-scheme: dark;
-  --navy: #eff5ff;
-  --text: #b8c8dd;
-  --ink-blue: #a7cdf5;
-  --ochre: #edbb76;
-  --rust: #efc288;
-  --surface: #020617;
-  --rule: #324662;
 }
 :focus-visible {
   outline: 2px solid var(--ink-blue);

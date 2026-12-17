@@ -25,16 +25,11 @@ const home = Astro.url.pathname === "/";
 <html lang="en" class="scroll-smooth">
   <head>
     <meta charset="UTF-8" />
+    <meta name="color-scheme" content="only light" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="generator" content={Astro.generator} />
 
     <SEO title={title} description={description} image={image} noindex={noindex} />
-
-    <script is:inline>
-      try {
-        if (localStorage.getItem("theme") === "dark") document.documentElement.classList.add("dark");
-      } catch { /* The theme can still be changed for this visit. */ }
-    </script>
   </head>
   <body class:list={["flex min-h-screen flex-col", { home }]}>
     <a

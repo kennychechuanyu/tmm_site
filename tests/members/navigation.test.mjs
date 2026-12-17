@@ -25,7 +25,12 @@ test('Visitors can find people and return to an activity after joining on mobile
   await account(c, address)
   const browser = await chromium.launch()
   t.after(() => browser.close())
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'reduce',
+    colorScheme: 'dark',
+  })
+  await page.addInitScript(() => localStorage.setItem('theme', 'dark'))
   const errors = []
   page.setDefaultTimeout(7500)
   page.on('pageerror', (err) => errors.push(err.message))
@@ -46,6 +51,15 @@ test('Visitors can find people and return to an activity after joining on mobile
     )
   const fit = async (label) => {
     await page.evaluate(() => document.fonts.ready)
+    assert.equal(await page.locator('.theme-toggle, html.dark').count(), 0, label)
+    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#ffffff', label)
+    assert.deepEqual(
+      await page.evaluate(() =>
+        ['html', 'body', '.site-header'].map((selector) => getComputedStyle(document.querySelector(selector)).backgroundColor),
+      ),
+      Array(3).fill('rgb(255, 255, 255)'),
+      label,
+    )
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1),
       false,
@@ -81,7 +95,6 @@ test('Visitors can find people and return to an activity after joining on mobile
   assert.equal(await page.locator('.hero a').getAttribute('href'), '/community')
   assert.equal(await page.locator('[data-curve], .practice-plot, main .paths').count(), 0)
   assert.equal(await page.locator('[data-event-note]').isVisible(), false)
-  await button('Toggle dark mode').click()
   await button('Toggle menu').click()
   await page.keyboard.press('Tab')
   await page.keyboard.press('Escape')
@@ -198,7 +211,7 @@ test('Visitors can find people and return to an activity after joining on mobile
   assert.deepEqual(await navigation(), homeNavigation)
   const area = await button('Sign in').boundingBox()
   assert.ok(area.y + area.height < 844)
-  assert.equal(await button('Toggle dark mode').getAttribute('aria-pressed'), 'true')
+  assert.match(await field('email').evaluate((el) => getComputedStyle(el).colorScheme), /light/)
   await field('email').fill(address)
   await button('Create account').click()
   await button('Send verification code').waitFor()
