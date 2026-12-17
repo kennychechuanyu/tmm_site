@@ -93,9 +93,11 @@ export function login() {
   const guidance = {
     organize: activityName && 'Sign in to volunteer for ' + activityName + ' as Lead or Co-lead.',
     interest: activityName && 'Sign in to request a registration notice for ' + activityName + '.',
-    board: 'Sign in to find collaborators and share a call.',
+    board: 'Sign in to find collaborators, ask a methods question or find a co-organizer.',
     activities:
-      app.next === 'activities/propose'
+      app.next === 'activities/schedule'
+        ? 'Sign in to submit a scheduled session for review.'
+        : app.next === 'activities/propose'
         ? 'Sign in to propose an activity.'
         : 'Sign in to manage your registrations.',
     records: 'Sign in to review your contributions and certificates.',
@@ -176,7 +178,8 @@ export function login() {
           <p>${app.invitation ? 'Your invitation is ready. Sign in or create an account with the address that received it.' : 'Create an account, then request access to your existing record. A coordinator will verify your connection.'}</p>
           <p>Invited guests can receive <a href="/community/recognition/">badges and certificates</a> without joining TMM.</p>
         </div>
-        <div class="actions"><a href="/people/">Explore the public directory →</a>
+        <div class="actions"><a href="/community/">How TMM works →</a>
+          <a href="/people/">Explore the public directory →</a>
           <a href="#privacy" target="_blank" rel="noopener">How My TMM uses your data ↗</a></div>
       </div>
     </div>`
@@ -205,7 +208,7 @@ const joinForm = (me) =>
 export async function connect() {
   if (app.state.me) {
     return html`<section class="narrow">
-      ${heading('Join TMM', 'Membership is free. Join to propose an activity or respond to an open call.')}
+      ${heading('Join TMM', 'Membership is free. Join to use the Community board, propose an activity or respond to an open call.')}
       ${joinForm(app.state.me)}
     </section>`
   }

@@ -11,7 +11,7 @@ import ChapterHeader from "../components/ChapterHeader.astro";
 const FORMSPREE_MEMBERSHIP = "mreegjyb";
 const FORMSPREE_PROJECT = "xnjjqylg";
 const FORMSPREE_DISCUSSION = "xqeekonw";
-
+const members = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
 
 const academicRoles = [
   "Full Professor",
@@ -26,12 +26,15 @@ const academicRoles = [
 ---
 
 <PageLayout
-  title="Community"
-  description="Join the TMM community of researchers bridging psychological theory and measurement."
-  subtitle="Membership, collaboration and recognition for researchers at every career stage."
+  title={members ? "How TMM works" : "Community"}
+  eyebrow={members ? "Community" : undefined}
+  description="How to join TMM, find collaborators on the Community board, organize activities, register for events and document academic service."
+  subtitle={members
+    ? "TMM is a member-led network in psychological science. Members bring research questions and run activities. The coordinating team reviews proposals, connects people and helps publicize sessions."
+    : "Membership, collaboration and recognition for researchers at every career stage."}
   image="/images/share/community.png"
 >
-  {import.meta.env.PUBLIC_TMM_MEMBERS === "1" ? (
+  {members ? (
     <CommunityHub />
   ) : <>
   <Section>

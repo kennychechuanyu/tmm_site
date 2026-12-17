@@ -1,54 +1,45 @@
 ---
-const enabled = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
-const paths = [
-  ["Recognition & certificates", "Learn what badges mean, download proof of academic service or verify a certificate.", "/community/recognition/"],
-  ["Find researchers", "Search the directory by research interests, methods or institution.", "/people/"],
-  ["Find collaborators", "Post a research question or ask for an introduction on the member board.", enabled ? "/my-tmm/#board" : "/community/"],
-  ["Organize an activity", "Explore open calls for Leads and Co-leads.", "/activities/"],
-  ["Propose an activity", "Suggest a new idea, even if you don’t plan to run it yourself.", enabled ? "/my-tmm/#activities/propose" : "/community/"],
+const sections = [
+  ["membership", "Joining TMM"],
+  ["board", "Finding collaborators"],
+  ["activities", "Starting an activity"],
+  ["events", "Attending an event"],
+  ["recognition", "Badges & certificates"],
+  ["updates", "News & help"],
 ];
 ---
-<nav class="paths" aria-label="Take part">
-  {paths.map(([title, intro, href]) => (
-    <a class="path" href={href}>
-      <span class="path-title">{title}</span>
-      <span class="path-sub">{intro}</span>
-    </a>
-  ))}
+<nav aria-label="How TMM works">
+  <p>In this guide</p>
+  <ul>
+    {sections.map(([id, title]) => <li><a href={`#${id}`}>{title}</a></li>)}
+  </ul>
 </nav>
 <style>
-  .paths {
-    padding-block: 0.6rem;
+  nav {
+    position: sticky;
+    top: calc(var(--mast-height) + 2rem);
+    font: 400 1.07rem/1.35 var(--humanist);
   }
-  .path {
-    display: grid;
-    grid-template-columns: minmax(15rem, 28%) 1fr;
-    column-gap: 1.5rem;
-    align-items: baseline;
-    padding-block: 1.2rem;
+  p {
+    color: var(--rust);
+    font: italic 1.15rem/1.3 var(--display);
+    margin-bottom: .65rem;
   }
-  .path + .path {
-    border-top: 1px solid var(--rule);
-  }
-  .path-title {
-    font: 400 1.35rem/1.3 var(--display);
+  a {
+    display: inline-block;
     color: var(--ink-blue);
+    padding-block: .46rem;
     text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.22em;
+    text-decoration-color: var(--rule);
+    text-underline-offset: .22em;
   }
-  .path-sub {
-    font: 400 1.06rem/1.45 var(--humanist);
-    color: var(--text);
+  a:hover, a:focus-visible { text-decoration-color: currentColor }
+  @media (max-width: 800px), (max-height: 490px) {
+    nav { position: static }
   }
-  .path:hover .path-title {
-    color: var(--navy);
-    text-decoration-thickness: 2px;
-  }
-  @media (max-width: 750px) {
-    .path {
-      grid-template-columns: 1fr;
-      gap: 0.45rem;
-    }
+  @media (max-width: 800px) {
+    nav { padding-bottom: 1.5rem; border-bottom: 1px solid var(--rule) }
+    ul { display: grid; grid-template-columns: repeat(2, 1fr); column-gap: .8rem }
+    a { font-size: 1rem }
   }
 </style>

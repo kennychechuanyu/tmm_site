@@ -27,7 +27,10 @@ const categories = {
 export async function board(selected) {
   const { posts, introductions, blocked } = await api('board')
   const { me, staff } = app.state
-  return html`${heading('Community board', 'Calls are visible to signed-in members for up to 30 days. Check back here for replies.')}
+  return html`${heading('Community board', html`Find a collaborator, ask about a method, discuss a paper or look for a co-organizer.
+    <a href="/community/#board">How introductions work →</a>`)}
+    <p>Members can read calls after review. Calls expire 30 days after submission.
+      Check <strong>Introductions</strong> for replies. Both people must agree to exchange email addresses.</p>
     ${fold(
       'Share a call',
       form(

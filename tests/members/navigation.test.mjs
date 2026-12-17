@@ -128,11 +128,15 @@ test('Visitors can find people and return to an activity after joining on mobile
     'Measurement.',
   ])
   assert.deepEqual(await page.locator('main h2').allTextContents(), [
-    'Upcoming Events',
-    'What We Do',
-    'Our Focus',
+    'Open calls',
+    'Upcoming events',
+    'Our focus',
   ])
-  assert.equal(await page.locator('.hero a').getAttribute('href'), '/community')
+  assert.equal(await page.locator('.hero a').first().getAttribute('href'), '/community/')
+  assert.equal(await page.locator('.hero a').last().getAttribute('href'), '/my-tmm/#join')
+  assert.deepEqual(await page.locator('.routes a').evaluateAll((items) => items.map((a) => a.getAttribute('href'))),
+    ['/events/', '/activities/', '/community/#board'])
+  assert.equal(await page.locator('.recruitment a[href^="/activities/#"]').count(), 5)
   assert.equal(await page.locator('[data-curve], .practice-plot, main .paths').count(), 0)
   assert.equal(await page.locator('[data-event-note]').isVisible(), false)
   await button('Toggle menu').click()
@@ -275,6 +279,18 @@ test('Visitors can find people and return to an activity after joining on mobile
   assert.ok(entries.some((p) => p.name === 'Example Reader'))
   assert.ok(!JSON.stringify(entries).includes(address))
   await open('/community/')
+  await page.getByRole('heading', { name: 'How TMM works' }).waitFor()
+  await fit('Community guide')
+  const contents = page.getByRole('navigation', { name: 'How TMM works' })
+  for (const link of await contents.getByRole('link').all()) {
+    const target = await link.getAttribute('href')
+    assert.equal(await page.locator('.paths ' + target).count(), 1)
+  }
+  await contents.getByRole('link', {name:'Finding collaborators'}).click()
+  await page.locator('#board a[href="/my-tmm/#board"]').click()
+  await page.getByRole('heading', { name: 'Community board' }).waitFor()
+  await page.getByText('How introductions work →').click()
+  await page.waitForURL(c.origin + '/community/#board')
   await page.locator('.paths [href="/my-tmm/#activities/propose"]').click()
   await button('Send proposal').waitFor()
   await open('/my-tmm/#board/post')

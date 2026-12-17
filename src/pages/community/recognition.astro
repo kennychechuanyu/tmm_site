@@ -11,7 +11,7 @@ const enabled = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
   <article class="container-wide recognition-guide">
     <header>
       <div>
-        <a href="/community/">← Community</a>
+        <a href={enabled ? "/community/#recognition" : "/community/"}>← {enabled ? "How TMM works" : "Community"}</a>
         <h1>Recognition &amp; certificates</h1>
         <p>Members and invited guests can document their work with TMM. Each certificate covers one role at one activity.</p>
         {enabled && (

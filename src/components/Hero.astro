@@ -1,51 +1,64 @@
 ---
-interface Props {
-  subtitle: string;
-  description: string;
-  primaryCTA?: {
-    label: string;
-    href: string;
-  };
-  secondaryCTA?: {
-    label: string;
-    href: string;
-  };
-}
-
-const { subtitle, description, primaryCTA, secondaryCTA } = Astro.props;
+const members = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
 ---
-
-<section class="hero">
-  <div class="container-wide">
-    <p class="hero-lead">A Network for</p>
-
+<header class="hero container-wide">
+  <div>
+    <p class="hero-lead">A network for</p>
     <h1 class="hero-title">
       <span>Theory,</span>
       <span>Model,</span>
       <span>Measurement.</span>
     </h1>
-
-    <div class="hero-body">
-      <p class="hero-sub">{subtitle}</p>
-
-      <div class="hero-main">
-        <p class="hero-text" set:html={description}></p>
-
-        {(primaryCTA || secondaryCTA) && (
-          <div class="mt-8 flex flex-wrap items-center gap-x-8 gap-y-4">
-            {primaryCTA && (
-              <a href={primaryCTA.href} class="btn-primary">
-                {primaryCTA.label}
-              </a>
-            )}
-            {secondaryCTA && (
-              <a href={secondaryCTA.href} class="text-link">
-                {secondaryCTA.label}
-              </a>
-            )}
-          </div>
-        )}
-      </div>
+  </div>
+  <div class="hero-intro">
+    <p class="question">How do we know that what we measure is what our theories describe?</p>
+    <p>TMM is an international network of researchers connecting psychological theory, computational modeling and measurement. Members can start reading groups, compare competing models and design studies together.</p>
+    <div class="network-actions">
+      {members ? <>
+        <a class="network-link" href="/community/">How TMM works →</a>
+        <a class="network-link" href="/my-tmm/#join">Join for free</a>
+      </> : <a class="network-link" href="/community/">Join the network →</a>}
     </div>
   </div>
-</section>
+</header>
+<style>
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: clamp(2rem, 6vw, 6rem);
+    align-items: end;
+    padding-block: clamp(3rem, 5.2vw, 5rem);
+    color: var(--navy);
+  }
+  .hero-lead {
+    font: italic clamp(1.2rem, 1.65vw, 1.5rem)/1.2 var(--display);
+    color: var(--rust);
+    margin-bottom: 1rem;
+  }
+  .hero-title {
+    font: 400 min(7.7vw, 6.1rem)/.99 var(--display);
+    letter-spacing: -.055em;
+  }
+  .hero-title span { display: block }
+  .hero-intro {
+    color: var(--text);
+    font: 400 clamp(1.08rem, 1.47vw, 1.23rem)/1.49 var(--humanist);
+    text-wrap: pretty;
+  }
+  .question {
+    color: var(--navy);
+    font: 400 clamp(1.6rem, 2.45vw, 2.15rem)/1.21 var(--display);
+    letter-spacing: -.028em;
+    text-wrap: balance;
+    margin-bottom: 1rem;
+  }
+  .network-actions { margin-top: 1rem }
+  .network-link { font-size: 1.13rem }
+  @media (max-width: 860px) {
+    .hero { grid-template-columns: 1fr; gap: 1.8rem; padding-block: 2rem 1.5rem }
+    .hero-title { font-size: min(13.45vw, 5.5rem) }
+    .hero-intro { max-width: 57ch }
+    .question { max-width: 32ch; margin-bottom: .7rem }
+    .network-actions { margin-top: .6rem }
+  }
+</style>

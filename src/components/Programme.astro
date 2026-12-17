@@ -4,11 +4,9 @@ const {compact=false,otherEvents=false}=Astro.props
 ---
 <div data-programme data-compact={compact || undefined} data-take={compact ? 3 : 200} data-pagefind-ignore>
   <div data-schedule></div>
-  <div data-event-note class={compact ? "border-y border-slate-900/15 py-12 dark:border-slate-100/15" : "event-note"} hidden={otherEvents}>
+  <div data-event-note class="event-note" hidden={otherEvents}>
     {compact ? (
-      <p class="font-serif text-xl italic text-slate-600 dark:text-slate-400">
-        No events currently scheduled. <a class="link" href="/activities/">Explore TMM activities →</a>
-      </p>
+      <p>New dates will appear here. <a href="/community/#updates">Get email updates →</a></p>
     ) : (
       <p>Follow the programme with <a href="/community/#updates">email updates →</a></p>
     )}

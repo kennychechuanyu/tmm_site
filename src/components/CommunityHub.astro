@@ -1,51 +1,90 @@
 ---
 import ParticipationLinks from "./ParticipationLinks.astro";
 import SubscribeForm from "./SubscribeForm.astro";
+import { subscribeHref } from "../utils/newsletter";
 ---
-<div class="container-wide">
-  <section class="join-options" aria-label="Membership">
-    <article>
-      <p class="network-tag">New to TMM</p>
-      <h2>Join the network</h2>
-      <p>Membership is free. Create an account with an email you expect to keep. After verification, choose <strong>Join TMM</strong> to add your profile. Profiles are public by default. You can choose a smaller audience before joining.</p>
-      <div class="network-actions">
-        <a class="network-link" href="/my-tmm/#join">Create an account →</a>
-        <a class="network-link" href="/my-tmm/#privacy">Account privacy</a>
+<div class="container-wide handbook">
+  <ParticipationLinks />
+  <div class="paths">
+    <section id="membership">
+      <h2>Joining TMM</h2>
+      <p>Anyone can explore <a href="/people/">People</a>, read <a href="/resources/">Resources</a> and browse <a href="/events/">Events</a>. Membership is free at every career stage. Join to register for sessions, find collaborators on the board or propose an activity.</p>
+      <h3>New to the network?</h3>
+      <p><a href="/my-tmm/#join">Create an account</a> with an email you expect to keep. Enter the code we send, set a password and sign in. Choose <strong>Join TMM</strong> and select who can see your profile. The default is <strong>Everyone</strong>. You can change this in <a href="/my-tmm/#profile">My TMM → Profile</a>.</p>
+      <h3>Already in People or invited as a guest?</h3>
+      <p>Connect your existing record so your past contributions stay together. Use your invitation link with the address that received it. Without a link, sign in to <a href="/my-tmm/">My TMM</a> and choose <strong>Request an invitation</strong>. A coordinator will check your details. Guests can receive certificates without joining.</p>
+    </section>
+    <section id="board">
+      <h2>Finding collaborators</h2>
+      <p>Search <a href="/people/">People</a> by topic, method or institution. To ask for help, use the <a href="/my-tmm/#board">Community board</a> in My TMM. Only members can see the calls.</p>
+      <blockquote>“I’d like to discuss a paper that treats a fitted parameter as a measure of attention. Would someone help me choose a second interpretation for a Reading Club session?”</blockquote>
+      <p>Choose <a href="/my-tmm/#board/post">Share a call</a> for a methods question, paper discussion, research collaboration or co-organizer. Describe the time involved and how you’ll credit the work. Leave contact details and sensitive material out of the post.</p>
+      <p>A coordinator reviews each call. It expires 30 days after submission. To respond, choose <strong>Request an introduction</strong>. Check <strong>Board → Introductions</strong> for replies. Email addresses are exchanged only when the author accepts the request.</p>
+    </section>
+    <section id="activities">
+      <h2>Starting an activity</h2>
+      <p>An activity is a group or project. An event is a dated session that people can register for. A Reading Club, for example, can run many sessions.</p>
+      <ol>
+        <li><strong>Suggest an idea.</strong> If a call already exists, go straight to <a href="/activities/#calls">open calls</a>. Otherwise, <a href="/my-tmm/#activities/propose">propose an activity</a> with a question and a short description of what members would do. You can suggest it without leading it.</li>
+        <li><strong>Form a team.</strong> The coordinating team reviews proposals, follows up with the proposer and can recruit organizers. Choose <strong>Lead or co-lead</strong> on an open call to volunteer. You can ask TMM to help you find a partner.</li>
+        <li><strong>Plan the first session.</strong> Once a Lead and TMM agree to start, the Lead runs the activity alone or with Co-leads. The group chooses the topic, guests and format. For a Reading Club, that might mean selecting one paper and preparing two questions.</li>
+        <li><strong>Open registration.</strong> When the date, capacity and completion criteria are clear, <a href="/my-tmm/#activities/schedule">submit the session</a>. A coordinator reviews it before it appears in Events. Organizers need two-step sign-in and a separate assignment to manage a session.</li>
+      </ol>
+    </section>
+    <section id="events">
+      <h2>Attending an event</h2>
+      <p><strong>Before a date is set</strong>, choose <strong>I’m interested</strong> under <a href="/activities/">Activities</a> for one email when registration opens. You still need to register to reserve a place.</p>
+      <p><strong>Once a session is listed</strong>, open <a href="/events/">Events &amp; registration</a> and select a date. Choose <strong>Register</strong> for that session or <strong>Join waitlist</strong> if it’s full. Register separately for each session you want to attend.</p>
+      <p>Check <a href="/my-tmm/#activities">My activities</a> for your status, schedule changes and the meeting link when available to confirmed participants. Cancel there if you can no longer attend.</p>
+    </section>
+    <section id="recognition">
+      <h2>Badges &amp; certificates</h2>
+      <p><strong>Academic service</strong> recognizes contributions such as organizing, speaking or moderating. <strong>Participation</strong> recognizes completion of a reading group or challenge under its stated criteria. Signing up alone earns neither.</p>
+      <p>A badge in People can come from the event programme. For formal proof, review the offer in <a href="/my-tmm/#records">My TMM → Certificates</a>. Choose <strong>Accept privately</strong>, then <strong>Download original PDF</strong>. Each certificate stays private until you choose to share it.</p>
+      <div class="links">
+        <a href="/community/recognition/">Recognition &amp; certificates →</a>
+        <a href="/verify/">Verify a certificate →</a>
       </div>
-    </article>
-    <article>
-      <p class="network-tag">Already listed or invited?</p>
-      <h2>Connect your existing record</h2>
-      <p>Sign in or create an account. Follow your personal link, or choose <strong>Request an invitation</strong> and tell us how you took part. Guests can receive recognition without joining.</p>
-      <div class="network-actions">
-        <a class="network-link" href="/my-tmm/">Open My TMM →</a>
-        <a class="network-link" href="/people/">Check the directory</a>
-      </div>
-    </article>
-  </section>
-  <section aria-label="Community activities" class="options">
-    <ParticipationLinks />
-  </section>
-</div>
-<section class="container-wide subscribe" id="updates">
-  <div>
-    <h2>Follow the network by email</h2>
-    <p>Get occasional announcements about events and discussion topics. The Google Group is optional and separate from your TMM account.</p>
+    </section>
+    <section id="updates">
+      <h2>News &amp; help</h2>
+      {subscribeHref && <>
+        <p>Get occasional announcements about events and discussion topics. The mailing list is separate from membership. You can subscribe without a TMM account.</p>
+        <SubscribeForm note="Google will email you to confirm your subscription." />
+      </>}
+      <p>For a missing record, trouble joining or help with an idea, <a href="/contact/">contact the coordinating team</a>. See <a href="/my-tmm/#privacy">account privacy</a> for what TMM stores and who can see it.</p>
+    </section>
   </div>
-  <SubscribeForm note="Google will email you to confirm your subscription." />
-</section>
+</div>
 <style>
-  :is(.join-options,.subscribe){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(2rem,7vw,7.5rem);padding-block:clamp(2.2rem,4vw,3.8rem)}
-  article{display:flex;flex-direction:column;align-items:flex-start}
-  h2{color:var(--navy);font:400 clamp(1.75rem,2.65vw,2.25rem)/1.16 var(--display);letter-spacing:-.03em;margin:.5rem 0 .65rem}
-  p:not(.network-tag){color:var(--text);font:400 1.12rem/1.53 var(--humanist);max-width:54ch}
-  .network-actions{margin-top:auto;padding-top:.95rem}
-  .options{border-block:1px solid var(--rule)}
-  .subscribe{align-items:center}
-  .subscribe h2{margin-top:0}
-  @media(max-width:750px){
-    :is(.join-options,.subscribe){grid-template-columns:1fr;gap:1.8rem}
-    article + article{padding-top:2rem;border-top:1px solid var(--rule)}
-    p:not(.network-tag){font-size:1.05rem}
+  .handbook {
+    display: grid;
+    grid-template-columns: minmax(13rem, 24%) minmax(0, 70ch);
+    align-items: start;
+    gap: clamp(2rem, 6vw, 6rem);
+    padding-block: clamp(2rem, 4vw, 3.6rem) 4rem;
+    color: var(--text);
+    font: 400 clamp(1.07rem, 1.42vw, 1.17rem)/1.53 var(--humanist);
+    text-wrap: pretty;
+  }
+  section + section {
+    margin-top: 2.2rem;
+    border-top: 1px solid var(--rule);
+    padding-top: 2.2rem;
+  }
+  section:target h2 { text-decoration: underline var(--ochre) 2px; text-underline-offset: .19em }
+  h2, h3 { font: 400 clamp(1.85rem, 3vw, 2.5rem)/1.13 var(--display); letter-spacing: -.036em; color: var(--navy) }
+  h3 { font-size: 1.36rem; letter-spacing: -.02em; margin-top: 1.45rem }
+  p, ol, li + li, .links { margin-top: .85rem }
+  h3 + p { margin-top: .4rem }
+  strong, li::marker { color: var(--navy); font-weight: 600 }
+  ol { list-style: decimal; padding-left: 1.23em }
+  li { padding-left: .4em }
+  blockquote { margin: 1.25rem 0; padding-left: 1.15rem; border-left: 2px solid var(--ochre); color: var(--navy); font: italic 1.27rem/1.47 var(--display) }
+  a { color: var(--ink-blue); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .17em }
+  a:hover { text-decoration-thickness: 2px }
+  .links { display: flex; flex-wrap: wrap; gap: .6rem 1.6rem; font-weight: 600 }
+  @media (max-width: 800px) {
+    .handbook { grid-template-columns: minmax(0, 1fr); gap: 1.65rem; padding-top: 1.25rem }
   }
 </style>

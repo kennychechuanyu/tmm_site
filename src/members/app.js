@@ -47,7 +47,7 @@ async function overview() {
       <p class="eyebrow">Theory, Model, Measurement · ${app.state.owner ? 'Network owner' : 'Member'}</p>
       <h1>${me.name}</h1>
       <p>${[me.profile.position, me.institution].filter(Boolean).join(' · ')}</p>
-      <a href="#profile">Edit your profile →</a>
+      <div class="actions"><a href="#profile">Edit your profile →</a><a href="/community/">How TMM works →</a></div>
     </div>
     ${portrait(me)}
   </section>
@@ -265,7 +265,7 @@ app.load = async (proof) => {
       content = await connect()
     } else if (
       ['guest', 'left'].includes(state.me.status) &&
-      (['organize', 'interest'].includes(tab) ||
+      (['join', 'board', 'organize', 'interest'].includes(tab) ||
         (tab === 'activities' && ['propose', 'schedule'].includes(id)))
     )
       content = await connect()

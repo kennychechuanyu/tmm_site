@@ -21,7 +21,7 @@ const columns = [
     links: [
       { label: "Activities", href: "/activities/" },
       { label: "Events", href: "/events/" },
-      { label: "Community", href: "/community" },
+      { label: members ? "How TMM works" : "Community", href: "/community/" },
       ...(members ? [
         { label: "My TMM", href: "/my-tmm/" },
         { label: "Verify a certificate", href: "/verify/" },

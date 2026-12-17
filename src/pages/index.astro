@@ -4,7 +4,7 @@ import "@fontsource/brygada-1918/latin-500.css";
 import "@fontsource/source-sans-3/latin-500.css";
 import Hero from "../components/Hero.astro";
 import Programme from "../components/Programme.astro";
-import ChapterHeader from "../components/ChapterHeader.astro";
+import { activities } from "../../members/open-call.mjs";
 import { toInstants, hasEnded } from "../utils/eventTime";
 import { getCollection } from "astro:content";
 
@@ -24,65 +24,68 @@ const pastEvents = allEvents
   .sort((a, b) => (b.data.date?.getTime() ?? 0) - (a.data.date?.getTime() ?? 0))
   .slice(0, 3);
 
-const activities = [
-  {
-    title: "Unite disciplines",
-    description:
-      "Bringing together cognitive modelers, psychometricians, experimentalists, and philosophers.",
-  },
-  {
-    title: "Foster dialogue",
-    description:
-      "Creating spaces where theoretical, modeling, and methodological assumptions can be questioned.",
-  },
-  {
-    title: "Organize events",
-    description:
-      "Hosting workshops and conferences where conversations translate into concrete progress.",
-  },
-  {
-    title: "Build collaborations",
-    description:
-      "Providing a platform where joint research projects can emerge from shared understanding.",
-  },
+const calls = activities.filter((activity) => activity.stage === "recruiting");
+const routes = [
+  ["Attend an event", "See dates and register for a session.", "/events/"],
+  ["Organize an activity", "Volunteer as a Lead or Co-lead, or propose an idea.", "/activities/"],
+  ["Find collaborators", members ? "Explore People and the Community board." : "Search the public directory.", members ? "/community/#board" : "/people/"],
 ];
 
 const focusAreas = [
   {
     title: "Theory–Measurement Gap",
     description:
-      "What we measure often isn't what we theorize. We expose the hidden assumptions.",
+      "Two people each forget five words. Does a measure of forgetting need to account for how much each person learned?",
   },
   {
     title: "Prediction–Explanation Gap",
     description:
-      "Good predictions can come from bad theories. We investigate what it really takes for a model to explain.",
+      "If two models predict the same behavior, what evidence would help us decide which process produced it?",
   },
   {
     title: "Cumulative Science",
     description:
-      "Evidence for theories and evidence for measures get tangled. We work to untangle them so both can genuinely accumulate.",
+      "When two studies measure the same construct in different ways, what can we learn by combining their findings?",
   },
 ];
 
-const heroDescription =
-  "TMM is an international network addressing the disconnect between what psychologists <em>theorize</em>, what they <em>model</em>, and what they actually <em>measure</em>.";
 ---
 
 <BaseLayout
   title="TMM — Theory, Model, Measurement"
   description="An international network addressing the disconnect between what psychologists theorize, what they model, and what they actually measure."
 >
-  <Hero
-    subtitle="Bridging Theory and Measurement in Psychology"
-    description={heroDescription}
-    primaryCTA={{ label: "Join the Network", href: "/community" }}
-  />
+  <Hero />
+  <div class="container-wide">
+    <nav class="routes" aria-label="Take part">
+      {routes.map(([action, detail, href]) => (
+        <a href={href}>
+          <span>{action} <span aria-hidden="true">→</span></span>
+          <small>{detail}</small>
+        </a>
+      ))}
+    </nav>
 
-  <section class="section">
-    <div class="container-wide">
-      <ChapterHeader title="Upcoming Events" class="mb-8 md:mb-10" />
+    {members && calls.length > 0 && (
+      <section class="recruitment">
+        <div>
+          <h2>Open calls</h2>
+          <p>These activities are looking for organizers. Choose one to see what the team would do, volunteer or ask to hear when registration opens.</p>
+          <a class="network-link" href="/my-tmm/#activities/propose">Propose another activity →</a>
+        </div>
+        <ul>
+          {calls.map(({ name, slug }) => <li>
+            <a href={`/activities/#${slug}`}>{name} <span aria-hidden="true">→</span></a>
+          </li>)}
+        </ul>
+      </section>
+    )}
 
+    <section class="events">
+      <div class="network-heading">
+        <h2>Upcoming events</h2>
+        <a class="network-link" href="/events/">All events &amp; registration →</a>
+      </div>
       {members && <Programme compact otherEvents={upcomingEvents.length > 0} />}
       {upcomingEvents.length > 0 ? (
         <ol class="divide-y divide-slate-900/15 border-y border-slate-900/15 dark:divide-slate-100/15 dark:border-slate-100/15">
@@ -149,7 +152,7 @@ const heroDescription =
 
       {pastEvents.length > 0 && (
         <div class="mt-12 md:mt-14">
-          <h3 class="font-serif text-xl text-slate-900 dark:text-slate-100 md:text-2xl">Past Events</h3>
+          <h3 class="font-serif text-xl text-slate-900 dark:text-slate-100 md:text-2xl">Past events</h3>
           <ol class="mt-4 divide-y divide-slate-900/15 border-y border-slate-900/15 dark:divide-slate-100/15 dark:border-slate-100/15">
             {pastEvents.map((event) => {
               const d = event.data.date!;
@@ -186,60 +189,72 @@ const heroDescription =
         </div>
       )}
 
-      <div class="mt-6">
-        <a href="/events" class="text-link">View all events</a>
+    </section>
+
+    <section class="focus">
+      <div class="network-heading">
+        <h2>Our focus</h2>
+        <a class="network-link" href="/about/">About TMM →</a>
       </div>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="container-wide">
-      <ChapterHeader title="What We Do" class="mb-10 md:mb-14" />
-
-      <div class="grid gap-12 lg:grid-cols-12 lg:gap-16">
-        <div class="lg:col-span-5">
-          <p class="font-serif text-3xl leading-[1.15] text-slate-900 dark:text-slate-100 md:text-[2.5rem]">
-            Psychologists <em>theorize</em>, <em>model</em>, and <em>measure</em> in disconnected ways.
-          </p>
-          <p class="mt-6 font-serif text-2xl italic leading-snug text-slate-700 dark:text-slate-300 md:text-[1.75rem]">
-            We work to align them.
-          </p>
-        </div>
-
-        <div class="lg:col-span-7">
-          <ul class="divide-y divide-slate-900/15 border-y border-slate-900/15 dark:divide-slate-100/15 dark:border-slate-100/15">
-            {activities.map((activity) => (
-              <li class="py-6 md:py-7">
-                <h3 class="font-serif text-xl leading-tight text-slate-900 dark:text-slate-100 md:text-[1.375rem]">
-                  {activity.title}
-                </h3>
-                <p class="mt-2 max-w-xl text-pretty text-[1.0625rem] leading-relaxed text-slate-700 dark:text-slate-300">
-                  {activity.description}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="container-wide">
-      <ChapterHeader title="Our Focus" class="mb-10 md:mb-14" />
-
-      <div class="grid gap-10 md:grid-cols-3 md:gap-12">
+      <div class="questions">
         {focusAreas.map((area) => (
-          <article class="border-t border-slate-900 pt-5 dark:border-slate-100">
-            <h3 class="font-serif text-2xl leading-[1.2] text-slate-900 dark:text-slate-100">
-              {area.title}
-            </h3>
-            <p class="mt-3 text-pretty text-[1.0625rem] leading-relaxed text-slate-700 dark:text-slate-300">
-              {area.description}
-            </p>
+          <article>
+            <h3>{area.title}</h3>
+            <p>{area.description}</p>
           </article>
         ))}
       </div>
-    </div>
-  </section>
+    </section>
+  </div>
 </BaseLayout>
+
+<style>
+  .routes, .questions, .recruitment {
+    display: grid;
+    gap: clamp(2rem, 5vw, 5rem);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .routes, .recruitment, .events, .focus {
+    font: 400 1.12rem/1.48 var(--humanist);
+    color: var(--text);
+  }
+  .routes {
+    border-block: 1px solid var(--rule);
+    padding-block: 1.65rem;
+  }
+  .routes a > span, .questions h3 {
+    font: 400 clamp(1.35rem, 1.95vw, 1.65rem)/1.23 var(--display);
+    color: var(--ink-blue);
+    letter-spacing: -.025em;
+  }
+  .routes small { display: block; font-size: 1.06rem; margin-top: .35rem }
+  .routes a:hover > span, .recruitment li a:hover { text-decoration: underline 1px; text-underline-offset: .2em }
+  .recruitment, .events, .focus { padding-block: clamp(2.5rem, 4.7vw, 4.5rem) }
+  .recruitment, .events { border-bottom: 1px solid var(--rule) }
+  h2 { font: 400 clamp(2rem, 3.35vw, 2.85rem)/1.13 var(--display); letter-spacing: -.04em; color: var(--navy) }
+  .recruitment p { margin-block: .85rem .65rem; max-width: 39ch }
+  .recruitment ul { grid-column: span 2 }
+  .recruitment li + li { border-top: 1px solid var(--rule) }
+  .recruitment li a {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    color: var(--ink-blue);
+    font: 400 1.38rem/1.3 var(--display);
+    letter-spacing: -.018em;
+    padding-block: .88rem;
+  }
+  .recruitment li:first-child a { padding-top: .3rem }
+  .recruitment li:last-child a { padding-bottom: .3rem }
+  .questions h3 { margin-bottom: .75rem; color: var(--navy) }
+  .routes span span, .recruitment li span { color: var(--rust) }
+  @media (max-width: 860px) {
+    .routes, .questions, .recruitment { grid-template-columns: 1fr; gap: 1.25rem }
+    .routes small { margin-top: .12rem }
+    .recruitment ul { grid-column: auto }
+    .recruitment p { max-width: 58ch }
+    .recruitment li a { font-size: 1.23rem }
+    .questions h3 { margin-bottom: .45rem }
+  }
+</style>
