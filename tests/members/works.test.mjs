@@ -1,0 +1,216 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+import { serve } from '../../scripts/members/http.mjs'
+import { account, client, password } from './client.mjs'
+import { doiFrom, workLink } from '../../members/work-links.mjs'
+import { asWork, lookupWork } from '../../members/work-lookup.mjs'
+
+const doi = '10.1234/Memory.1'
+const metadata = {
+  DOI: doi,
+  type: 'journal-article',
+  language: 'en',
+  title: ['Two Models of Memory: A Test With EEG'],
+  author: [
+    { family: 'Chen', given: 'Jo Ann' },
+    { family: 'Lee', given: 'June' },
+  ],
+  issued: { 'date-parts': [[2025]] },
+  'published-print': { 'date-parts': [[2026]] },
+  'container-title': ['Theory &amp; Psychology'],
+  volume: '36',
+  issue: '6',
+  page: '616-640',
+}
+const reference =
+  'Chen, J. A., & Lee, J. (2026). Two models of memory: A test with EEG. *Theory & Psychology*, *36*(6), 616–640.'
+const work = asWork(metadata, doi)
+const profile = {
+  position: '',
+  group: '',
+  bio: '',
+  website: '',
+  website2: '',
+  orcid: '',
+  contact: '',
+  interests: '',
+  methods: '',
+  looking: '',
+  timezone: '',
+}
+const mockResponse = () => Response.json({ message: metadata })
+
+test('DOI imports use a fixed host, preserve the publication title and prepare an editable APA reference', async () => {
+  assert.equal(doiFrom('https://doi.org/10.1234%2FMemory.1?source=example'), doi)
+  assert.equal(doiFrom('doi: ' + doi), doi)
+  for (const unsafe of [
+    'https://doi.org.evil.test/' + doi,
+    '10.1234/../works',
+    'https://user:pass@example.org',
+    'javascript:alert(1)',
+    'http://example.org',
+    'https://doi.org/10.1234/%2E%2E',
+  ]) {
+    assert.equal(doiFrom(unsafe), '')
+    if (!unsafe.includes('evil.test')) assert.equal(workLink(unsafe), '')
+  }
+  const result = await lookupWork(doi, async (url, options) => {
+    assert.equal(url, 'https://api.crossref.org/works/10.1234%2FMemory.1')
+    assert.equal(options.redirect, 'error')
+    return mockResponse()
+  })
+  assert.equal(result.title, metadata.title[0])
+  assert.equal(result.source, '2026 · Theory & Psychology')
+  assert.equal(result.reference, reference)
+  const many = asWork(
+    { ...metadata, author: Array.from({ length: 22 }, (_, i) => ({ family: 'Test' + (i + 1), given: 'A' })) },
+    doi,
+  )
+  assert.match(many.reference, /Test19, A\., … Test22, A\./)
+  const article = asWork({ ...metadata, page: 'e010', 'article-number': 'e010' }, doi)
+  assert.match(article.reference, /Article e010/)
+  for (const response of [
+    new Response('', { status: 404 }),
+    new Response('not json'),
+    Response.json({ message: { ...metadata, DOI: '10.1234/other' } }),
+    new Response('x'.repeat(2_000_001)),
+  ]) {
+    await assert.rejects(
+      lookupWork(doi, async () => response),
+      { status: 422 },
+    )
+  }
+})
+
+test('Only members can import. Works follow profile visibility and survive older profile forms', async (t) => {
+  const c = await serve()
+  t.after(() => c.stop())
+  const visitor = client(c)
+  const member = await account(c, 'researcher@example.test')
+  await visitor('lookupWork', { doi }, 401)
+  await member('lookupWork', { doi }, 403)
+  await member('join', { institution: '', name: 'Test Researcher', agree: true, visibility: 'public' })
+  const person = (await member('state')).me.id
+  const viewer = await account(c, 'viewer@example.test')
+  await viewer('join', { institution: '', name: 'Another Researcher', agree: true })
+  const save = { name: 'Test Researcher', institution: '', visibility: 'public', person, version: 0 }
+  const submit = (works, status = 200) =>
+    member('saveProfile', { ...save, profile: { ...profile, works } }, status)
+  const copies = Array.from({ length: 4 }, (_, i) => ({ ...work, url: 'https://example.test/work/' + i }))
+  await submit(copies, 400)
+  await submit([work, { ...work, url: 'doi:' + doi.toUpperCase() }], 400)
+  await submit([{ ...work, url: 'javascript:alert(1)' }], 400)
+  await submit([{ ...work, note: 'x'.repeat(281) }], 400)
+  await viewer('saveProfile', { ...save, profile: { ...profile, works: [work] } }, 403)
+  await submit(copies.slice(0, 3))
+  const detail = { person, publicOnly: false }
+  assert.deepEqual((await visitor('person', detail)).person.profile.works, copies.slice(0, 3))
+  assert.ok(!JSON.stringify(await visitor('directory', { publicOnly: true })).includes(work.title))
+  save.version++
+  save.visibility = 'members'
+  await submit(undefined)
+  await visitor('person', detail, 404)
+  assert.equal((await viewer('person', detail)).person.profile.works.length, 3)
+  save.version++
+  save.visibility = 'private'
+  await submit([work])
+  await viewer('person', detail, 404)
+  save.version++
+  await submit([])
+  assert.deepEqual((await member('state')).me.profile.works, [])
+})
+
+test('A member imports, reviews, reorders and shares selected works on mobile and desktop', async (t) => {
+  const c = await serve({ dist: '.members-dist' })
+  t.after(() => c.stop())
+  const email = 'profile@example.test'
+  const member = await account(c, email)
+  await member('join', { institution: '', name: 'Researcher Example', agree: true, visibility: 'public' })
+  const id = (await member('state')).me.id
+  const original = globalThis.fetch
+  let lookups = 0
+  t.mock.method(globalThis, 'fetch', (url, options) => {
+    if (String(url).startsWith('https://api.crossref.org/')) {
+      lookups++
+      return Promise.resolve(mockResponse())
+    }
+    return original(url, options)
+  })
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+  const errors = []
+  page.setDefaultTimeout(7500)
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.context().grantPermissions(['clipboard-write', 'clipboard-read'], { origin: c.origin })
+  await page.route('**/*', (r) => (new URL(r.request().url()).origin === c.origin ? r.continue() : r.abort()))
+  const button = (name) => page.getByRole('button', { name, exact: true }).first()
+  await page.goto(c.origin + '/my-tmm/#profile')
+  await page.locator('input[name=email]').fill(email)
+  await page.locator('input[name=password]').fill(password)
+  await button('Sign in').click()
+  const editor = page.locator('.work-editor')
+  const rows = editor.locator('.work-entry')
+  const field = editor.getByLabel('DOI or DOI link')
+  await field.fill(work.url)
+  await button('Import DOI').click()
+  await rows.first().getByLabel('Title', { exact: true }).waitFor()
+  assert.equal(await rows.first().getByLabel('APA 7 reference').inputValue(), reference)
+  await rows
+    .first()
+    .getByLabel(/Why I chose/)
+    .fill('What can these models explain?')
+  await field.fill(doi.toLowerCase())
+  await button('Import DOI').click()
+  await editor.getByText('This work is already in your selection.').waitFor()
+  assert.equal(lookups, 1)
+  await field.clear()
+  for (const n of [2, 3]) {
+    await button('Add manually').click()
+    const row = rows.nth(n - 1)
+    await row.getByLabel('Title', { exact: true }).fill('Work ' + n)
+    await row.getByLabel('DOI or public HTTPS link').fill('https://example.test/' + n)
+    await row.getByLabel('APA 7 reference').fill('Example, R. (2026). *Work ' + n + '*. <img src=x>')
+  }
+  assert.equal(await button('Add manually').count(), 0)
+  await rows.nth(1).getByRole('button', { name: 'Move up' }).click()
+  page.once('dialog', (dialog) => dialog.accept())
+  await rows.last().getByRole('button', { name: 'Remove work' }).click()
+  assert.equal(await rows.count(), 2)
+  const preview = page.locator('.live-preview .selected-works')
+  assert.equal(await preview.locator('h3').first().textContent(), 'Work 2')
+  await page.locator('[name=visibility]').selectOption('private')
+  await button('Visitor').click()
+  assert.equal(await preview.count(), 0)
+  await page.locator('[name=visibility]').selectOption('public')
+  await preview.waitFor()
+  await button('Save profile').click()
+  await page.getByText('Profile saved.').waitFor()
+  await page.goto(c.origin + '/people/#person/' + id)
+  const list = page.locator('.selected-works')
+  await list.getByText('What can these models explain?').waitFor()
+  assert.equal(await list.locator('img').count(), 0)
+  const selected = list.locator('article').last()
+  await selected.getByText('Copy APA').click()
+  await selected.getByText('APA reference copied').waitFor()
+  assert.equal(
+    await page.evaluate(() => navigator.clipboard.readText()),
+    reference.replaceAll('*', '') + ' ' + work.url,
+  )
+  const rich = await page.evaluate(async () => {
+    const [item] = await navigator.clipboard.read()
+    const doc = new DOMParser().parseFromString(await (await item.getType('text/html')).text(), 'text/html')
+    return [...doc.querySelectorAll('i,a')].map((node) => node.textContent)
+  })
+  assert.deepEqual(rich, ['Theory & Psychology', '36', work.url])
+  await selected.getByText('Copy link').click()
+  await selected.getByText('Link copied').waitFor()
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), work.url)
+  await selected.locator('summary').click()
+  for (const width of [320, 390, 810, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+  }
+  assert.deepEqual(errors, [])
+})

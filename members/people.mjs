@@ -21,6 +21,7 @@ import { cancelUpcoming } from './activities.mjs'
 import { records } from './recognition.mjs'
 import { recipientKey } from './event-claims.mjs'
 import { openToOptions } from './profile-options.mjs'
+import { doiFrom, maxWorks, workKey, workLink } from './work-links.mjs'
 import { checkNoClaim, closeClaims, profileClaimQueue } from './profile-claims.mjs'
 import { activities, ideaKind, interestKind, involvement, roles, teams, volunteerKind } from './open-call.mjs'
 
@@ -46,10 +47,20 @@ const orcid = z.union([
       return '0123456789X'[(12 - (sum % 11)) % 11] === digits[15]
     }),
 ])
+export const selectedWork = z.strictObject({
+  title: required(500),
+  source: short(300),
+  url: required(600).transform(workLink).pipe(z.string().min(1)),
+  note: short(280),
+  reference: required(3000),
+})
 const profile = z.strictObject({
   position: short(120),
   group: short(160),
   bio: short(2400),
+  works: z.array(selectedWork).max(maxWorks)
+    .refine((works) => new Set(works.map((work) => workKey(work.url))).size === works.length)
+    .optional(),
   website: web,
   website2: web,
   orcid,
@@ -492,6 +503,11 @@ export const peopleActions = {
     return {
       note: 'Profile hidden. All certificate links are off. Event programmes and board posts are unchanged.',
     }
+  }),
+  lookupWork: action({ doi: required(600).transform(doiFrom).pipe(z.string().min(1)) }, async (c, data) => {
+    requireMember(c)
+    await limit(c.db, c.secret, 'work-lookup', c.me.id, 12, 60)
+    return data
   }),
   saveProfile: action(
     {

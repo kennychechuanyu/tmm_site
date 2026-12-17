@@ -1,7 +1,7 @@
 import { isIP } from 'node:net'
 import { authentication, identity, authActions, protectAuth } from './auth.mjs'
 import { check, digest, limit, MemberError, queries, transaction } from './core.mjs'
-import { peopleActions } from './people.mjs'
+import { peopleActions, selectedWork } from './people.mjs'
 import { activityActions } from './activities.mjs'
 import { communityActions } from './community.mjs'
 import { recognitionActions } from './recognition.mjs'
@@ -125,6 +125,13 @@ export function endpoint(config) {
             c.one('INSERT INTO audit(actor,action,target) VALUES($1,$2,$3)', c.me?.id, action, target)
           return actions[key].handle(c, result.data)
         })
+      }
+      // Release the session and profile locks before contacting Crossref.
+      if (key === 'lookupWork') {
+        const { lookupWork } = await import('./work-lookup.mjs')
+        const work = selectedWork.safeParse(await lookupWork(response.doi))
+        check(work.success, 'Check the publication details and add this work manually.', 422)
+        response = { work: work.data }
       }
       for (const deliver of ctx.after) {
         try {

@@ -1,5 +1,6 @@
 import { ref } from 'lit-html/directives/ref.js'
 import { openToOptions } from '../../members/profile-options.mjs'
+import { selectedWorks, workEditor } from './works.js'
 import {
   html,
   app,
@@ -47,7 +48,8 @@ export const profileDetails = ({ name, institution, photo, profile: p }) => html
         ${p.contact && html`<a href=${'mailto:' + encodeURIComponent(p.contact)}>${p.contact}</a>`}
       </div>
     </div>
-  </article>`
+  </article>
+  ${selectedWorks(p.works)}`
 
 export const audiences = { public: 'Everyone on the web', members: 'Signed-in members', private: 'Only me' }
 export const audienceSelect = (value = 'public') =>
@@ -101,6 +103,10 @@ export async function profile() {
     text(key, label, p[key], { optional: true, max, type })
   const selectedInterests = () =>
     Array.from(document.querySelectorAll('.profile-edit .open-to input:checked'), (el) => el.value)
+  const selection = workEditor(p.works, () => {
+    app.dirty = true
+    refresh()
+  })
   let audience = 'self',
     image,
     pending = false,
@@ -138,7 +144,7 @@ export async function profile() {
     const editor = document.querySelector('.profile-edit form')
     if (!editor) return
     const { name, institution, visibility, portrait, ...profile } = Object.fromEntries(new FormData(editor))
-    const result = { ...p, ...profile, openTo: selectedInterests() }
+    const result = { ...p, ...profile, openTo: selectedInterests(), works: selection.works }
     if (image !== undefined) delete result.credit
     render(
       preview({
@@ -199,6 +205,7 @@ export async function profile() {
   }
   const save = async ({ name, institution, visibility, portrait, ...profile }) => {
     if (pending) throw Error('Wait for your photograph to load.')
+    selection.validate()
     if (
       visibility === 'public' &&
       (me.visibility !== 'public' || (profile.contact !== p.contact && profile.contact)) &&
@@ -216,7 +223,7 @@ export async function profile() {
       name,
       institution,
       visibility,
-      profile: { ...profile, openTo: selectedInterests() },
+      profile: { ...profile, openTo: selectedInterests(), works: selection.works },
     })
     app.dirty = false
     await go()
@@ -256,6 +263,7 @@ export async function profile() {
             </details>
           </fieldset>
           ${timeZoneSelect(p.timezone)}
+          ${selection.view}
           <h2>Links & contact</h2>
           ${text('orcid', 'ORCID iD', p.orcid, { optional: true, max: 19, pattern: orcidPattern, hint: '0000-0000-0000-0000' })}
           ${optional('website', 'Personal website', 400, 'url')}${optional('website2', 'Additional link', 400, 'url')}

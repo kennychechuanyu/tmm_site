@@ -41,6 +41,8 @@ The `npm run members:dev` preview builds a separate `.members-dist/`, starts a t
 
 ## Membership and recognition
 
+- Members can feature up to three works in their profile. Titles, notes, links and editable references are stored in the existing profile JSON and follow its audience. The list endpoint never returns works. Import DOI sends only the DOI to Crossref after the membership check. Citation.js prepares an APA draft on the server. Review names, dates, title capitalization and publication details before saving. Manual entry and viewing saved references work without Crossref.
+
 - A verified account can exist without a person. An invitation expires in 48 hours and requires the verified recipient address. For the inaugural event, a verified sign-in can also find a pre-approved match for the same address. Confirming the preview connects the record. A guest can collect a certificate without joining.
 - The join form preselects a public profile. Members can narrow the audience before submitting. Claims preselect the existing directory setting. Guests stay outside People. Older forms without an audience retain their original private default. Possible name collisions go to review. After checking independent records, either send a link to the original profile or confirm a different person. Account email, profile contact and mailing list subscription are separate.
 - A coordinator reviews new proposals and assigns individual activities to members who have enrolled an authenticator. Assignments expire within a year. A membership badge grants no administrative permissions. An organizer can see their event roster and record attendance or submit work for review. Organizers cannot draft their own records.

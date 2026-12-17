@@ -934,6 +934,72 @@
 .portal .live-preview .prose-text {
   white-space: pre-line;
 }
+.portal .selected-works {
+  margin-block: 1.8rem 2.4rem;
+}
+.portal .selected-works article {
+  border-top: 1px solid var(--line);
+  padding-block: 1rem 1.2rem;
+}
+.portal .selected-works .work-source {
+  margin: 0 0 0.25rem;
+  font-size: 0.97rem;
+  color: var(--muted);
+}
+.portal .selected-works h3 {
+  margin: 0;
+  line-height: 1.28;
+}
+.portal .selected-works h3 a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.portal .selected-works h3 a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+.portal .selected-works .prose-text {
+  margin: 0.45rem 0;
+}
+.portal .work-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.2rem;
+  margin-block: 0.4rem;
+}
+.portal .work-tools .link,
+.portal .selected-works summary {
+  font-weight: 500;
+  font-size: 1rem;
+  min-height: 2rem;
+}
+.portal .selected-works details {
+  border: none;
+  padding: 0;
+}
+.portal .work-reference {
+  padding-left: 1.4em;
+  text-indent: -1.4em;
+  line-height: 1.55;
+  font-size: 1.02rem;
+  color: var(--ink);
+}
+.portal .work-entry {
+  padding-block: 0.6rem;
+}
+.portal .work-entry label:first-of-type,
+.portal .work-editor > label {
+  margin-top: 0.95rem;
+}
+.portal .work-editor small {
+  display: block;
+  margin-block: 0.6rem;
+}
+.portal .work-editor [role='status'] {
+  color: var(--danger);
+}
 .portal .privacy-foot h3 {
   margin-top: 0;
 }
