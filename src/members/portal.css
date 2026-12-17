@@ -1232,55 +1232,9 @@ main:has(.profile-view) .directory-title {
   padding-top: var(--directory-gap);
   margin-top: clamp(2rem, 4vw, 3rem);
 }
-.portal .directory-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.45rem 1rem;
-  margin-bottom: var(--directory-gap);
-}
 .portal .directory-group h2 {
   font-size: clamp(1.52rem, 2.15vw, 1.85rem);
-  margin: 0;
-}
-.portal .directory-caption p {
-  margin: 0.3rem 0 0;
-  font-size: 1rem;
-}
-.portal .directory-heading p,
-.portal .directory-caption p,
-.portal .activity-reference {
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-.portal .activity-reference {
-  font-style: italic;
-  color: var(--link);
-  text-decoration: none;
-}
-.portal .activity-reference:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-.portal .activity-reference span {
-  font-style: normal;
-  white-space: nowrap;
-}
-.portal .role-summary .activity-reference {
-  display: var(--event-link-display, block);
-  flex-basis: 100%;
-  position: relative;
-  z-index: 1;
-  font-size: 0.96rem;
-  line-height: 1.35;
-}
-.portal .directory-caption:has(p) + .people-grid,
-.portal .people-grid:not(.filtered) .directory-group:has(.directory-heading .activity-reference) {
-  --event-link-display: none;
-}
-.portal article[aria-current='location'] {
-  --event-link-display: block;
+  margin: 0 0 var(--directory-gap);
 }
 .portal .directory-list,
 .portal .people-grid.filtered {
@@ -1295,7 +1249,7 @@ main:has(.profile-view) .directory-title {
 .portal .filtered .directory-list {
   display: contents;
 }
-.portal .filtered .directory-heading {
+.portal .filtered .directory-group h2 {
   display: none;
 }
 .portal .people-grid article:not([hidden]) {
@@ -1347,7 +1301,7 @@ main:has(.profile-view) .directory-title {
   inset: 0;
 }
 .portal .people-grid h3 a:hover,
-.portal a.programme-badge:hover {
+.portal .directory-badge:hover strong {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
@@ -1367,11 +1321,48 @@ main:has(.profile-view) .directory-title {
   font-size: 0.85rem;
 }
 .portal .photo-credit a,
-.portal .role-summary .programme-badge {
+.portal .directory-badge {
   position: relative;
   z-index: 1;
 }
-.portal .role-summary,
+.portal .role-summary {
+  display: grid;
+  grid-template-columns: minmax(0, auto);
+  justify-content: start;
+  gap: 0.75rem;
+  margin-top: 0.7rem;
+}
+.portal .directory-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  text-align: left;
+  text-decoration: none;
+  color: var(--muted);
+  font: 400 0.9rem/1.26 var(--humanist);
+}
+.portal .badge-text {
+  display: grid;
+  min-width: 0;
+  gap: 0.12rem;
+  padding-inline-start: 0.45rem;
+  border-inline-start: 1px solid var(--line);
+}
+.portal .badge-text strong {
+  color: var(--link);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.portal .badge-year {
+  white-space: nowrap;
+}
+.portal .badge-event {
+  text-wrap: balance;
+}
+.portal .directory-badge:is(:focus-visible, :hover) .badge-text {
+  border-color: var(--brass);
+}
 .portal .history-roles,
 .portal .history-roles button,
 .portal .history-tools,
@@ -1379,11 +1370,6 @@ main:has(.profile-view) .directory-title {
 .portal .programme-badge {
   display: flex;
   align-items: center;
-}
-.portal .role-summary {
-  flex-wrap: wrap;
-  gap: 0 1rem;
-  margin-top: 0.35rem;
 }
 .portal .role-mark,
 .portal .programme-badge {
@@ -1393,8 +1379,8 @@ main:has(.profile-view) .directory-title {
   text-decoration: none;
   min-height: 2rem;
 }
-.portal .role-mark svg,
-.portal .programme-badge svg {
+.portal .directory-badge svg,
+.portal .role-mark svg {
   width: 1.65rem;
   height: auto;
   aspect-ratio: 5 / 4;
@@ -1433,7 +1419,7 @@ main:has(.profile-view) .directory-title {
   }
   .portal .people-grid:not(.filtered) .team .role-summary {
     justify-content: center;
-    margin-top: 0.55rem;
+    margin-top: 0.9rem;
   }
 }
 @media (max-width: 1050px) {
@@ -1463,16 +1449,6 @@ main:has(.profile-view) .directory-title {
   }
   .portal .people-grid article:not([hidden]) {
     gap: clamp(0.75rem, 4.4vw, 1.1rem);
-  }
-  .portal .role-summary {
-    gap: 0 0.68rem;
-  }
-  .portal .role-summary :is(.programme-badge, .role-mark) {
-    font-size: 0.94rem;
-    gap: 0.28rem;
-  }
-  .portal .role-summary svg {
-    width: 1.4rem;
   }
 }
 .portal .history-roles {

@@ -102,10 +102,6 @@ function programmeFor(person, programme) {
 }
 const inauguralMark = (role) => html`<img class="inaugural-mark" width="810" height="244" loading="lazy"
   decoding="async" alt="" src=${'/images/inaugural/' + role + '.svg'}>`
-const programmeBadge = (role, event) =>
-  html`<a class="programme-badge" href=${event.link(role)} title=${'TMM Inaugural Event ' + year(event) + ' · ' + event.title}>
-    ${roleFigure(role)}<span>${roles[role]}</span><span class="sr-only"> · ${event.title} · ${year(event)}</span>
-  </a>`
 function programmeHistory(event, items) {
   return html`<section class="service-year programme-history">
     <h2 class="year">${year(event)}</h2>
@@ -145,22 +141,24 @@ function personEvents(person, programme) {
   }
   return events.sort((a, b) => Date.parse(b.starts) - Date.parse(a.starts))
 }
-const eventTitle = (event) =>
-  html`<a class="activity-reference" href=${event.href}>${event.title} <span>· ${year(event)} ↗</span></a>`
-function sharedEvent(events) {
-  const [first] = events
-  return events.length > 1 && events.every((e) => e.key === first.key) ? first : null
+function directoryBadge(role, event) {
+  const href = event.programme?.roles.includes(role) ? event.programme.link(role) : event.href
+  return html`<a class="directory-badge" href=${href}>
+    ${roleFigure(role)}
+    <span class="badge-text">
+      <span><strong>${roles[role]}</strong> <span class="badge-year">· ${year(event)}</span></span>
+      <span class="badge-event">${event.title}</span>
+    </span>
+  </a>`
 }
-const caption = (event) => event && html`<p>Roles at ${eventTitle(event)}</p>`
 function roleSummary(person, event, selected) {
   if (!event) return null
   const items = selected && selected !== 'any' ? [selected] : event.roles
   const preview = items.slice(0, 2)
   const more = person.events.length - 1
   return html`
-    ${preview.map((role) => (event.programme?.roles.includes(role) ? programmeBadge(role, event.programme) : roleMark(role)))}
+    ${preview.map((role) => directoryBadge(role, event))}
     ${items.length > 2 && html`<small>${items.length - 2} more ${items.length === 3 ? 'role' : 'roles'}</small>`}
-    ${eventTitle(event)}
     ${more > 0 && html`<small>${more} more ${more === 1 ? 'event' : 'events'}</small>`}
   `
 }
@@ -201,7 +199,7 @@ export async function directory(person) {
   const activities = [...catalog.values()].sort((a, b) => Date.parse(b.starts) - Date.parse(a.starts))
   const filters = Object.keys(roles).filter((role) => people.some((p) => p.roles.includes(role)))
   const results = (count) => (count === 1 ? '1 result' : count + ' results')
-  // A programme link can land midway through the list, below its shared event heading.
+  // A direct link from a programme must remain reachable after a filtered search.
   const target = publicOnly && location.hash.slice(1)
   if (target && people.some((p) => (p.legacy_key || p.id) === target)) app.peopleSearch = null
   const search = (app.peopleSearch ||= { value: '', team: false, role: '', event: '', open: false })
@@ -245,40 +243,36 @@ export async function directory(person) {
       (!search.team || p.team) && Boolean(entry.event || (!search.role && !search.event && !extra.length))
     )
   }
-  const applied = (common) =>
+  const applied = () =>
     [
       search.role === 'any' ? 'Any badge' : roles[search.role],
-      !common && catalog.get(search.event)?.title,
+      catalog.get(search.event)?.title,
       search.team && 'Coordinating team',
     ]
       .filter(Boolean)
       .join(' · ')
   const find = () => {
     const terms = words()
-    const events = []
     let count = 0
     for (const entry of entries) {
       entry.visible = matches(entry, terms)
-      if (!entry.visible) continue
-      count++
-      if (entry.event) events.push(entry.event)
+      if (entry.visible) count++
     }
-    return { count, common: active() ? sharedEvent(events) : null }
+    return count
   }
   const initial = find()
   const filter = () => {
-    const { count, common } = find()
+    const count = find()
     for (const entry of entries) {
       entry.card.hidden = !entry.visible
       if (entry.visible && entry.summary)
         render(roleSummary(entry.person, entry.event, search.role), entry.summary)
     }
-    render(caption(common), document.querySelector('.directory-caption'))
     const grid = document.querySelector('.people-grid')
     grid.classList.toggle('filtered', active())
     document.querySelector('.directory-summary').hidden = !active()
     document.querySelector('#member-count').textContent = results(count)
-    document.querySelector('#directory-applied').textContent = applied(common)
+    document.querySelector('#directory-applied').textContent = applied()
     document.querySelector('#directory-empty').hidden = !!count
   }
   const clear = () => {
@@ -327,15 +321,10 @@ export async function directory(person) {
   }
   const group = (title, team) => {
     const rows = entries.filter(({ person }) => Boolean(person.team) === team)
-    const latest = rows.map(({ person }) => person.events[0]).filter(Boolean)
-    const common = sharedEvent(latest)
     return (
       rows.length > 0 &&
       html`<section class=${team ? 'directory-group team' : 'directory-group'}>
-      <header class="directory-heading">
-        <h2>${title}</h2>
-        ${caption(common)}
-      </header>
+      <h2>${title}</h2>
       <div class="directory-list">${rows.map(card)}</div>
     </section>`
     )
@@ -392,13 +381,10 @@ export async function directory(person) {
       </div>
     </div>
     <div class="directory-summary" ?hidden=${!active()}>
-      <p aria-live="polite"><span id="member-count">${results(initial.count)}</span><span id="directory-applied">${applied(initial.common)}</span></p>
+      <p aria-live="polite"><span id="member-count">${results(initial)}</span><span id="directory-applied">${applied()}</span></p>
       <button type="button" class="link" @click=${clear}>Clear filters</button>
     </div>
-    <p id="directory-empty" ?hidden=${initial.count > 0}>No matching profiles. Try a different name, event or role.</p>
-    <div class="directory-caption" ${ref((node) => {
-      if (node) render(caption(initial.common), node)
-    })}></div>
+    <p id="directory-empty" ?hidden=${initial > 0}>No matching profiles. Try a different name, event or role.</p>
     <div class=${active() ? 'people-grid filtered' : 'people-grid'} ${watchPortraits(publicOnly)}>
       ${group('Coordinating team', true)}
       ${group('Network members', false)}
