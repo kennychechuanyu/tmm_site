@@ -53,6 +53,15 @@ One existing coordinator may hold the network owner role. This adds permission t
 3. Sign out and sign in with a password and authenticator after appointment. In **My TMM → Certificates** check the activity, name, affiliation and role. Within 15 minutes of signing in, **Approve and issue privately** issues that one certificate. A recovery code cannot authorize this. The audit log, certificate and live verifier distinguish self-approval. A second coordinator can still review the draft independently.
 4. To transfer access, run `npm run members:admin -- owner-remove PERSON_UUID` for the outgoing owner before appointing the incoming coordinator. Removing ownership leaves coordinator rights intact. Use `staff-remove` separately when the coordinator is also leaving. Existing certificates retain their original attribution. After a restore, verify and reappoint staff and the owner explicitly.
 
+## Connecting a public profile
+
+Members can use a current email at `/my-tmm/#claim` or follow the link on their People page. A verified event match still offers direct connection. Other applicants select a public profile and its audience. No invitation is needed. A private profile, guest record or existing sign-in needs individual assistance through Settings.
+
+1. As network owner, open **My TMM → Coordination → Profile claims** within 15 minutes of signing in with your authenticator. Check the name, institution, roles and verified email.
+2. Independently confirm the person and their new address through an established channel. Public biographical details or a reply from the new address alone are insufficient. Use **Request clarification** for questions. Keep credentials, verification codes and identity documents out of the conversation.
+3. Use **Approve claim** only after confirmation, or **Decline claim** if you cannot establish identity. The applicant sees the result in My TMM. No claim mail is sent. Approval preserves records, applies the requested audience, closes competing requests and disables earlier invitations and event matches for the profile. Staff and organizer permissions are separate.
+4. If a member confirms loss of their old event mailbox, **Retire a former event email** disables that match and outstanding invitations immediately. The profile remains available for a reviewed claim. Changing the email of an already linked account is a separate recovery process.
+
 ## Inaugural certificates
 
 Use **Assign to profile** for reviewed roles. The recipient sees the offer privately in **My TMM → Certificates**. Granting organizer access adds it to **My activities**. Neither assignment sends email, even when optional updates are enabled. Changes to previously issued certificates can still trigger an optional notice.

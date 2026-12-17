@@ -21,6 +21,7 @@ import { cancelUpcoming } from './activities.mjs'
 import { records } from './recognition.mjs'
 import { recipientKey } from './event-claims.mjs'
 import { openToOptions } from './profile-options.mjs'
+import { checkNoClaim, closeClaims, profileClaimQueue } from './profile-claims.mjs'
 import { activities, ideaKind, interestKind, involvement, roles, teams, volunteerKind } from './open-call.mjs'
 
 const visibility = z.enum(['private', 'members', 'public'])
@@ -213,12 +214,17 @@ export const peopleActions = {
       me: c.me,
       staff: c.staff,
       owner: c.owner,
+      claimCount: c.owner
+        ? (await c.one(`SELECT count(*)::int AS n FROM request WHERE account IS NOT NULL
+            AND resolved_at IS NULL AND CASE WHEN kind='profile claim' THEN detail::jsonb->>'status' END IN ('pending','replied')`)).n
+        : undefined,
       strong: c.strong,
       enrolled: !!c.user.twoFactorEnabled,
       recovery: c.recovery,
       organizer: roles.length > 0,
       requests: await c.all(
         `SELECT id,kind,target,created_at,resolved_at,
+          CASE WHEN kind='profile claim' THEN detail::jsonb->>'status' END AS claim_status,
           CASE WHEN kind=$2 THEN split_part(detail,chr(10),1) END AS idea_title
           FROM request WHERE account=$1 ORDER BY created_at DESC`,
         c.user.id,
@@ -276,6 +282,7 @@ export const peopleActions = {
     { name, institution: short(180), agree: z.literal(true), visibility: visibility.optional() },
     async (c, data) => {
       check(!c.me || ['left', 'guest'].includes(c.me.status))
+      if (!c.me) await checkNoClaim(c, c.user.id)
       if (!c.me)
         check(
           !(await c.one(
@@ -321,6 +328,7 @@ export const peopleActions = {
       const row = await invitation(c, code)
       await c.one('UPDATE invitation SET used=now() WHERE digest=$1', row.digest)
       await c.one('DELETE FROM event_claim WHERE person=$1', row.id)
+      await closeClaims(c, c.user.id, row.id)
       await c.one(
         `UPDATE person SET account=$1,visibility=$3,agreed_at=now() WHERE id=$2`,
         c.user.id,
@@ -559,7 +567,8 @@ export const peopleActions = {
         p,
       ),
       requests: await c.all(
-        'SELECT kind,detail,created_at,resolved_at FROM request WHERE account=$1',
+        `SELECT kind,CASE WHEN kind='profile claim' THEN (detail::jsonb-'stamp'-'revision')::text
+           ELSE detail END AS detail,created_at,resolved_at FROM request WHERE account=$1`,
         c.user.id,
       ),
     }
@@ -586,12 +595,14 @@ export const peopleActions = {
       await c.one('UPDATE person SET updates=false WHERE id=$1', c.me.id)
       await c.audit('close', c.me.id)
     }
+    await closeClaims(c, c.user.id)
     await c.one('DELETE FROM "user" WHERE id=$1', c.user.id)
     return { signedOut: true }
   }),
   queue: action({}, async (c) => {
     requireStaff(c)
     return {
+      ...(await profileClaimQueue(c)),
       people: await c.all(
         `SELECT id,name,institution,status,account IS NOT NULL AS linked FROM person ORDER BY name`,
       ),
@@ -602,7 +613,7 @@ export const peopleActions = {
         LEFT JOIN activity a ON a.id=r.target AND r.kind='organizer application'
         LEFT JOIN person p ON p.id=r.person AND (a.id IS NOT NULL OR r.kind IN ($3,$4,$5))
         LEFT JOIN recognition x ON x.id=r.target AND r.kind='record correction'
-        WHERE r.resolved_at IS NULL AND r.account IS DISTINCT FROM $1
+        WHERE r.kind<>'profile claim' AND r.resolved_at IS NULL AND r.account IS DISTINCT FROM $1
         AND r.person IS DISTINCT FROM $2
         AND NOT EXISTS (SELECT 1 FROM post t WHERE t.id=r.target AND t.person=$2 AND r.kind='post report')
         ORDER BY r.created_at`,
@@ -630,6 +641,7 @@ export const peopleActions = {
         ),
       )
       check(!(await c.one('SELECT id FROM person WHERE account=$1', row.account)))
+      await checkNoClaim(c, row.account)
       const person = await c.one(
         `INSERT INTO person(name,institution,account,status,agreed_at)
       VALUES($1,$2,$3,'member',now()) RETURNING id`,
@@ -647,6 +659,10 @@ export const peopleActions = {
     requireStaff(c)
     requireRecent(c)
     check(email !== c.user.email)
+    if (await c.one(`SELECT 1 FROM person WHERE id=$1 AND status='member'
+        AND EXISTS (SELECT 1 FROM staff WHERE owner_account IS NOT NULL)`, person)) {
+      check(c.ownerReady, 'Member profile connections require the network owner with a recent authenticator sign-in.')
+    }
     await limit(c.db, c.secret, 'invite', email, 3, 86400)
     c.after.push(await makeInvite(c, person, email))
     await c.audit('invite', person)
@@ -667,7 +683,7 @@ export const peopleActions = {
     requireStaff(c)
     missing(
       await c.one(
-        `UPDATE request r SET resolved_at=now() WHERE id=$1 AND resolved_at IS NULL AND account IS DISTINCT FROM $2
+        `UPDATE request r SET resolved_at=now() WHERE id=$1 AND kind<>'profile claim' AND resolved_at IS NULL AND account IS DISTINCT FROM $2
         AND person IS DISTINCT FROM $3 AND NOT EXISTS (SELECT 1 FROM post t WHERE t.id=r.target AND t.person=$3 AND r.kind='post report') RETURNING id`,
         ticket,
         c.user.id,

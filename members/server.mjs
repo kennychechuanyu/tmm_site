@@ -6,6 +6,7 @@ import { activityActions } from './activities.mjs'
 import { communityActions } from './community.mjs'
 import { recognitionActions } from './recognition.mjs'
 import { eventClaims } from './event-claims.mjs'
+import { profileClaims } from './profile-claims.mjs'
 
 const actions = {
   ...authActions,
@@ -13,6 +14,7 @@ const actions = {
   ...activityActions,
   ...recognitionActions,
   ...eventClaims,
+  ...profileClaims,
   ...communityActions,
 }
 const publicReads = new Set([

@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { action, check, digest, id, missing, name, requireRecent, requireStaff } from './core.mjs'
 import { z } from 'zod'
+import { checkNoClaim, closeClaims } from './profile-claims.mjs'
 
 export const recipientKey = (secret, email) => digest(secret, 'event-recipient-v1', email.toLowerCase())
 const nameKey = (secret, email) => Buffer.from(digest(secret, 'event-name-v1', email.toLowerCase()), 'hex')
@@ -63,7 +64,7 @@ async function match(c, lock = false) {
     row.approved_by,
   )
   if (!offers.length) return null
-  return { row, preview: { ...event, ...person, roles: offers.map((r) => r.role) } }
+  return { row, preview: { ...event, ...person, person: row.person, roles: offers.map((r) => r.role) } }
 }
 
 export async function offerAttendance(c, person, activity, approver, recipient) {
@@ -124,6 +125,7 @@ export const eventClaims = {
         "UPDATE request SET resolved_at=now() WHERE account=$1 AND kind IN ('claim','possible duplicate','attendance review') AND resolved_at IS NULL",
         c.user.id,
       )
+      await closeClaims(c, c.user.id, person)
       await c.audit('event.connect', person)
       return { note: 'Record connected. Review each certificate before accepting it.' }
     },
@@ -147,6 +149,7 @@ export const eventClaims = {
     check(!request.person || request.name === d.name, 'Check the name against the linked profile.', 409)
     let person = request.person
     if (!person) {
+      await checkNoClaim(c, request.account)
       check(
         !(await c.one(
           'SELECT 1 FROM event_claim WHERE recipient=$1 AND expires>now()',

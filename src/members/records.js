@@ -176,7 +176,8 @@ export async function directory(person) {
     ])
     const event = programmeFor(profile, programme)
     const listed = (event?.roles || []).filter((role) => !records.some((r) => r.inaugural && r.role === role))
-    return html`<a href="#directory">← All people</a>
+    return html`<div class="profile-actions"><a href="#directory">← All people</a>
+      ${publicOnly && html`<a href=${'/my-tmm/#claim/' + profile.id}>Claim this profile →</a>`}</div>
       ${profileDetails(profile)}
       ${(records.length > 0 || listed.length > 0) && html`<h2>Contributions to TMM</h2>`}
       ${records.length > 0 && (records.length > 3 ? publicHistory(records) : years(records, false))}

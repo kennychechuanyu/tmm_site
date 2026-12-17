@@ -49,7 +49,7 @@ export const profileDetails = ({ name, institution, photo, profile: p }) => html
     </div>
   </article>`
 
-const audiences = { public: 'Everyone on the web', members: 'Signed-in members', private: 'Only me' }
+export const audiences = { public: 'Everyone on the web', members: 'Signed-in members', private: 'Only me' }
 export const audienceSelect = (value = 'public') =>
   select('visibility', 'Who can find this profile?', audiences, value)
 

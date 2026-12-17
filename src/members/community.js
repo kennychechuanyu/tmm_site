@@ -17,6 +17,7 @@ import {
 import { peopleList, approveOrganizer } from './events.js'
 import { callFor, ideaKind } from '../../members/open-call.mjs'
 import { reviewCalls, reviewIdeas } from './open-call.js'
+import { reviewProfiles } from './profile-claims.js'
 
 const categories = {
   collaboration: 'Research collaboration',
@@ -108,15 +109,17 @@ export async function board(selected) {
     })}`
 }
 export async function queue() {
-  const { requests: all, people, log } = await api('queue')
+  const queue = await api('queue')
+  const { requests: all, people, log } = queue
   const requests = all.filter((r) => !callFor(r) && r.kind !== ideaKind)
-  return html`${heading('Coordination', 'Verify identity through an independent, existing channel before sending an invitation.', 'Restricted')}
+  return html`${heading('Coordination', 'Review requests and manage access to TMM.', 'Restricted')}
+    ${reviewProfiles(queue)}
     ${fold(
       'Invite someone to connect a record',
       form(
         'Send invitation',
         html`
-      ${select('person', 'Existing record', peopleList(people.filter((p) => !p.linked && p.status !== 'suspended')))}
+      ${select('person', 'Existing record', peopleList(people.filter((p) => !p.linked && p.status !== 'suspended' && (app.state.owner || p.status !== 'member'))))}
       ${email('email', 'Verified recipient address')}
       ${agree('I verified this address against the original application or trusted correspondence.')}
     `,

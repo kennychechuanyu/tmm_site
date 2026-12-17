@@ -245,6 +245,32 @@
   text-wrap: balance;
   font: 400 clamp(1.05rem, 1.7vw, 1.23rem)/1.4 var(--humanist);
 }
+.portal .profile-actions,
+.portal .claim-result {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.5rem;
+  justify-content: space-between;
+}
+.portal .claim-result {
+  border-bottom: 1px solid var(--line);
+  padding-block: 0.75rem;
+}
+.portal .claim-result a:first-child {
+  flex: 1 1 12rem;
+  text-decoration: none;
+}
+.portal .claim-result a:hover strong {
+  text-decoration: underline;
+}
+.portal .claim-result span {
+  display: block;
+  color: var(--muted);
+}
+.portal .claim-review {
+  margin-bottom: 1.75rem;
+}
 .portal .live-preview .profile-view .lead {
   font-size: 1.07rem;
 }

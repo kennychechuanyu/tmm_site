@@ -51,6 +51,9 @@ async function overview() {
     </div>
     ${portrait(me)}
   </section>
+  ${app.state.claimCount > 0 && html`<a class="attention" href="#queue">
+    <span>${app.state.claimCount === 1 ? 'One profile claim needs your review.' : app.state.claimCount + ' profile claims need your review.'}</span>
+    <b>Review profile claims →</b></a>`}
   ${
     offers.length > 0 &&
     html`<a href="#records" class="attention">
@@ -260,6 +263,12 @@ app.load = async (proof) => {
       app.next = location.hash.slice(1)
       content = login()
     } else if (tab === 'settings') content = settings()
+    else if (tab === 'claim' && state.me?.status === 'member') {
+      content = html`${heading('Your profile is connected', state.me.name)}
+        <p>Use this account to manage your details and review your contributions.</p>
+        <div class="actions"><a href="#profile">Edit your profile →</a><a href="#records">View certificates →</a></div>
+        <p>Need help with another record? <a href="#settings">Request a review in Settings</a>.</p>`
+    }
     else if (!state.me) {
       tab = 'claim'
       content = await connect()

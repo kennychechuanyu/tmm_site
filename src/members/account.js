@@ -1,4 +1,5 @@
 import { audienceSelect } from './profile.js'
+import { findProfile, confirmProfile, pendingProfile } from './profile-claims.js'
 import { attendanceHelp } from './attendance.js'
 import roles from '../../members/roles.json'
 import { activities, callFor } from '../../members/open-call.mjs'
@@ -88,9 +89,11 @@ const challenge = (enrollment = false) => html`
   }
 `
 export function login() {
-  const { step = app.invitation || app.next === 'join' ? 'create' : 'login', address = '' } = app.auth || {}
+  const { step = app.invitation || app.next === 'join' || app.next?.split('/')[0] === 'claim' ? 'create' : 'login', address = '' } = app.auth || {}
   const choices = { login: 'Sign in', create: 'Create account', code: 'Email code', reset: 'Reset password' }
   const destination = app.next?.split('/')[0]
+  const claiming = destination === 'claim' && step === 'create'
+  const switchStep = (key) => switchAuth(key, document.querySelector('.welcome input[name=email]')?.value.trim() ?? address)
   const activityName = activities.find((a) => a.slug === app.next?.split('/')[1])?.name
   const guidance = {
     organize: activityName && 'Sign in to volunteer for ' + activityName + ' as Lead or Co-lead.',
@@ -103,7 +106,7 @@ export function login() {
         ? 'Sign in to propose an activity.'
         : 'Sign in to manage your registrations.',
     records: html`<span>Sign in to review your contributions and certificates.</span> <a href="/community/recognition/#inaugural">Attended the inaugural event?</a>`,
-    claim: 'Sign in to connect your existing directory profile.',
+    claim: 'Connect your existing profile with the email you use today.',
   }
   const intent = Object.hasOwn(guidance, destination) ? guidance[destination] : ''
   let content
@@ -162,23 +165,17 @@ export function login() {
       </div>
       <section class="panel">
         <h2>${choices[step] || { totp: 'Second verification', set: 'Set your password', enter: 'Verify your address' }[step]}</h2>
+        ${claiming && html`<p>Already have a My TMM account? ${btn('Sign in', () => switchStep('login'), 'link')}</p>`}
         ${destination === 'records' && step === 'login' && html`<p>New to My TMM? Choose <strong>Create account</strong> below. Use the email you gave the organizers or used to attend.</p>`}
         ${content}
         <div class="actions separated">${Object.entries(choices)
-          .filter(([k]) => k !== step)
-          .map(([k, label]) =>
-            btn(
-              label,
-              () =>
-                switchAuth(k, document.querySelector('.welcome input[name=email]')?.value.trim() ?? address),
-              'link',
-            ),
-          )}</div>
+          .filter(([k]) => k !== step && !(claiming && k === 'login'))
+          .map(([k, label]) => btn(label, () => switchStep(k), 'link'))}</div>
       </section>
       <div class="welcome-help">
         <div class="aside">
           <h2>Already in the directory?</h2>
-          <p>${app.invitation ? 'Your invitation is ready. Sign in or create an account with the address that received it.' : 'Use the email you gave TMM. Check for an existing record after signing in. If yours is missing, request a review before creating a new profile.'}</p>
+          <p>${app.invitation ? 'Your invitation is ready. Sign in or create an account with the address that received it.' : 'Use an email you can access. We’ll show any matching event record after sign-in. If your email has changed, search for your name and request a profile claim.'}</p>
           <p>Guests can receive <a href="/community/recognition/">badges and certificates</a> without joining TMM.</p>
         </div>
         <div class="actions"><a href="/community/">How TMM works →</a>
@@ -215,8 +212,11 @@ export async function connect() {
       ${joinForm(app.state.me)}
     </section>`
   }
-  const found = app.invitation ? null : (await api('eventMatch')).match
-  if (app.invitation || found) {
+  const [route, selected] = location.hash.slice(1).split('/')
+  const manual = route === 'claim' && selected
+  const requested = app.state.requests.some(r => r.kind === 'profile claim' && !r.resolved_at)
+  const found = app.invitation || requested || selected === 'search' ? null : (await api('eventMatch')).match
+  if (app.invitation || (found && (!manual || found.person === selected))) {
     const row = found || await api('previewInvite', { code: app.invitation })
     return html`${heading('Connect your record', 'Check the name and affiliation before confirming.')}
       <section class="panel narrow"><h2>${row.name}</h2><p>${[row.institution, row.status === 'guest' ? 'Guest' : 'Member'].filter(Boolean).join(' · ')}</p>
@@ -239,18 +239,22 @@ export async function connect() {
           'This is not my record',
           () => {
             app.invitation = ''
-            return go('settings')
+            return go('claim/search')
           },
           'link',
         )}
       </section>`
   }
-  return html`${heading('Welcome to TMM', 'Your email is verified. Choose how you want to take part.')}
+  const { people, pending, previous } = await api('claimOptions')
+  if (pending) return pendingProfile(pending)
+  const person = manual && people.find((p) => p.id === selected)
+  if (person) return confirmProfile(person, rules)
+  return html`${heading('Welcome to TMM', 'Your email is verified. Connect your existing profile or join for the first time.')}
+    ${manual && selected !== 'search' && html`<p class="aside">This entry is unavailable. Search again or request help in Settings.</p>`}
+    ${['declined','closed'].includes(previous) && html`<p class="aside">Your last claim was ${previous}. No profile was connected to this account. <a href="#settings">Ask for help or appeal</a> if this seems incorrect.</p>`}
     ${location.hash === '#records' && html`<p class="aside">No automatic match for this email. You can request a review below without joining TMM. If you already have another account, sign in with it first.</p>`}
     <div class="columns">
-      <section class="panel"><h2>Connect an existing profile</h2><p>Use this option if you are in People, or if you contributed as a guest. TMM will check your request against existing records.</p>
-        ${form('Request an invitation', area('detail', 'Your name, affiliation and activity'), (d) => change('help', { kind: 'claim', ...d }, 'settings'))}
-      </section>
+      ${findProfile(people)}
       <section class="panel"><h2>New to the network?</h2><p>Membership is free. Your profile is public by default. Choose a different audience below if you prefer. Joining does not subscribe you to emails.</p>${joinForm()}</section>
     </div>
     ${attendanceHelp()}`
@@ -359,18 +363,19 @@ export function settings() {
       </section>
       <section>
         <h2>Requests and corrections</h2>
+        ${!me && html`<p><a href="#claim">Find your profile or check a pending claim →</a></p>`}
         <p>Ask for a correction or deletion, report a concern or appeal a decision. A coordinator reviews each request privately. Never submit passwords or codes.</p>
         ${form(
           'Send for review',
           html`
-          ${select('kind', 'Request type', { correction: 'Correct a record', claim: 'Claim a profile', deletion: 'Request erasure', report: 'Report a concern', appeal: 'Appeal a decision', recovery: 'Recover access' })}
+          ${select('kind', 'Request type', { correction: 'Correct a record', claim: 'Help finding a profile', deletion: 'Request erasure', report: 'Report a concern', appeal: 'Appeal a decision', recovery: 'Recover access' })}
           ${area('detail', 'How can we help?')}`,
           (d) => change('help', d),
         )}
         ${requests.map(
           (r) =>
             html`<p class="row">${dateLabel(r)} · ${r.kind} · ${
-              r.idea_title || callFor(r)
+              r.claim_status ? html`${r.claim_status} ${!r.resolved_at && html`<a href="#claim">View request</a>`}` : r.idea_title || callFor(r)
                 ? html`${r.idea_title || callFor(r).name} · ${r.resolved_at ? 'Closed' : html`<a href="#activities">Manage response</a>`}`
                 : r.resolved_at
                   ? 'Reviewed'
@@ -388,6 +393,7 @@ export function privacy() {
     ${heading('Your data at TMM', 'What others can see and how to change it')}
     ${local && html`<p class="aside">Local trial. Use a disposable address and password. Codes appear in the terminal. Anyone with access to that terminal can see local messages. A persistent pilot keeps data and backups on this computer.</p>`}
     <h2>Account and directory</h2>
+    <p>To claim a public profile with another email, select it after signing in. The network owner checks your identity and verified address before connecting it. Questions and replies stay in My TMM and are removed from the request when it closes. You can withdraw a pending claim at any time.</p>
     <p>Signing in, joining TMM and subscribing to the mailing list are separate choices. We use your sign-in address to verify access, send account messages and handle requests. Your sign-in address stays out of the directory unless you add it as a contact address.</p>
     <p>New member profiles are public by default. You can limit your profile to signed-in members or keep it private before joining and at any time in Profile. When you connect an existing entry, its current audience is preselected. Your choice covers your name, affiliation, portrait and other profile details. Published event programmes and news are separate.</p>
     <h2>Activities and collaboration</h2>
