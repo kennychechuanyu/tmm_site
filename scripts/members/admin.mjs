@@ -83,7 +83,10 @@ try {
     })
   }
   if (command === 'deliver') console.log('Updates delivered', await deliverPending(config))
-  if (command === 'cleanup') await pool.query('SELECT tmm.expire_membership_data()')
+  if (command === 'cleanup') {
+    await pool.query('SELECT tmm.expire_membership_data()')
+    await pool.query('DELETE FROM tmm.event_claim WHERE expires<=now()')
+  }
   console.log('Completed', command)
 } catch (error) {
   console.error('Membership operation failed.', error.name, error.code || '')

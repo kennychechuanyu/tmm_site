@@ -8,6 +8,10 @@ const require = createRequire(import.meta.url)
 const serif = require.resolve('@fontsource/brygada-1918/files/brygada-1918-latin-400-normal.woff')
 const sans = require.resolve('@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff')
 const bold = require.resolve('@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff')
+const extended = new Map([
+  [serif, require.resolve('@fontsource/brygada-1918/files/brygada-1918-latin-ext-400-normal.woff')],
+  [sans, require.resolve('@fontsource/source-sans-3/files/source-sans-3-latin-ext-400-normal.woff')],
+])
 const ink = '#132e50',
   muted = '#445973',
   brass = '#905b21'
@@ -17,7 +21,12 @@ const fallback =
   'This record needs a different font or layout. Use the live verification link or print a copy.'
 
 export async function renderCertificate(r, origin, local, placeholder, qr) {
-  const purpose = ['challenge', 'reading'].includes(r.role) ? 'Participation' : 'Academic Service'
+  const purpose =
+    r.role === 'attendance'
+      ? 'Attendance'
+      : ['challenge', 'reading'].includes(r.role)
+        ? 'Participation'
+        : 'Academic Service'
   const title = 'Certificate of ' + purpose
   const doc = new PDFDocument({
     size: 'A4',
@@ -40,11 +49,32 @@ export async function renderCertificate(r, origin, local, placeholder, qr) {
     if (!text) return
     doc.font(font).fillColor(color)
     // Never silently substitute missing letters in someone's name or truncate a claim.
-    check(
-      [...text].every((ch) => doc._font.font.hasGlyphForCodePoint(ch.codePointAt(0))),
-      fallback,
-      422,
-    )
+    const base = doc._font.font
+    if (![...text].every((ch) => base.hasGlyphForCodePoint(ch.codePointAt(0)))) {
+      const extra = extended.get(font)
+      check(extra, fallback, 422)
+      const secondary = doc.font(extra)._font.font
+      const runs = []
+      for (const ch of text) {
+        const face = base.hasGlyphForCodePoint(ch.codePointAt(0)) ? font : extra
+        check(face === font || secondary.hasGlyphForCodePoint(ch.codePointAt(0)), fallback, 422)
+        if (runs.at(-1)?.face !== face) runs.push({ face, text: '' })
+        runs.at(-1).text += ch
+      }
+      for (let size = max; size >= 10; size--) {
+        doc.fontSize(size)
+        const length = runs.reduce((w, r) => w + doc.font(r.face).widthOfString(r.text), 0)
+        const h = doc.currentLineHeight()
+        if (length > width - 122 || h > height) continue
+        let x = (width - length) / 2
+        for (const r of runs) {
+          doc.font(r.face).text(r.text, x, y + (height - h) / 2, { lineBreak: false })
+          x += doc.widthOfString(r.text)
+        }
+        return
+      }
+      check(false, fallback, 422)
+    }
     const options = { width: width - 122, align: 'center', lineGap: 0 }
     for (let size = max; size >= 10; size--) {
       doc.fontSize(size)

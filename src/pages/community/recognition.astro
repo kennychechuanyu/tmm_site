@@ -13,7 +13,7 @@ const enabled = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
       <div>
         <a href={enabled ? "/community/#recognition" : "/community/"}>← {enabled ? "How TMM works" : "Community"}</a>
         <h1>Recognition &amp; certificates</h1>
-        <p>Members and invited guests can document their work with TMM. Each certificate covers one role at one activity.</p>
+        <p>Members and guests can document their contributions and attendance. Each certificate covers one role at one activity.</p>
         {enabled && (
           <div class="links">
             <a href="/my-tmm/#records">My certificates →</a>
@@ -27,6 +27,20 @@ const enabled = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
       </figure>
     </header>
 
+    {enabled && <section id="inaugural">
+      <h2>Inaugural event certificates</h2>
+      <div>
+        <p><a href="/events/interpretability-panel/">Interpretability in Psychological Models</a> · 15 October 2026</p>
+        <p>Speakers, panelists, moderators and organizers can collect a certificate for each role. Audience members can receive a <strong>Certificate of Attendance</strong> based on verified attendance during the programme. It confirms presence without certifying hours or completion.</p>
+        <ol>
+          <li><a href="/my-tmm/#join">Create an account</a> or <a href="/my-tmm/#records">sign in</a>. Use the email you gave the organizers or used for the webinar. Verify the email and sign in. Guests can collect certificates without joining TMM.</li>
+          <li>If your email matches, check the name and roles, then choose <strong>Connect this record</strong>. If already connected, open <strong>Certificates</strong>.</li>
+          <li>Choose <strong>Accept privately</strong> for each correct entry, then <strong>Download original PDF</strong>. Ask for a correction before accepting if anything is wrong.</li>
+        </ol>
+        <p><strong>No match?</strong> On the welcome screen or in Certificates, open <strong>Missing an attendance certificate</strong> for a manual check. For a missing service role, request an invitation to your existing profile or <a href="/contact/">contact TMM</a>. Please keep a single account.</p>
+        <p>Check Junk or Spam if your verification code is missing. If TMM reaches its daily email limit, the sign-in page will tell you when to try again. Your record stays available.</p>
+      </div>
+    </section>}
     <section id="credit">
       <h2>What counts</h2>
       <div>
@@ -118,6 +132,7 @@ const enabled = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
   p, dd, li { max-width: 71ch; }
   p + p, li + li { margin-top: .85rem; }
   ol { list-style: decimal; padding-left: 1.4rem; }
+  #inaugural ol { margin-block: 1.1rem; }
   li { padding-left: .35rem; }
   li::marker { color: var(--rust); font-weight: 600; }
   dt { margin: 1.4rem 0 .35rem; }

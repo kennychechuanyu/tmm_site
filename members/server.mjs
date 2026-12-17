@@ -5,12 +5,14 @@ import { peopleActions } from './people.mjs'
 import { activityActions } from './activities.mjs'
 import { communityActions } from './community.mjs'
 import { recognitionActions } from './recognition.mjs'
+import { eventClaims } from './event-claims.mjs'
 
 const actions = {
   ...authActions,
   ...peopleActions,
   ...activityActions,
   ...recognitionActions,
+  ...eventClaims,
   ...communityActions,
 }
 const publicReads = new Set([

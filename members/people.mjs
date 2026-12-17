@@ -19,6 +19,7 @@ import {
 } from './core.mjs'
 import { cancelUpcoming } from './activities.mjs'
 import { records } from './recognition.mjs'
+import { recipientKey } from './event-claims.mjs'
 import { activities, ideaKind, interestKind, involvement, roles, teams, volunteerKind } from './open-call.mjs'
 
 const visibility = z.enum(['private', 'members', 'public'])
@@ -273,6 +274,15 @@ export const peopleActions = {
     { name, institution: short(180), agree: z.literal(true), visibility: visibility.optional() },
     async (c, data) => {
       check(!c.me || ['left', 'guest'].includes(c.me.status))
+      if (!c.me)
+        check(
+          !(await c.one(
+            'SELECT 1 FROM event_claim WHERE recipient=$1 AND expires>now()',
+            recipientKey(c.secret, c.user.email),
+          )),
+          'Review your existing event record in My TMM before joining.',
+          409,
+        )
       await c.one('SELECT pg_advisory_xact_lock(930052)')
       if (!c.me && (await duplicate(c, data.name))) {
         return request(c, 'possible duplicate', data.name + ' · ' + data.institution)
@@ -308,6 +318,7 @@ export const peopleActions = {
       requireRecent(c)
       const row = await invitation(c, code)
       await c.one('UPDATE invitation SET used=now() WHERE digest=$1', row.digest)
+      await c.one('DELETE FROM event_claim WHERE person=$1', row.id)
       await c.one(
         `UPDATE person SET account=$1,visibility=$3,agreed_at=now() WHERE id=$2`,
         c.user.id,
@@ -322,6 +333,10 @@ export const peopleActions = {
       return { note: 'Record connected. Certificate sharing is managed separately.' }
     },
   ),
+  requestAttendance: action({ detail: required(1000), agree: z.literal(true) }, (c, data) => {
+    check(!c.me || ['member', 'guest'].includes(c.me.status))
+    return request(c, 'attendance review', data.detail)
+  }),
   help: action(
     {
       kind: z.enum(['claim', 'correction', 'deletion', 'appeal', 'report', 'recovery']),

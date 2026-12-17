@@ -182,6 +182,9 @@ const groupedPanels = talks.some((t) => (t.panel?.length ?? 0) > 0);
                 <p class="font-serif text-base italic text-slate-700 dark:text-slate-300">
                   This event has taken place.
                 </p>
+                {import.meta.env.PUBLIC_TMM_MEMBERS === "1" && event.id === "interpretability-panel" && (
+                  <a class="network-link" href="/community/recognition/#inaugural">Get your certificate →</a>
+                )}
                 {event.data.recordingNote && (
                   <p class="max-w-[17rem] font-sans text-sm leading-relaxed text-slate-600 dark:text-slate-400">
                     {event.data.recordingNote}

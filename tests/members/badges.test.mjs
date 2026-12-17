@@ -8,7 +8,7 @@ test('Each role has a distinct figure and fits both downloadable badge layouts',
   const designs = figures.roles.map((role) => figures.motif(role, 'navy', 'gold'))
   assert.equal(new Set(designs).size, figures.roles.length)
   const editions = {
-    first: ['lead', 'co', 'moderator', 'speaker', 'panelist'],
+    first: ['lead', 'co', 'moderator', 'speaker', 'panelist', 'attendance'],
     service: ['organizer', 'moderator', 'speaker', 'panelist', 'contributor', 'discussant'],
     completion: ['reading', 'challenge'],
   }

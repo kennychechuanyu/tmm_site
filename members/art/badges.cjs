@@ -10,7 +10,7 @@ const sans = ot.loadSync(
 
 const roles = require('../roles.json')
 const series = {
-  first: ['speaker', 'panelist', 'moderator', 'lead', 'co'],
+  first: ['speaker', 'panelist', 'moderator', 'lead', 'co', 'attendance'],
   service: ['speaker', 'panelist', 'moderator', 'organizer', 'discussant', 'contributor'],
   completion: ['reading', 'challenge'],
 }

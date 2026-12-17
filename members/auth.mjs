@@ -242,6 +242,22 @@ export async function protectAuth(c, action, input) {
   const target = input.email || input.newEmail || c.user?.email
   if (target) {
     const sends = ['start', 'sendCode', 'currentCode', 'newCode'].includes(action)
+    if (sends && c.mailLimit) {
+      // Check before creating an account or invalidating an outstanding code.
+      // reserveDelivery still enforces the limit atomically at send time.
+      const next = await c.one(
+        `SELECT ceil(extract(epoch FROM (attempted_at+interval '24 hours'-now()))/60)::int AS minutes
+         FROM delivery WHERE attempted_at>now()-interval '24 hours'
+         ORDER BY attempted_at DESC OFFSET $1 LIMIT 1`,
+        c.mailLimit - 1,
+      )
+      if (next)
+        check(
+          false,
+          `TMM has reached its email limit. Try again in about ${next.minutes} minutes. If you already have a password, you can still sign in.`,
+          429,
+        )
+    }
     await limit(pool, secret, sends ? 'delivery' : 'attempt', target, sends ? 5 : 20, 900)
   }
 }

@@ -1,4 +1,6 @@
 import { audienceSelect } from './profile.js'
+import { attendanceHelp } from './attendance.js'
+import roles from '../../members/roles.json'
 import { activities, callFor } from '../../members/open-call.mjs'
 import {
   html,
@@ -100,7 +102,7 @@ export function login() {
         : app.next === 'activities/propose'
         ? 'Sign in to propose an activity.'
         : 'Sign in to manage your registrations.',
-    records: 'Sign in to review your contributions and certificates.',
+    records: html`<span>Sign in to review your contributions and certificates.</span> <a href="/community/recognition/#inaugural">Attended the inaugural event?</a>`,
     claim: 'Sign in to connect your existing directory profile.',
   }
   const intent = Object.hasOwn(guidance, destination) ? guidance[destination] : ''
@@ -160,6 +162,7 @@ export function login() {
       </div>
       <section class="panel">
         <h2>${choices[step] || { totp: 'Second verification', set: 'Set your password', enter: 'Verify your address' }[step]}</h2>
+        ${destination === 'records' && step === 'login' && html`<p>New to My TMM? Choose <strong>Create account</strong> below. Use the email you gave the organizers or used to attend.</p>`}
         ${content}
         <div class="actions separated">${Object.entries(choices)
           .filter(([k]) => k !== step)
@@ -175,8 +178,8 @@ export function login() {
       <div class="welcome-help">
         <div class="aside">
           <h2>Already in the directory?</h2>
-          <p>${app.invitation ? 'Your invitation is ready. Sign in or create an account with the address that received it.' : 'Create an account, then request access to your existing record. A coordinator will verify your connection.'}</p>
-          <p>Invited guests can receive <a href="/community/recognition/">badges and certificates</a> without joining TMM.</p>
+          <p>${app.invitation ? 'Your invitation is ready. Sign in or create an account with the address that received it.' : 'Use the email you gave TMM. Check for an existing record after signing in. If yours is missing, request a review before creating a new profile.'}</p>
+          <p>Guests can receive <a href="/community/recognition/">badges and certificates</a> without joining TMM.</p>
         </div>
         <div class="actions"><a href="/community/">How TMM works →</a>
           <a href="/people/">Explore the public directory →</a>
@@ -212,16 +215,22 @@ export async function connect() {
       ${joinForm(app.state.me)}
     </section>`
   }
-  if (app.invitation) {
-    const row = await api('previewInvite', { code: app.invitation })
+  const found = app.invitation ? null : (await api('eventMatch')).match
+  if (app.invitation || found) {
+    const row = found || await api('previewInvite', { code: app.invitation })
     return html`${heading('Connect your record', 'Check the name and affiliation before confirming.')}
-      <section class="panel narrow"><h2>${row.name}</h2><p>${row.institution} · ${row.status}</p>
+      <section class="panel narrow"><h2>${row.name}</h2><p>${[row.institution, row.status === 'guest' ? 'Guest' : 'Member'].filter(Boolean).join(' · ')}</p>
+        ${found && html`<h3>${row.title}</h3>
+          <p>15 October 2026 · ${row.roles.map((role) => roles[role]).join(' · ')}</p>
+          <p>Your verified email matches our event records. Connect once, then choose <strong>Accept privately</strong> for each correct entry to download its PDF.</p>
+          ${row.status === 'guest' && html`<p>You can collect your certificate as a guest. Joining TMM is optional.</p>`}`}
         <p>Historic event programmes remain unchanged. You control certificate sharing separately.</p>
         ${form(
           'Connect this record',
           html`${row.status === 'member' && audienceSelect(row.visibility)}${agree(rules)}`,
           async (data) => {
-            await api('claim', { code: app.invitation, ...data })
+            if (found) await api('connectEvent', { match: found.id, ...data })
+            else await api('claim', { code: app.invitation, ...data })
             app.invitation = ''
             await go('records')
           },
@@ -237,12 +246,14 @@ export async function connect() {
       </section>`
   }
   return html`${heading('Welcome to TMM', 'Your email is verified. Choose how you want to take part.')}
+    ${location.hash === '#records' && html`<p class="aside">No automatic match for this email. You can request a review below without joining TMM. If you already have another account, sign in with it first.</p>`}
     <div class="columns">
       <section class="panel"><h2>Connect an existing profile</h2><p>Use this option if you are in People, or if you contributed as a guest. TMM will check your request against existing records.</p>
         ${form('Request an invitation', area('detail', 'Your name, affiliation and activity'), (d) => change('help', { kind: 'claim', ...d }, 'settings'))}
       </section>
       <section class="panel"><h2>New to the network?</h2><p>Membership is free. Your profile is public by default. Choose a different audience below if you prefer. Joining does not subscribe you to emails.</p>${joinForm()}</section>
-    </div>`
+    </div>
+    ${attendanceHelp()}`
 }
 const saveExport = async () => {
   const result = await api('export')
@@ -384,6 +395,7 @@ export function privacy() {
     <p>The team managing your activity can see your name, affiliation, registration and attendance. Coordinators review proposals, organizer applications, reports and requests. They can see the sign-in address linked to a request. Approved activity descriptions are public.</p>
     <p>Members can read published board posts even if your directory entry is private. When you request an introduction, the author sees your name and message. Only after acceptance can you see each other's supplied contact addresses. Never put private information in a post.</p>
     <h2>Recognition and verification</h2>
+    <p>For the inaugural event, TMM compares your verified email with a private, keyed fingerprint of the address in the organizer or attendance records. Unclaimed matches expire after 180 days. Guest names are encrypted until connection. A match does not join you to the network, publish a certificate or subscribe you to emails.</p>
     <p>Invited guests may accept recognition without joining. An accepted record starts private. A public certificate shows your name, affiliation, role and activity separately from your profile. Anyone holding a temporary link can view that one record until expiry or withdrawal.</p>
     <p>Use Certificates to end sharing and request a correction. Withdrawing access prevents new checks. People may still hold copies of files, meeting links or addresses they saved earlier.</p>
     ${

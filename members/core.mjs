@@ -116,6 +116,9 @@ export async function verifyRuntime(pool) {
     AND has_function_privilege('tmm.expire_membership_data()','EXECUTE')
     AND NOT has_table_privilege('tmm.staff','INSERT,UPDATE,TRUNCATE')
     AND NOT has_any_column_privilege('tmm.staff','INSERT,UPDATE')
+    AND has_table_privilege('tmm.event_claim','SELECT')
+    AND has_table_privilege('tmm.event_claim','DELETE')
+    AND NOT has_any_column_privilege('tmm.event_claim','INSERT,UPDATE')
     AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='tmm.recognition'::regclass
                 AND tgname='guard_recognition_approval' AND tgenabled IN ('O','A'))
     AND (SELECT count(*) FROM information_schema.columns WHERE table_schema='tmm' AND table_name='staff'

@@ -70,6 +70,7 @@ export function configuration(env) {
     origin,
     secret,
     pool,
+    mailLimit: cap,
     verifyMail: () => smtp.verify(),
     mail: async (to, subject, text, optional = false) => {
       await reserveDelivery(pool, cap, optional)

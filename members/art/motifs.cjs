@@ -45,6 +45,7 @@ const figures = {
   ],
   reading: ['M3 7Q14 7 20 17Q26 7 37 7M3 17Q14 17 20 27Q26 17 37 17', [[20, 17]]],
   challenge: ['M2 27C23 27 17 5 38 5', [[20, 16]]],
+  attendance: ['M4 16H36M20 5V27', [[20,16]], [[4,16],[36,16]]],
 }
 
 function motif(role, ink, accent) {

@@ -254,7 +254,7 @@ export async function manage(activity, selected) {
           'Save for review',
           html`
       ${select('person', 'Contributor', peopleList(candidates))}
-      ${select('role', 'Role', Object.fromEntries(Object.entries(roles).filter(([k]) => !['lead', 'co'].includes(k) && (!['reading', 'challenge'].includes(k) || k === a.kind))))}
+      ${select('role', 'Role', Object.fromEntries(Object.entries(roles).filter(([k]) => !['lead', 'co', 'attendance'].includes(k) && (!['reading', 'challenge'].includes(k) || k === a.kind))))}
       ${area('detail', 'Session or verified contribution for the record', '', 600)}
     `,
           (d) => change('draft', { activity, ...d }),

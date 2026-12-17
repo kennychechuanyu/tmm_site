@@ -160,6 +160,12 @@ export async function queue() {
       <h3>${r.kind} · ${date(r.created_at)}</h3>
       ${r.event_title && html`<h4><a href=${'#manage/' + r.target}>${r.event_title}</a></h4><p>${r.applicant} · ${r.institution}</p>`}
       <p>${r.email || 'Closed account'} ${r.event_title ? '' : r.activity ? html`<a href=${'#manage/' + r.activity + '/' + r.target}>Review this ${r.role} record →</a>` : r.target}</p><p>${r.detail}</p>
+      ${r.kind === 'attendance review' && r.email && fold('Check inaugural attendance',
+        form('Approve attendance privately', html`
+          <p>Use the 15 October 2026 Teams attendance report. Resolve name conflicts and shared links before approving. Registration alone does not count.</p>
+          ${text('name', 'Verified certificate name', '', {max:120})}
+          ${agree('I verified this person’s identity and attendance during the programme. This account may receive the certificate.')}
+        `, ({name, agree})=>change('attendanceReview',{ticket:r.id, name, verified:agree})))}
       ${
         r.kind === 'possible duplicate' &&
         r.email &&

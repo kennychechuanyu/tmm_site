@@ -2,6 +2,12 @@ import { readFile } from 'node:fs/promises'
 import { getMigrations } from 'better-auth/db/migration'
 import { authentication } from '../../members/auth.mjs'
 import { installOwnerPolicy } from './network-owner.mjs'
+import { transaction } from '../../members/core.mjs'
+
+export async function installEventClaims(pool) {
+  const sql = await readFile(new URL('../../members/event-claims.sql', import.meta.url), 'utf8')
+  await transaction(pool, ({ db }) => db.query(sql))
+}
 
 export async function migrate(config) {
   const { pool } = config
@@ -11,6 +17,7 @@ export async function migrate(config) {
   await plan.runMigrations()
   await pool.query(await readFile(new URL('../../members/schema.sql', import.meta.url), 'utf8'))
   await installOwnerPolicy(pool)
+  await installEventClaims(pool)
 }
 
 export async function grants(pool) {

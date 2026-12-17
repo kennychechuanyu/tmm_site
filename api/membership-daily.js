@@ -34,6 +34,7 @@ export default async function daily(req, res) {
     }
     await verifyRuntime(live.pool)
     await live.pool.query('SELECT tmm.expire_membership_data()')
+    await live.pool.query('DELETE FROM tmm.event_claim WHERE expires<=now()')
     await deliverPending(live, deadline)
     res.statusCode = 204
   } catch {

@@ -2,6 +2,7 @@ import { ref } from 'lit-html/directives/ref.js'
 import { directoryPhoto, watchPortraits } from './portraits.js'
 import { profileDetails } from './profile.js'
 import { reviewStatus } from './verification.js'
+import { attendanceHelp } from './attendance.js'
 import roles from '../../members/roles.json'
 import {
   html,
@@ -25,7 +26,7 @@ import {
 } from './ui.js'
 
 export { roles }
-const participation = (role) => ['reading', 'challenge'].includes(role)
+const participation = (role) => ['reading', 'challenge', 'attendance'].includes(role)
 const year = (r) => new Date(r.starts).getUTCFullYear()
 const url = (r) => location.origin + '/verify/#' + r.id
 export const series = (r) =>
@@ -611,7 +612,7 @@ function tools(r) {
   return html`
     ${
       r.state === 'offered' &&
-      html`<p>Check your name, affiliation and role. Your certificate will start private.</p>
+      html`<p>${r.role === 'attendance' ? 'Check your name and the event. This confirms attendance only.' : 'Check your name, affiliation and role.'} Your certificate will start private.</p>
       <div class="actions">${act('Accept privately', 'respond', { record: r.id, accept: true }, 'primary')}
       ${act('Decline', 'respond', { record: r.id, accept: false }, 'line', 'Decline this record?')}</div>`
     }
@@ -754,6 +755,8 @@ export async function records() {
           </section>`
     }
     ${history.length > 0 && fold('Declined and revoked records', years(history, true))}
+    ${!rows.some((r) => r.inaugural) && ['member', 'guest'].includes(app.state.me.status) && attendanceHelp()}
+    ${app.state.me.status === 'guest' && html`<p>You can keep these records as a guest. To take part in member activities, <a href="#join">join TMM for free</a>.</p>`}
     <p class="separated">
       Checking a certificate you received? <a href="/verify/">Verify a certificate →</a>
     </p>`
@@ -827,7 +830,7 @@ export async function certificate(id, publicOnly, access, proof) {
     if (r?.visible) ({ qr } = await api('verify', { record: id }))
   }
   if (!r) throw Error('This certificate is unavailable.')
-  const purpose = participation(r.role) ? 'Participation' : 'Academic Service'
+  const purpose = r.role === 'attendance' ? 'Attendance' : participation(r.role) ? 'Participation' : 'Academic Service'
   const programme =
     r.inaugural && !r.session_no
       ? eventUrl(r) +

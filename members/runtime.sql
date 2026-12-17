@@ -18,5 +18,5 @@ TO tmm_web;
 
 GRANT SELECT, INSERT ON tmm.audit, tmm.strong_session, tmm.delivery TO tmm_web;
 GRANT USAGE ON SEQUENCE tmm.audit_id_seq TO tmm_web;
-GRANT SELECT, DELETE ON tmm.staff TO tmm_web;
+GRANT SELECT, DELETE ON tmm.staff, tmm.event_claim TO tmm_web;
 COMMIT;
