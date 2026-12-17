@@ -70,6 +70,15 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
     id,
     reviewer,
   )
+  await one(
+    `UPDATE person SET profile=profile || $2::jsonb WHERE id=$1`,
+    id,
+    JSON.stringify({
+      interests: 'Visual perception',
+      methods: 'Hierarchical inference',
+      timezone: 'Europe/Brussels',
+    }),
+  )
   const list = (await client(c)('directory', { publicOnly: true })).people
   for (const [key, file] of [
     ['tzu-yao-lin', 'lin-tzu-yao'],
@@ -125,6 +134,8 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
   const cards = page.locator('.people-grid article:visible')
   const kenny = page.locator('#kenny-yu')
   await kenny.waitFor()
+  assert.ok(await page.locator('.directory-title h1').evaluate((h) => !h.closest('[data-pagefind-ignore]')))
+  assert.ok(await kenny.evaluate((row) => Boolean(row.closest('[data-pagefind-ignore]'))))
   const badge = kenny.locator('.directory-badge')
   assert.equal(await cards.first().getAttribute('id'), 'kenny-yu')
   assert.equal(
@@ -143,6 +154,25 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
   assert.equal(await page.locator('.photo-credit a').count(), 1)
   assert.equal(artworks, 0)
   await capture('people-sample')
+  const unit = kenny.locator('.directory-unit')
+  assert.equal(await unit.innerText(), 'Quantitative Psychology and Individual Differences')
+  const query = page.locator('.directory-query input')
+  const context = kenny.locator('.directory-match')
+  assert.ok(await context.isHidden())
+  await query.fill('Kenny hierarchical')
+  assert.equal(await cards.count(), 1)
+  assert.equal(await context.innerText(), 'Methods · Hierarchical inference')
+  await query.fill('Kenny perception Brussels')
+  assert.equal(await context.locator('p').count(), 2)
+  await query.fill('Kenny Leuven')
+  assert.ok(await context.isHidden())
+  await query.fill('')
+  await page.getByRole('button', { name: 'Back to search' }).click()
+  assert.ok(
+    await query.evaluate(
+      (input) => document.activeElement === input && input.getBoundingClientRect().top > 0,
+    ),
+  )
   const roleFilter = page.locator('#directory-role')
   const marked = await cards.evaluateAll((entries) =>
     entries.map((el) => Boolean(el.querySelector('.role-summary'))),
@@ -226,6 +256,22 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
   }
   await page.getByText('← All people').click()
   await kenny.waitFor()
+  for (const width of [320, 390, 760, 820, 970, 1024, 1360]) {
+    await page.setViewportSize({ width, height: 844 })
+    const layout = await cards.evaluateAll((rows) => {
+      const names = new Set()
+      for (const row of rows) {
+        const name = row.querySelector('h3').getBoundingClientRect()
+        if (!row.closest('.team')) names.add(Math.round(name.left))
+        const next = row.querySelector('.directory-affiliation p')?.getBoundingClientRect()
+        if (next && name.bottom > next.top + 1 && name.right > next.left + 1) return 'overlap'
+      }
+      if (document.documentElement.scrollWidth > innerWidth) return 'overflow'
+      if (innerWidth >= 760 && names.size !== 1) return 'misaligned names'
+      return 'ok'
+    })
+    assert.equal(layout, 'ok', 'directory at ' + width)
+  }
   const last = cards.last().locator('h3 a')
   await last.scrollIntoViewIfNeeded()
   const before = (await last.boundingBox()).y
@@ -239,6 +285,8 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
     (await readFile('public/images/people/small/yu-kenny.webp')).toString('base64')
   await one('UPDATE person SET photo=$2 WHERE id=$1', id, uploaded)
   await page.reload()
+  // Reload can restore the bottom of the directory. Uploads load near the viewport.
+  await kenny.scrollIntoViewIfNeeded()
   await kenny.locator('img[src^="data:image/webp"]').evaluate((img) => img.decode())
   await one("UPDATE person SET visibility='private' WHERE id=$1", id)
   await page.reload()

@@ -44,13 +44,14 @@ const team = [...coordinatingCommittee].sort((a, b) =>
   description="The coordinating team and members of the TMM network: researchers in cognitive modelling, mathematical psychology, psychometrics, machine learning and philosophy of science working on how theory, models and measurement fit together."
   image="/images/share/people.png"
 >
-  {directory ? <>
-    <header class="container-wide directory-title">
-      <h1 class="page-title">People</h1>
-      <a href="/my-tmm/#claim" data-pagefind-ignore>Connect your profile <span aria-hidden="true">→</span></a>
-    </header>
-    <MemberPortal directory />
-  </> : <>
+  {directory ? (
+    <MemberPortal directory>
+      <header class="directory-title">
+        <h1 class="page-title">People</h1>
+        <a href="/my-tmm/#claim" data-pagefind-ignore>Connect your profile <span aria-hidden="true">→</span></a>
+      </header>
+    </MemberPortal>
+  ) : <>
   <Section>
     <div>
       <p class="mb-8 font-sans text-[0.9375rem] text-slate-600 dark:text-slate-400">

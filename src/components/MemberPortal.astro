@@ -13,9 +13,10 @@ const { directory = false } = Astro.props;
     ))}
   </defs>
 </svg>
-<div class="container-wide portal" data-directory={directory ? "yes" : "no"} data-pagefind-ignore>
-  <div id="member-message" tabindex="-1" role="status" aria-live="polite"></div>
-  <div id="member-frame" data-time-zones={directory ? undefined : Intl.supportedValuesOf("timeZone").join(" ")}>
+<div class="container-wide portal" data-directory={directory ? "yes" : "no"}>
+  <div id="member-message" data-pagefind-ignore tabindex="-1" role="status" aria-live="polite"></div>
+  <slot />
+  <div id="member-frame" data-pagefind-ignore data-time-zones={directory ? undefined : Intl.supportedValuesOf("timeZone").join(" ")}>
     <p>Loading TMM…</p>
     <noscript>Enable JavaScript to use My TMM or <a href="/contact/">contact the coordination team</a>.</noscript>
   </div>

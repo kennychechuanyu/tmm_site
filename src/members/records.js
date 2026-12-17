@@ -205,33 +205,31 @@ export async function directory(person) {
   const search = (app.peopleSearch ||= { value: '', team: false, role: '', event: '', open: false })
   if (!catalog.has(search.event)) search.event = ''
   if (search.role && search.role !== 'any' && !filters.includes(search.role)) search.role = ''
-  const index = (p) =>
-    normalize(
-      [
-        p.name,
-        p.institution,
-        p.position,
-        p.group,
-        p.interests,
-        p.methods,
-        p.looking,
-        p.timezone?.replaceAll('_', ' '),
-      ]
-        .filter(Boolean)
-        .join(' '),
-    )
   people.sort(
     (a, b) =>
       directoryRank(a) - directoryRank(b) ||
       sortKey(a).localeCompare(sortKey(b)) ||
       a.name.localeCompare(b.name),
   )
-  const entries = people.map((p) => ({ person: p, key: index(p) }))
+  const entries = people.map((p) => {
+    const key = normalize([p.name, p.institution, p.position, p.group].filter(Boolean).join(' '))
+    const details = [
+      ['Research interests', p.interests],
+      ['Methods', p.methods],
+      ['Open to', p.looking],
+      ['Time zone', p.timezone?.replaceAll('_', ' ')],
+    ]
+      .filter(([, value]) => value)
+      .map(([label, value]) => ({ label, value, key: normalize(value) }))
+    return { person: p, key, details }
+  })
   const words = () => normalize(search.value).trim().split(/\s+/).filter(Boolean)
   const active = () => Boolean(search.value.trim() || search.role || search.event || search.team)
   const matches = (entry, terms) => {
     const p = entry.person
-    const extra = terms.filter((word) => !entry.key.includes(word))
+    const remaining = terms.filter((word) => !entry.key.includes(word))
+    entry.notes = entry.details.filter((field) => remaining.some((word) => field.key.includes(word)))
+    const extra = remaining.filter((word) => !entry.notes.some((field) => field.key.includes(word)))
     // The title, year and role must all describe the same activity.
     entry.event = p.events.find(
       (e) =>
@@ -243,6 +241,8 @@ export async function directory(person) {
       (!search.team || p.team) && Boolean(entry.event || (!search.role && !search.event && !extra.length))
     )
   }
+  const matchNotes = (entry) =>
+    entry.notes.map(({ label, value }) => html`<p><strong>${label}</strong> · ${value}</p>`)
   const applied = () =>
     [
       search.role === 'any' ? 'Any badge' : roles[search.role],
@@ -265,8 +265,9 @@ export async function directory(person) {
     const count = find()
     for (const entry of entries) {
       entry.card.hidden = !entry.visible
-      if (entry.visible && entry.summary)
-        render(roleSummary(entry.person, entry.event, search.role), entry.summary)
+      if (!entry.visible) continue
+      if (entry.context) render(matchNotes(entry), entry.context)
+      if (entry.summary) render(roleSummary(entry.person, entry.event, search.role), entry.summary)
     }
     const grid = document.querySelector('.people-grid')
     grid.classList.toggle('filtered', active())
@@ -312,11 +313,24 @@ export async function directory(person) {
       })} ?hidden=${!entry.visible}>
         ${directoryPhoto(p)}
         <div class="directory-person">
-          <h3><a href=${'#person/' + p.id} @click=${remember}>${p.name}</a></h3>
-          ${(p.institution || p.position) && html`<p>${p.institution || p.position}</p>`}
-          ${p.roles.length > 0 && html`<div class="role-summary" ${summary}></div>`}
-          ${p.photo && p.credit && html`<small class="photo-credit">Photo by ${p.creditUrl ? external(p.creditUrl, p.credit) : p.credit}</small>`}
+          <div class="directory-name">
+            <h3><a href=${'#person/' + p.id} @click=${remember}>${p.name}</a></h3>
+            ${p.position && p.position !== p.institution && html`<p>${p.position}</p>`}
+            ${p.photo && p.credit && html`<small class="photo-credit">Photo by ${p.creditUrl ? external(p.creditUrl, p.credit) : p.credit}</small>`}
+          </div>
+          <div class="directory-affiliation">
+            ${p.institution && html`<p>${p.institution}</p>`}
+            ${p.group && p.group !== p.institution && p.group !== p.position && html`<p class="directory-unit">${p.group}</p>`}
+          </div>
         </div>
+        ${p.roles.length > 0 && html`<div class="role-summary" ${summary}></div>`}
+        ${
+          entry.details.length > 0 &&
+          html`<div class="directory-match" ${ref((node) => {
+            entry.context = node
+            if (node) render(matchNotes(entry), node)
+          })}></div>`
+        }
       </article>`
   }
   const group = (title, team) => {
@@ -338,8 +352,8 @@ export async function directory(person) {
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
             <circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 6 6"/>
           </svg>
-          <span class="sr-only">Search by name, institution, role, event, interests, methods or time zone</span>
-          <input type="search" autocomplete="off" .value=${search.value} placeholder="Name, role or event"
+          <span class="sr-only">Search by name, institution, research interests, methods, role, event or time zone</span>
+          <input type="search" autocomplete="off" .value=${search.value} placeholder="Name, field or event"
             @input=${(e) => {
               search.value = e.currentTarget.value
               filter()
@@ -384,10 +398,17 @@ export async function directory(person) {
       <p aria-live="polite"><span id="member-count">${results(initial)}</span><span id="directory-applied">${applied()}</span></p>
       <button type="button" class="link" @click=${clear}>Clear filters</button>
     </div>
-    <p id="directory-empty" ?hidden=${initial > 0}>No matching profiles. Try a different name, event or role.</p>
+    <p id="directory-empty" ?hidden=${initial > 0}>No matching profiles. Try a different name, institution or research topic.</p>
     <div class=${active() ? 'people-grid filtered' : 'people-grid'} ${watchPortraits(publicOnly)}>
       ${group('Coordinating team', true)}
       ${group('Network members', false)}
+      <div class="directory-end">
+        <button type="button" class="link" @click=${() => {
+          const field = document.querySelector('.directory-query input')
+          field.focus({ preventScroll: true })
+          field.scrollIntoView({ block: 'center', behavior: 'instant' })
+        }}>Back to search <span aria-hidden="true">↑</span></button>
+      </div>
     </div>`
 }
 // Keep long public histories scannable. Only an opened record needs full seal artwork.

@@ -3,13 +3,7 @@ import { api, html, nothing } from './ui.js'
 
 export function directoryPhoto(person) {
   const local = /^\/images\/people\/([\w-]+)\.(?:png|jpe?g|webp)$/i.exec(person.photo)
-  if (!local && !person.uploaded) {
-    const parts = person.name.trim().split(/\s+/)
-    const initials = [parts[0], parts.length > 1 ? parts.at(-1) : '']
-      .map((part) => Array.from(part)[0])
-      .join('')
-    return html`<span class="directory-initials" aria-hidden="true">${initials.toUpperCase()}</span>`
-  }
+  if (!local && !person.uploaded) return nothing
   const fallback = (event) => {
     const image = event.currentTarget
     if (local && image.getAttribute('src') !== person.photo) image.src = person.photo
