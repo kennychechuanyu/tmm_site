@@ -96,8 +96,8 @@ export function login() {
   const switchStep = (key) => switchAuth(key, document.querySelector('.welcome input[name=email]')?.value.trim() ?? address)
   const activityName = activities.find((a) => a.slug === app.next?.split('/')[1])?.name
   const guidance = {
-    organize: activityName && 'Sign in to volunteer for ' + activityName + ' as Lead or Co-lead.',
-    interest: activityName && 'Sign in to request a registration notice for ' + activityName + '.',
+    organize: activityName && 'Sign in to help organize the ' + activityName + '.',
+    interest: activityName && 'Sign in to get an email when registration opens for the ' + activityName + '.',
     board: html`Sign in to the members-only Community board to post a question or reply privately. <a href="/community/#board">How introductions work →</a>`,
     activities:
       app.next === 'activities/schedule'
@@ -208,7 +208,7 @@ const joinForm = (me) =>
 export async function connect() {
   if (app.state.me) {
     return html`<section>
-      ${heading('Join TMM', 'Membership is free. Join to use the Community board, propose an activity or respond to an open call.')}
+      ${heading('Join TMM', 'Membership is free. Join to use the Community board, propose an activity or volunteer to organize one.')}
       ${joinForm(app.state.me)}
     </section>`
   }
@@ -222,11 +222,11 @@ export async function connect() {
       <section class="panel"><h2>${row.name}</h2><p>${[row.institution, row.status === 'guest' ? 'Guest' : 'Member'].filter(Boolean).join(' · ')}</p>
         ${found && html`<h3>${row.title}</h3>
           <p>15 October 2026 · ${row.roles.map((role) => roles[role]).join(' · ')}</p>
-          <p>Your verified email matches our event records. Connect once, then choose <strong>Accept privately</strong> for each correct entry to download its PDF.</p>
+          <p>Your verified email matches our event records. Link the record to your account, then review each entry. If the details are correct, choose <strong>Accept certificate</strong> to download the PDF.</p>
           ${row.status === 'guest' && html`<p>You can collect your certificate as a guest. Joining TMM is optional.</p>`}`}
-        <p>Historic event programmes remain unchanged. You control certificate sharing separately.</p>
+        <p>Past event programs remain unchanged. You control certificate sharing separately.</p>
         ${form(
-          'Connect this record',
+          'Link to my account',
           html`${row.status === 'member' && audienceSelect(row.visibility)}${agree(rules)}`,
           async (data) => {
             if (found) await api('connectEvent', { match: found.id, ...data })
@@ -395,8 +395,8 @@ export function privacy() {
     <h2>Account and directory</h2>
     <p>To claim a public profile with another email, select it after signing in. The network owner checks your identity and verified address before connecting it. Questions and replies stay in My TMM and are removed from the request when it closes. You can withdraw a pending claim at any time.</p>
     <p>Signing in, joining TMM and subscribing to the mailing list are separate choices. We use your sign-in address to verify access, send account messages and handle requests. Your sign-in address stays out of the directory unless you add it as a contact address.</p>
-    <p>New member profiles are public by default. You can limit your profile to signed-in members or keep it private before joining and at any time in Profile. When you connect an existing entry, its current audience is preselected. Your choice covers your name, affiliation, portrait and other profile details. Published event programmes and news are separate.</p>
-    <p>Selected works and your notes have the same audience as your profile. When you choose Import DOI, TMM sends the DOI to Crossref to retrieve publication details. We don’t send your profile or email. You can also add a work manually.</p>
+    <p>New member profiles are public by default. You can limit your profile to signed-in members or keep it private before joining and at any time in Profile. When you connect an existing entry, its current audience is preselected. Your choice covers your name, affiliation, portrait and other profile details. Published event programs and news are separate.</p>
+    <p>Selected works and your notes have the same audience as your profile. When you choose <strong>Import from DOI</strong>, TMM sends the DOI to Crossref to retrieve publication details. We don’t send your profile or email. You can also add a work manually.</p>
     <h2>Activities and collaboration</h2>
     <p>Only the coordinating team reviews activity ideas, volunteer applications and registration notice requests. You can withdraw a pending response in My activities. A notice request covers one activity and is separate from the mailing list.</p>
     <p>The team managing your activity can see your name, affiliation, registration and attendance. Coordinators review proposals, organizer applications, reports and requests. They can see the sign-in address linked to a request. Approved activity descriptions are public.</p>
@@ -413,7 +413,7 @@ export function privacy() {
     }
     <h2>Account controls</h2>
     <p>Settings lets you download your data, change sign-in details, opt out of optional email, request help, leave TMM or close your account. Closing an account removes the login. Historical credits, case records and the administrative log can remain for review. Request deletion separately in Settings. Backups can contain earlier versions.</p>
-    <p>To recover access or discuss a record, ${local ? 'use the test request form in Settings.' : html`<a href="/contact/">contact the coordination team</a>.`} Never send a password, verification code or recovery key.</p>
+    <p>To recover access or discuss a record, ${local ? 'use the test request form in Settings.' : html`<a href="/contact/">contact the coordinating team</a>.`} Never send a password, verification code or recovery key.</p>
     <p><a href=${app.state.email ? '#settings' : '/my-tmm/'}>${app.state.email ? 'Account settings' : 'Return to My TMM'} →</a></p>
   </article>`
 }

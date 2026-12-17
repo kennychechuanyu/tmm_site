@@ -259,7 +259,7 @@ export const peopleActions = {
         }
       }
       const people = await c.all(
-        `SELECT id,legacy_key,name,institution,profile->>'position' AS position,
+        `SELECT id,legacy_key,name,institution,
       profile->>'group' AS "group",profile->'team' AS team,profile->>'interests' AS interests,profile->>'methods' AS methods,
       profile->'openTo' AS "openTo",profile->>'looking' AS looking,profile->>'timezone' AS timezone,
       CASE WHEN photo LIKE '/images/people/%' THEN photo END AS photo,
@@ -416,7 +416,7 @@ export const peopleActions = {
       }
       check(
         activity.stage === 'recruiting',
-        'This activity has an organizing team. You can still request a notice.',
+        'This activity already has an organizing team. You can still ask to be notified when registration opens.',
         409,
       )
       const detail = [
@@ -501,7 +501,7 @@ export const peopleActions = {
     )
     await c.audit('privacy.hide', person)
     return {
-      note: 'Profile hidden. All certificate links are off. Event programmes and board posts are unchanged.',
+      note: 'Profile hidden. All certificate links are off. Event programs and board posts are unchanged.',
     }
   }),
   lookupWork: action({ doi: required(600).transform(doiFrom).pipe(z.string().min(1)) }, async (c, data) => {
@@ -600,7 +600,7 @@ export const peopleActions = {
     requireRecent(c)
     check(
       !c.me || ['guest', 'left'].includes(c.me.status),
-      'End your membership or contact the coordination team first.',
+      'End your membership or contact the coordinating team first.',
     )
     if (c.me) {
       await c.one(

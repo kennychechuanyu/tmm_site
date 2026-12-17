@@ -1,11 +1,13 @@
-// Stable targets for member requests. A dated session gets its own activity ID.
+import roleNames from './roles.json' with { type: 'json' }
+
+// Keep IDs and slugs stable for existing requests and links when display names change.
 export const activities = [
   {
     id: 'a75d1ce7-406a-4796-bd5e-fd7a8e1c4670',
     slug: 'reading-club',
     stage: 'recruiting',
-    name: 'Reading Club',
-    prompt: 'What does a paper’s main finding actually tell us about its theory?',
+    name: 'Reading Group',
+    prompt: 'What does a paper’s main finding tell us about the theory it tests?',
     description: 'Read a paper together and trace a theoretical claim through its model and measures.',
     example:
       'Choose a paper that interprets a fitted parameter as a psychological process. Ask everyone to bring one alternative interpretation and a way to test it.',
@@ -22,7 +24,7 @@ export const activities = [
     description: 'Get feedback on a study, analysis or manuscript while there’s still time to revise it.',
     example:
       'A presenter has ten minutes to explain a study and a choice between two analyses. Discuss what each would establish, then let the presenter sum up what they will try.',
-    lead: 'Find a presenter and agree on a focused question and sharing limits.',
+    lead: 'Find a presenter and agree on what to discuss and what should stay confidential.',
     co: 'Invite a discussant, keep time and return feedback privately to the presenter.',
     format: 'One presenter · 45 minutes',
   },
@@ -57,17 +59,17 @@ export const activities = [
     slug: 'measurement-challenge',
     stage: 'recruiting',
     name: 'Measurement Challenge',
-    prompt: 'Two people each forget five words. Have they forgotten equally much?',
+    prompt: 'One person goes from recalling 20 words to 15. Another goes from 10 to 5. Who forgot more?',
     description: 'Compare ways to measure one construct and test what each score can tell us.',
     example:
-      'One person recalls 20 words immediately and 15 the next day. Another goes from 10 to 5. Both lose five words, but their proportional losses are 25% and 50%. Which measure of forgetting would you use, and why?',
+      'The two tests are a day apart. Both people recall five fewer words on the second test, a drop of 25% for one and 50% for the other. Would you measure forgetting in words or percentages? What does each choice assume?',
     lead: 'Define the construct and prepare a common example for everyone to score.',
     co: 'Compare the scoring rules side by side and lead a discussion of their assumptions.',
     format: 'One scoring exercise · 60 minutes',
   },
 ]
 
-export const roles = { lead: 'Lead', co: 'Co-lead', either: 'Either role' }
+export const roles = { lead: roleNames.lead, co: roleNames.co, either: 'Either role' }
 export const teams = {
   solo: 'I can organize independently',
   together: 'I already have a team',

@@ -84,7 +84,7 @@ const saveBadge = (group, format) =>
       .replace(/^-|-$/g, '')
     download(['TMM', ...orderedRoles(group.map((item) => item.role)), year(r), title, format].join('-') + '.svg', image)
   })
-const roleLabel = (role) => ({ reading: 'Reading Club', challenge: 'Challenge' })[role] || roles[role]
+const roleLabel = (role) => ({ reading: 'Reading Group', challenge: 'Challenge' })[role] || roles[role]
 const roleFigure = (role) => html`<svg aria-hidden="true" width="30" height="24">
   <use href=${'#role-' + role}></use>
 </svg>`
@@ -262,7 +262,7 @@ export async function directory(person) {
       a.name.localeCompare(b.name),
   )
   const entries = people.map((p) => {
-    const key = normalize([p.name, p.institution, p.position, p.group].filter(Boolean).join(' '))
+    const key = normalize([p.name, p.institution, p.group].filter(Boolean).join(' '))
     const details = profileFields(p).map(([label, value]) => ({ label, value, key: normalize(value) }))
     return { person: p, key, details }
   })
@@ -358,12 +358,11 @@ export async function directory(person) {
         <div class="directory-person">
           <div class="directory-name">
             <h3><a href=${'#person/' + p.id} @click=${remember}>${p.name}</a></h3>
-            ${p.position && p.position !== p.institution && html`<p>${p.position}</p>`}
             ${p.photo && p.credit && html`<small class="photo-credit">Photo by ${p.creditUrl ? external(p.creditUrl, p.credit) : p.credit}</small>`}
           </div>
           <div class="directory-affiliation">
             ${p.institution && html`<p>${p.institution}</p>`}
-            ${p.group && p.group !== p.institution && p.group !== p.position && html`<p class="directory-unit">${p.group}</p>`}
+            ${p.group && p.group !== p.institution && html`<p class="directory-unit">${p.group}</p>`}
           </div>
         </div>
         ${p.roles.length > 0 && html`<div class="role-summary" ${summary}></div>`}
@@ -643,7 +642,7 @@ function sharing(r) {
 
 const pdfButton = (r, style = 'primary') =>
   btn(
-    'Download original PDF',
+    'Download certificate (PDF)',
     async () => {
       const { pdf } = await api('certificatePdf', { record: r.id })
       download('TMM-' + r.role + '-' + year(r) + '.pdf', 'data:application/pdf;base64,' + pdf)
@@ -658,8 +657,8 @@ function tools(r) {
   return html`
     ${
       r.state === 'offered' &&
-      html`<p>${r.role === 'attendance' ? 'Check your name and the event. This confirms attendance only.' : 'Check your name, affiliation and role.'} Your certificate will start private.</p>
-      <div class="actions">${act('Accept privately', 'respond', { record: r.id, accept: true }, 'primary')}
+      html`<p>${r.role === 'attendance' ? 'Check your name and the event. This confirms attendance only.' : 'Check your name, affiliation and role.'} Your certificate stays private unless you choose to share it.</p>
+      <div class="actions">${act('Accept certificate', 'respond', { record: r.id, accept: true }, 'primary')}
       ${act('Decline', 'respond', { record: r.id, accept: false }, 'line', 'Decline this record?')}</div>`
     }
     ${
@@ -798,7 +797,7 @@ export async function records() {
           html`<section class="aside">
             <h2>No certificates ready yet</h2>
             <p>
-              A programme listing or badge shows your role. A coordinator checks the contribution before
+              The event program or a badge can show your role. A coordinator checks the contribution before
               offering you a certificate. Accept it here to unlock your PDF and service record.
             </p>
             <a href="/contact/">Ask about a missing contribution →</a>
@@ -903,7 +902,7 @@ export async function certificate(id, publicOnly, access, proof) {
     <div class="actions">
       ${!publicOnly && html`<a href="#records">← Certificates</a>${pdfButton(r)}`}
       ${!access && result?.fileMatch !== false && btn('Print a copy', () => print('.certificate'), 'line')}
-      <a href=${programme}>Event programme ↗</a>
+      <a href=${programme}>Event program ↗</a>
     </div>
     ${
       !publicOnly &&

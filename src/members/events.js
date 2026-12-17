@@ -34,8 +34,8 @@ const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
 const kinds = {
   event: 'Event',
   project: 'Research project',
-  reading: 'Reading club',
-  challenge: 'Modelling or measurement challenge',
+  reading: 'Reading group',
+  challenge: 'Modeling or measurement challenge',
 }
 export const peopleList = (rows) =>
   Object.fromEntries([['', 'Choose a person'], ...rows.map((p) => [p.id, p.name + ' · ' + p.institution])])
@@ -120,7 +120,7 @@ function application(activity) {
         form(
           'Send application',
           html`
-      <p>The coordination team will see your name, sign-in email, affiliation and message. To manage this activity you will need an authenticator in Settings.</p>
+      <p>The coordinating team will see your name, sign-in email, affiliation and message. To manage this activity you will need an authenticator in Settings.</p>
       ${area('detail', 'How would you help?', '', 800)}`,
           (d) => change('applyOrganizer', { ...d, activity }),
         ),

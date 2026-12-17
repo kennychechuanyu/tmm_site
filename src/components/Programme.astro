@@ -8,7 +8,7 @@ const {compact=false,otherEvents=false}=Astro.props
     {compact ? (
       <p>New dates will appear here. <a href="/community/#updates">Get email updates →</a></p>
     ) : (
-      <p>Follow the programme with <a href="/community/#updates">email updates →</a></p>
+      <p>Get the latest event news with <a href="/community/#updates">email updates →</a></p>
     )}
   </div>
 </div>
@@ -36,7 +36,7 @@ const {compact=false,otherEvents=false}=Astro.props
         signal:AbortSignal.timeout(12000),
         headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'programme'}),
       })
-      if(!response.ok)throw Error('Programme unavailable.')
+      if(!response.ok)throw Error('Event schedule unavailable.')
       const {events}:{events:Listing[]}=await response.json()
       if(!events.length){
         if(!note.hidden && !root.hasAttribute('data-compact'))say('No events are scheduled yet.', '/community/#updates','Get email updates →')
@@ -62,7 +62,7 @@ const {compact=false,otherEvents=false}=Astro.props
       target.replaceChildren(list)
       note.hidden=true
     }catch{
-      say('The live programme is unavailable.', '/my-tmm/#activities', 'Check My TMM →')
+      say('The event schedule is unavailable.', '/my-tmm/#activities', 'Check My TMM →')
     }
   }
   document.querySelectorAll<HTMLElement>('[data-programme]').forEach(loadProgramme)

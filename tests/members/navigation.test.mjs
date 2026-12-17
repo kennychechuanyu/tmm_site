@@ -29,7 +29,7 @@ test('Both menus group open calls and scheduled events under Activities', async 
     if (width === 320) await header.getByRole('button', { name: 'Toggle menu' }).click()
     assert.equal(await header.getByRole('link', { name: 'Events', exact: true }).count(), 0)
     await header.getByRole('link', { name: 'Activities', exact: true }).click()
-    await checkLocation('/activities/', 'Open calls & proposals')
+    await checkLocation('/activities/', 'Calls for organizers')
     await views.getByRole('link', { name: 'Events & registration' }).click()
     await checkLocation('/events/', 'Events & registration')
     await page.locator('main a[href^="/events/interpretability-panel"]').click()
@@ -37,8 +37,8 @@ test('Both menus group open calls and scheduled events under Activities', async 
     assert.deepEqual(await activeSection.allTextContents(), ['Activities', 'Activities'])
     await page.locator('.page-kicker a').click()
     await checkLocation('/events/', 'Events & registration')
-    await views.getByRole('link', { name: 'Open calls & proposals' }).click()
-    await checkLocation('/activities/', 'Open calls & proposals')
+    await views.getByRole('link', { name: 'Calls for organizers' }).click()
+    await checkLocation('/activities/', 'Calls for organizers')
     await page.locator('.site-footer a[href="/events/"]').click()
     await checkLocation('/events/', 'Events & registration')
   }
@@ -128,7 +128,7 @@ test('Visitors can find people and return to an activity after joining on mobile
     'Measurement.',
   ])
   assert.deepEqual(await page.locator('main h2').allTextContents(), [
-    'Open calls',
+    'Calls for organizers',
     'Upcoming events',
     'Our focus',
   ])
@@ -251,7 +251,7 @@ test('Visitors can find people and return to an activity after joining on mobile
     'Maria Robinson',
     'Niels Vanhasbroeck',
   ])
-  await fit('Inaugural programme')
+  await fit('Inaugural program')
   await open('/events/')
   assert.deepEqual(await navigation(), homeNavigation)
   await item.click()

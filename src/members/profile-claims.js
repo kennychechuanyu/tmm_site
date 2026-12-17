@@ -77,7 +77,7 @@ export function confirmProfile(person, rules) {
       <p>The network owner will verify that <strong>${app.state.email}</strong> belongs to you.
         Check My TMM for a question or decision. No invitation is needed.</p>
       ${form(
-        'Request to claim this profile',
+        'Request to link this profile',
         html`
         ${audienceSelect('public')}
         <p>This choice takes effect after approval. Certificate sharing stays separate.</p>

@@ -154,7 +154,7 @@ test('A member imports, reviews, reorders and shares selected works on mobile an
   const rows = editor.locator('.work-entry')
   const field = editor.getByLabel('DOI or DOI link')
   await field.fill(work.url)
-  await button('Import DOI').click()
+  await button('Import from DOI').click()
   await rows.first().getByLabel('Title', { exact: true }).waitFor()
   assert.equal(await rows.first().getByLabel('APA 7 reference').inputValue(), reference)
   await rows
@@ -162,7 +162,7 @@ test('A member imports, reviews, reorders and shares selected works on mobile an
     .getByLabel(/Why I chose/)
     .fill('What can these models explain?')
   await field.fill(doi.toLowerCase())
-  await button('Import DOI').click()
+  await button('Import from DOI').click()
   await editor.getByText('This work is already in your selection.').waitFor()
   assert.equal(lookups, 1)
   await field.clear()

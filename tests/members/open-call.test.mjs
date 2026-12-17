@@ -54,7 +54,7 @@ test('The five open calls collect private, independent requests without granting
   const ticket = requests.find((r) => r.target === activities[0].id && r.kind === volunteerKind)
   assert.equal(ticket.applicant, 'Test Reader')
   assert.equal(ticket.institution, 'Test University')
-  assert.match(ticket.detail, /Reading Club · Lead/)
+  assert.match(ticket.detail, /Reading Group · Lead Organizer/)
   assert.match(ticket.detail, /finding a co-organizer/)
   const state = await user('state')
   assert.equal(state.organizer, false)
@@ -73,7 +73,7 @@ test('The five open calls collect private, independent requests without granting
   await coordinator('resolve', { ticket: ticket.id }, 404)
   await user('respondToCall', { ...application, response: { ...application.response, role: 'co' } })
   const second = (await coordinator('queue')).requests.find((r) =>
-    r.detail.includes('Reading Club · Co-lead'),
+    r.detail.includes('Reading Group · Co-organizer'),
   )
   await coordinator('resolve', { ticket: second.id })
   await user('withdrawCall', { ticket: second.id }, 404)
@@ -103,7 +103,7 @@ test('Visitors can pick a role, sign in, join, respond and withdraw from My acti
   const button = (name) => frame.getByRole('button', { name, exact: true })
   const input = (key) => frame.locator('[name="' + key + '"]').first()
   await page.goto(c.origin + '/events/')
-  await page.getByRole('navigation', { name: 'Activities' }).getByRole('link', { name: 'Open calls & proposals' }).click()
+  await page.getByRole('navigation', { name: 'Activities' }).getByRole('link', { name: 'Calls for organizers' }).click()
   const items = page.locator('.opportunities article')
   assert.equal(await items.count(), 5)
   assert.deepEqual(
@@ -118,6 +118,9 @@ test('Visitors can pick a role, sign in, join, respond and withdraw from My acti
   const example = page.locator('#measurement-challenge')
   await example.locator('summary').click()
   assert.ok(await example.locator('dl').isVisible())
+  assert.deepEqual(await example.locator('dt').allTextContents(), ['Lead Organizer', 'Co-organizer'])
+  assert.match(await example.locator('[href*="#organize/"]').innerText(), /Volunteer to organize/)
+  assert.match(await example.locator('[href*="#interest/"]').innerText(), /Notify me when registration opens/)
   for (const width of [320, 390, 768, 1280, 390]) {
     await page.setViewportSize({ width, height: 844 })
     await page.evaluate(() => document.fonts.ready)
@@ -132,6 +135,9 @@ test('Visitors can pick a role, sign in, join, respond and withdraw from My acti
   await button('Join TMM').click()
   await button('Submit application').waitFor()
   assert.equal(await frame.locator('h1').innerText(), 'Measurement Challenge')
+  assert.deepEqual(await input('role').locator('option').allTextContents(), [
+    'Choose a role', 'Lead Organizer', 'Co-organizer', 'Either role',
+  ])
   await input('role').selectOption('co')
   await input('team').selectOption('together')
   await input('motivation').fill('I study memory.')
@@ -146,7 +152,7 @@ test('Visitors can pick a role, sign in, join, respond and withdraw from My acti
   await frame.getByText('Application received').waitFor()
   await frame.locator('a[href^="#interest/"]').click()
   await input('agree').check()
-  await button('Request a notice').click()
+  await button('Notify me when registration opens').click()
   await frame.getByText('Notice requested', { exact: true }).waitFor()
   await frame.getByText('My activities →', { exact: true }).click()
   await button('Cancel notice').click()

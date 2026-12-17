@@ -47,7 +47,7 @@ export function myResponses() {
   const ideas = app.state.requests.filter((r) => r.kind === ideaKind && !r.resolved_at)
   return html`<section class="panel">
     <div class="actions">
-      <a href="/activities/">Explore open calls</a>
+      <a href="/activities/">View calls for organizers</a>
       <a href="#activities/propose">Propose an activity or research project</a>
       <a href="#activities/schedule">Submit a scheduled session</a>
     </div>
@@ -74,7 +74,7 @@ function responsePage(slug, kind) {
   const current = app.state.requests.find((r) => r.kind === kind && r.target === activity.id && pending(r))
   if (volunteer && !current && activity.stage !== 'recruiting') {
     return html`${heading(activity.name, 'The organizing team is preparing its first session.')}
-      <a href=${'#interest/' + slug}>Request a registration notice →</a>`
+      <a href=${'#interest/' + slug}>Notify me when registration opens →</a>`
   }
   const send = ({ agree, ...fields }) =>
     change('respondToCall', {
@@ -84,12 +84,12 @@ function responsePage(slug, kind) {
     })
   return html`<section>
     <a href=${'/activities/#' + slug}>← Activity details</a>
-    ${heading(activity.name, '', volunteer ? 'Volunteer to lead or co-lead' : 'Registration notice')}
+    ${heading(activity.name, '', volunteer ? 'Volunteer to organize' : 'Registration notice')}
     ${
       current
         ? html`<h2>${volunteer ? 'Application received' : 'Notice requested'}</h2>
             <p>
-              ${volunteer ? 'The coordinating team will follow up privately about your proposal. Roles are agreed separately.' : 'You asked to hear when registration opens. You can decide then whether to attend.'}
+              ${volunteer ? 'The coordinating team will review your application and contact you privately to discuss your role.' : 'You asked to hear when registration opens. You can decide then whether to attend.'}
             </p>
             <div class="actions">${withdraw(current)}<a href="#activities">My activities →</a></div>`
         : volunteer
@@ -99,8 +99,8 @@ function responsePage(slug, kind) {
               </p>
               ${fold(
                 'What could each role do?',
-                html`<p><b>Lead</b> · ${activity.lead}</p>
-                  <p><b>Co-lead</b> · ${activity.co}</p>`,
+                html`<p><b>${roles.lead}</b> · ${activity.lead}</p>
+                  <p><b>${roles.co}</b> · ${activity.co}</p>`,
               )}
               ${form(
                 'Submit application',
@@ -119,11 +119,11 @@ function responsePage(slug, kind) {
                 send,
               )}`
           : html`<p>
-                Ask for one email when registration opens. This does not reserve a place, commit you to
-                organizing or subscribe you to the mailing list.
+                We’ll email you once when registration opens. You’ll still need to register to reserve a place.
+                This won’t sign you up as an organizer or add you to the mailing list.
               </p>
               ${form(
-                'Request a notice',
+                'Notify me when registration opens',
                 html`
                   ${agree('The coordinating team may use my name and sign-in email to send me a registration notice for this activity.')}
                 `,
@@ -134,7 +134,7 @@ function responsePage(slug, kind) {
       (volunteer || activity.stage === 'recruiting') &&
       html`<p>
         <a href=${'#' + route(activity, volunteer ? interestKind : volunteerKind)}>
-          ${volunteer ? 'Interested in attending? Request a notice' : 'Prefer to organize? Volunteer as Lead or Co-lead'}
+          ${volunteer ? 'Notify me when registration opens' : 'Volunteer to organize'}
           →
         </a>
       </p>`

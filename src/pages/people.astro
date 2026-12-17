@@ -41,7 +41,7 @@ const team = [...coordinatingCommittee].sort((a, b) =>
 
 <Layout
   title="People"
-  description="The coordinating team and members of the TMM network: researchers in cognitive modelling, mathematical psychology, psychometrics, machine learning and philosophy of science working on how theory, models and measurement fit together."
+  description="Meet TMM’s coordinating team and members working on theory, modeling and measurement in psychological science."
   image="/images/share/people.png"
 >
   {directory ? (
@@ -123,7 +123,7 @@ const team = [...coordinatingCommittee].sort((a, b) =>
                 />
               )}
               <p class="font-serif text-lg leading-snug text-slate-900 dark:text-white">{member.name}</p>
-              <p class="mt-0.5 font-sans text-[0.9375rem] leading-snug text-slate-600 dark:text-slate-400">{[(member as any).position, member.institution].filter(Boolean).join(", ")}</p>
+              <p class="mt-0.5 font-sans text-[0.9375rem] leading-snug text-slate-600 dark:text-slate-400">{member.institution}</p>
               {(member as any).role && (member as any).role !== member.institution && (
                 <p class="mt-0.5 font-sans text-sm leading-snug text-slate-500 dark:text-slate-400">{(member as any).role}</p>
               )}

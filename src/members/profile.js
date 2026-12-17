@@ -136,7 +136,7 @@ export async function profile() {
       }
       <div class="privacy-foot">
         <h3>Certificate visibility</h3>
-        <p>${shared} public · ${linked} with a review link. Certificates and event programmes have separate visibility.</p>
+        <p>${shared} public · ${linked} with a review link. Certificates and event programs have separate visibility.</p>
         <a href="#records">Manage certificates →</a>
       </div>`
   }

@@ -147,7 +147,7 @@ module.exports = (edition, role, year, format, title, source = 'record') => {
     format === 'plate' ? horizontal(...args) : { width: 480, height: 480, art: square(...args) }
   const programme = source === 'programme'
   const description = programme
-    ? `${names.length > 1 ? 'Roles' : 'Role'} listed in the ${year} inaugural programme.`
+    ? `${names.length > 1 ? 'Roles' : 'Role'} listed in the ${year} inaugural program.`
     : names.length > 1 ? 'Verify each associated record at TMM.' : 'Verify the associated record at TMM.'
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" color="#132e50" role="img" aria-labelledby="name">
     <title id="name">TMM ${xml(label)} ${year} — ${xml(combined)} · ${xml(event)}</title>

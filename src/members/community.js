@@ -91,7 +91,7 @@ export async function board(selected) {
             (mine
               ? act('Withdraw request', 'reply', { item: i.id, decision: 'withdrawn' })
               : html`
-            ${form('Accept and exchange addresses', email('address', 'Email to share'), (d) => change('reply', { ...d, item: i.id, decision: 'accepted' }, 'board/introductions'))}
+            ${form('Accept and share email addresses', email('address', 'Email to share'), (d) => change('reply', { ...d, item: i.id, decision: 'accepted' }, 'board/introductions'))}
             ${act('Decline', 'reply', { item: i.id, decision: 'declined' })}`)
           }
           ${act('Block', 'block', { person, block: true }, 'link', 'Block future contact and remove shared addresses here?')}
@@ -127,7 +127,7 @@ export async function board(selected) {
         }
       </article>`
     })}
-    <p class="aside">Ready to organize a TMM activity? <a href="/activities/">Propose an activity or volunteer for an open call →</a></p>`
+    <p class="aside">Ready to organize a TMM activity? <a href="/activities/">Propose an activity or volunteer to organize one →</a></p>`
 }
 export async function queue() {
   const queue = await api('queue')
@@ -188,7 +188,7 @@ export async function queue() {
         form('Approve attendance privately', html`
           <p>Use the 15 October 2026 Teams attendance report. Resolve name conflicts and shared links before approving. Registration alone does not count.</p>
           ${text('name', 'Verified certificate name', '', {max:120})}
-          ${agree('I verified this person’s identity and attendance during the programme. This account may receive the certificate.')}
+          ${agree('I verified this person’s identity and attendance during the event. This account may receive the certificate.')}
         `, ({name, agree})=>change('attendanceReview',{ticket:r.id, name, verified:agree})))}
       ${
         r.kind === 'possible duplicate' &&

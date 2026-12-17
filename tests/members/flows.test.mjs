@@ -37,7 +37,7 @@ const profile = {
   timezone: 'UTC',
 }
 
-test('The inaugural programme, verified claims, guests, opt-in records and withdrawal', async (t) => {
+test('The inaugural program, verified claims, guests, opt-in records and withdrawal', async (t) => {
   const c = await serve({ debug: true })
   t.after(() => c.stop())
   const { one, all } = queries(c.pool)
@@ -246,7 +246,7 @@ test('Activity access, concurrent last seat, queue promotion and service authori
     capacity: 1,
     starts: new Date(Date.now() + 3600000).toISOString(),
     ends: new Date(Date.now() + 7200000).toISOString(),
-    title: 'Reading club',
+    title: 'Reading group',
     notes: 'Submit a reading reflection.',
   }
   const { activity } = await host('propose', input)

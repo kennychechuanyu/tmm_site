@@ -38,7 +38,7 @@ test('Each role has a distinct figure and fits both downloadable badge layouts',
     'Interpretability in Psychological Models',
     'programme',
   )
-  assert.match(programme, /listed in the 2026 inaugural programme/)
+  assert.match(programme, /listed in the 2026 inaugural program/)
   assert.doesNotMatch(programme, /Verify/)
   assert.doesNotMatch(programme, /prefers-color-scheme/)
   const issued = makeBadge('first', 'lead', 2026, 'plate', 'Interpretability in Psychological Models')

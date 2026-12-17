@@ -71,12 +71,12 @@ test('A sole coordinator sees their pending roles and cannot issue or approve th
   await page.locator('.tabs a[href="#records"]').click()
   await page.getByRole('heading', { name: 'Certificates', exact: true }).waitFor()
   await page.getByText('Awaiting independent review').waitFor()
-  assert.equal(await page.getByText('Download original PDF').count(), 0)
+  assert.equal(await page.getByText('Download certificate (PDF)').count(), 0)
   await page.setViewportSize({ width: 320, height: 800 })
   await capture(page, 'pending-mobile')
   await page.getByText('Guide to badges and downloads →').click()
   await page.waitForURL(c.origin + '/community/recognition/#downloads')
-  await page.locator('#downloads').getByText('Download original PDF').waitFor()
+  await page.locator('#downloads').getByText('Download certificate (PDF)').waitFor()
 })
 
 test('Owner approval is scoped to a recent authenticator sign-in, one draft and the appointed account', async (t) => {
@@ -135,7 +135,7 @@ test('Owner approval is scoped to a recent authenticator sign-in, one draft and 
     .filter({ hasText: 'Lead Organizer' })
     .getByRole('button', { name: 'Approve and issue privately' })
     .click()
-  await page.getByText('Download original PDF').waitFor()
+  await page.getByText('Download certificate (PDF)').waitFor()
   await page.getByText('Self-approved by the TMM network owner').first().waitFor()
   await owner('approveOwnRecord', request, 404)
   const result = await owner('records')

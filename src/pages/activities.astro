@@ -1,13 +1,13 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import ActivitiesHeader from "../components/ActivitiesHeader.astro";
-import { activities } from "../../members/open-call.mjs";
+import { activities, roles } from "../../members/open-call.mjs";
 
 const enabled = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
 const proposal = enabled ? "/my-tmm/#activities/propose" : "/contact/";
 ---
 <BaseLayout
-  title="Activities — Open calls & proposals"
+  title="Activities — Calls for organizers"
   description="Explore member-led activities in psychological theory, modeling and measurement. Propose a new idea, help organize a group or hear when a session opens."
 >
   <ActivitiesHeader current="calls" />
@@ -22,8 +22,8 @@ const proposal = enabled ? "/my-tmm/#activities/propose" : "/contact/";
 
     <div class="programme">
       <section aria-labelledby="calls">
-        <h2 id="calls">Help organize</h2>
-        <p>Choose an activity to lead or co-lead, or ask to hear when registration opens.</p>
+        <h2 id="calls">Help organize an activity</h2>
+        <p>Choose an activity to see what’s involved. You can volunteer to organize it or ask for an email when registration opens.</p>
         <a class="on-mobile" href="#how">How it works ↓</a>
         <div class="calls">
           {activities.map(a => (
@@ -38,15 +38,15 @@ const proposal = enabled ? "/my-tmm/#activities/propose" : "/contact/";
                   <h4>{a.prompt}</h4>
                   <p>{a.example}</p>
                   <dl>
-                    <dt>Lead</dt><dd>{a.lead}</dd>
-                    <dt>Co-lead</dt><dd>{a.co}</dd>
+                    <dt>{roles.lead}</dt><dd>{a.lead}</dd>
+                    <dt>{roles.co}</dt><dd>{a.co}</dd>
                   </dl>
                   <div class="choices">
                     {enabled ? <>
                       {a.stage === "recruiting"
-                        ? <a href={`/my-tmm/#organize/${a.slug}`}>Lead or co-lead<span class="sr-only"> {a.name}</span> →</a>
+                        ? <a href={`/my-tmm/#organize/${a.slug}`}>Volunteer to organize<span class="sr-only"> {a.name}</span> →</a>
                         : <strong>In preparation</strong>}
-                      <a href={`/my-tmm/#interest/${a.slug}`}>I’m interested<span class="sr-only"> in attending {a.name}</span></a>
+                      <a href={`/my-tmm/#interest/${a.slug}`}>Notify me when registration opens<span class="sr-only"> for {a.name}</span></a>
                     </> : <a href="/contact/">Contact TMM about {a.name} →</a>}
                   </div>
                 </div>
@@ -57,13 +57,13 @@ const proposal = enabled ? "/my-tmm/#activities/propose" : "/contact/";
       </section>
       <section class="guide" aria-labelledby="how">
         <h2 id="how">How it works</h2>
-        <h3>Members shape the programme</h3>
-        <p>Any member can propose an activity. The coordinating team checks how it fits TMM and can put out a call for organizers.</p>
+        <h3>Members shape the program</h3>
+        <p>Any member can propose an activity. The coordinating team reviews proposals and organizer applications and can help you find co-organizers.</p>
         <h3>Each group runs its own activity</h3>
-        <p>Once a Lead and TMM agree to start, the Lead can work alone or with Co-leads. Each team chooses its topics, guests and schedule. TMM helps with introductions and publicity.</p>
-        <h3>Participants choose each session</h3>
-        <p>Once a group confirms a date and capacity, we list the session under <a href="/events/">Events &amp; registration</a>. Membership is free. Sign up separately for each session you want to attend.</p>
-        <p>Choose “I’m interested” to get one email when registration opens. This doesn’t reserve a place.</p>
+        <p>Once the coordinating team approves an activity, the lead organizer can run it independently or with one or more co-organizers. Each team chooses its topics, guests and schedule.</p>
+        <h3>Register for each session</h3>
+        <p>Once the organizers confirm a date and the number of places available, we list the session under <a href="/events/">Events &amp; registration</a>. Membership is free.</p>
+        <p>Choose “Notify me when registration opens” to get one email. You’ll still need to register to reserve a place.</p>
         {enabled && <div class="activity-links">
           <a class="member-link" href="/my-tmm/#activities">My activities →</a>
           <a class="member-link" href="/community/#activities">How TMM works →</a>
@@ -166,6 +166,10 @@ const proposal = enabled ? "/my-tmm/#activities/propose" : "/contact/";
   .guide p + p, .activity-links { margin-top: .8rem; }
   .activity-links { display: flex; flex-wrap: wrap; column-gap: 1.25rem; }
   .on-mobile { display: none; }
+  @media (max-width: 540px) {
+    dl { display: block; }
+    dt { margin-top: .75rem; }
+  }
   @media (max-width: 820px) {
     .intro, .programme { grid-template-columns: 1fr; gap: 1.25rem; }
     .proposal p { margin-top: .45rem; }

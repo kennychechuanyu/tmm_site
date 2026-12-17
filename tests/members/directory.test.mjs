@@ -74,6 +74,7 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
     `UPDATE person SET profile=profile || $2::jsonb WHERE id=$1`,
     id,
     JSON.stringify({
+      position: 'Visiting Scholar',
       interests: 'Visual perception',
       methods: 'Hierarchical inference',
       openTo: ['papers', 'feedback'],
@@ -94,6 +95,7 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
     assert.ok(!person.profile.bio && !person.profile.contact && !person.profile.website)
   }
   const item = list.find((p) => p.id === id)
+  assert.ok(list.every((p) => !('position' in p)))
   assert.deepEqual(item.roles, ['organizer', 'reading', 'speaker', 'panelist'])
   assert.equal(item.events.length, 30)
   assert.doesNotMatch(JSON.stringify(item), /Private workshop/)
@@ -139,6 +141,7 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
   const cards = page.locator('.people-grid article:visible')
   const kenny = page.locator('#kenny-yu')
   await kenny.waitFor()
+  assert.doesNotMatch(await kenny.textContent(), /Visiting Scholar/)
   assert.ok(await page.locator('.directory-title h1').evaluate((h) => !h.closest('[data-pagefind-ignore]')))
   assert.ok(await kenny.evaluate((row) => Boolean(row.closest('[data-pagefind-ignore]'))))
   const badge = kenny.locator('.directory-badge')
@@ -193,7 +196,7 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
   assert.equal(await cards.count(), 19)
   await roleFilter.selectOption('reading')
   assert.equal(await cards.count(), 1)
-  assert.match(await kenny.locator('.role-summary').textContent(), /Reading Club/)
+  assert.match(await kenny.locator('.role-summary').textContent(), /Reading Group/)
   assert.match(await title.innerText(), /Research methods reading group/)
   const eventFilter = page.locator('#directory-event')
   await eventFilter.selectOption('inaugural')
@@ -230,6 +233,7 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
   await page.mouse.click(photoBox.x + photoBox.width / 2, photoBox.y + photoBox.height / 2)
   const history = page.locator('.public-history')
   await history.waitFor()
+  assert.match(await page.locator('.profile-view .lead').innerText(), /Visiting Scholar/)
   const visible = history.locator('.history-line:visible')
   assert.equal(await visible.count(), 6)
   assert.equal(await history.locator('output').innerText(), '6 of 31 events')

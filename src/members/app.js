@@ -120,7 +120,7 @@ async function overview() {
             'hideAll',
             { person: me.id },
             'link',
-            'Hide your directory profile and disable all public and temporary verification links? Board posts, past programmes and downloaded copies will remain.',
+            'Hide your directory profile and disable all public and temporary verification links? Board posts, past programs and downloaded copies will remain.',
           )
         }</div>
       <h2>${mine.length ? 'My next activities' : 'Activities'}</h2>

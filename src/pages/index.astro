@@ -27,7 +27,7 @@ const pastEvents = allEvents
 const calls = activities.filter((activity) => activity.stage === "recruiting");
 const routes = [
   ["Attend an event", "See dates and register for a session.", "/events/"],
-  ["Organize an activity", "Volunteer as a Lead or Co-lead, or propose an idea.", "/activities/"],
+  ["Organize an activity", "Volunteer to organize an activity or propose one of your own.", "/activities/"],
   ["Find collaborators", members ? "Post a question or reply privately on the Community board." : "Search the public directory.", members ? "/community/#board" : "/people/"],
 ];
 
@@ -69,8 +69,8 @@ const focusAreas = [
     {members && calls.length > 0 && (
       <section class="recruitment">
         <div>
-          <h2>Open calls</h2>
-          <p>These activities are looking for organizers. Choose one to see what the team would do, volunteer or ask to hear when registration opens.</p>
+          <h2>Calls for organizers</h2>
+          <p>Choose an activity to explore the organizer roles. If you’d like to attend, you can ask for an email when registration opens.</p>
           <a class="network-link" href="/my-tmm/#activities/propose">Propose another activity →</a>
         </div>
         <ul>
@@ -135,7 +135,7 @@ const focusAreas = [
 
                 <div class="col-span-2 sm:col-span-1 sm:self-center sm:justify-self-end">
                   <a href={`/events/${event.id}/`} class="btn-secondary relative z-10">
-                    Programme and registration
+                    Program and registration
                   </a>
                 </div>
               </li>
