@@ -8,6 +8,7 @@ import PersonCard from "../components/PersonCard.astro";
 
 import { coordinatingCommittee, networkMembers, slugOf, sortByName } from "../data/people";
 import { hasEnded } from "../utils/eventTime";
+import { rosterPortraits, smallPhoto } from "../utils/photos";
 import { getCollection } from "astro:content";
 
 const directory = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
@@ -105,7 +106,18 @@ const team = [...coordinatingCommittee].sort((a, b) =>
       {listed.length > 0 && (
         <ul class="mt-16 gap-x-8 border-t border-slate-900/15 pt-8 dark:border-slate-100/15 sm:columns-2 lg:columns-3">
           {listed.map((member) => (
-            <li id={slugOf(member.name)} class="scroll-mt-24 break-inside-avoid py-2.5">
+            <li id={slugOf(member.name)} class="flow-root scroll-mt-24 break-inside-avoid py-2.5">
+              {rosterPortraits.has(slugOf(member.name)) && member.image && (
+                <img
+                  src={smallPhoto(member.image)}
+                  alt=""
+                  width="64"
+                  height="64"
+                  loading="lazy"
+                  decoding="async"
+                  class="float-right ml-3 h-16 w-16 rounded-full object-cover"
+                />
+              )}
               <p class="font-serif text-lg leading-snug text-slate-900 dark:text-white">{member.name}</p>
               <p class="mt-0.5 font-sans text-[0.9375rem] leading-snug text-slate-600 dark:text-slate-400">{[(member as any).position, member.institution].filter(Boolean).join(", ")}</p>
               {(member as any).role && (member as any).role !== member.institution && (

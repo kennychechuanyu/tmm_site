@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { load } from 'js-yaml'
 import { networkMembers, coordinatingCommittee, slugOf } from '../../src/data/people.ts'
+import { rosterPortraits } from '../../src/utils/photos.ts'
 import { transaction } from '../../members/core.mjs'
 
 export async function seed(pool) {
@@ -55,7 +56,9 @@ export async function seed(pool) {
     const ids = new Map()
     for (const p of roster.values()) {
       const member = !visitors.has(p.name)
+      const key = slugOf(p.name)
       const full = listed.has(p.name) || duties.some((d) => d.name === p.name)
+      const includePortrait = full || rosterPortraits.has(key)
       const profile = {
         group: p.role || '',
         position: p.position || '',
@@ -72,11 +75,11 @@ export async function seed(pool) {
       const { id } = await one(
         `INSERT INTO person(legacy_key,name,institution,profile,photo,status,visibility)
         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
-        slugOf(p.name),
+        key,
         p.name,
         p.institution || '',
         profile,
-        (full && p.image) || null,
+        (includePortrait && p.image) || null,
         member ? 'member' : 'guest',
         member ? 'public' : 'private',
       )

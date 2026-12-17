@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { serve } from '../../scripts/members/http.mjs'
+import { seed } from '../../scripts/members/seed.mjs'
 import { queries } from '../../members/core.mjs'
 import { client, account } from './client.mjs'
 
@@ -69,6 +70,17 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
     reviewer,
   )
   const list = (await client(c)('directory', { publicOnly: true })).people
+  for (const [key, file] of [
+    ['tzu-yao-lin', 'lin-tzu-yao'],
+    ['yufei-wu', 'wu-yufei'],
+  ]) {
+    const member = list.find((p) => p.legacy_key === key)
+    assert.equal(member.photo, '/images/people/' + file + '.jpg')
+    assert.deepEqual(member.roles, [])
+    const { person } = await client(c)('person', { person: member.id, publicOnly: true })
+    assert.equal(person.photo, member.photo)
+    assert.ok(!person.profile.bio && !person.profile.contact && !person.profile.website)
+  }
   const item = list.find((p) => p.id === id)
   assert.deepEqual(item.roles, ['organizer', 'reading', 'speaker', 'panelist'])
   assert.ok(!('contact' in item || 'profile' in item || 'account' in item))
@@ -194,5 +206,9 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
   await page.reload()
   await cards.first().waitFor()
   assert.equal(await kenny.count(), 0)
+  await one("UPDATE person SET photo=NULL WHERE legacy_key='yufei-wu'")
+  assert.equal(await seed(c.pool), false)
+  const updated = (await client(c)('directory', { publicOnly: true })).people
+  assert.equal(updated.find((p) => p.legacy_key === 'yufei-wu').photo, null)
   assert.deepEqual(errors, [])
 })
