@@ -1,3 +1,4 @@
+import { ref } from 'lit-html/directives/ref.js'
 import { directoryPhoto, watchPortraits } from './portraits.js'
 import { profileDetails } from './profile.js'
 import {
@@ -77,14 +78,65 @@ const roleMark = (role) => {
     ${roleLabel(role)}
   </span>`
 }
-const roleSummary = (items) =>
-  items?.length
-    ? html`<div class="role-summary">
-        ${items.slice(0, 2).map(roleMark)}
-        ${items.length > 2 && html`<small>${items.length - 2} more ${items.length === 3 ? 'role' : 'roles'}</small>`}
-      </div>`
-    : null
-const directoryRank = (p) => (p.legacy_key === 'kenny-yu' ? 0 : p.team ? 1 : 2)
+// Match only the original programme key. A later account with the same display name cannot inherit a role.
+async function inauguralProgramme() {
+  try {
+    const response = await fetch('/events/inaugural-roles.json', { credentials: 'omit' })
+    return response.ok ? await response.json() : null
+  } catch {
+    return null
+  }
+}
+function programmeFor(person, programme) {
+  const key = person.legacy_key
+  if (!key || !programme?.entries || !Object.hasOwn(programme.entries, key)) return null
+  const anchors = programme.entries[key]
+  return {
+    roles: Object.keys(anchors),
+    link: (role) => programme.url + '#' + anchors[role],
+    title: programme.title,
+    date: programme.date,
+    href: programme.url,
+  }
+}
+const inauguralMark = (role) => html`<img class="inaugural-mark" width="144" height="144" loading="lazy"
+  decoding="async" alt="" src=${'/images/inaugural/' + role + '.svg'}>`
+const programmeBadge = (role, event) =>
+  html`<a class="programme-badge" href=${event.link(role)} title=${event.title + ' · View programme'}>
+    ${inauguralMark(role)}
+    <span>${roles[role]}<small>Inaugural 2026</small></span>
+  </a>`
+function programmeHistory(event, items) {
+  return html`<section class="service-year programme-history">
+    <h2 class="year">2026</h2>
+    <div><div class="event-heading">
+      <p class="eyebrow">TMM Inaugural Event · ${date(event.date)}</p>
+      <h3><a href=${event.href}>${event.title} ↗</a></h3>
+    </div>
+    <div class="programme-badges">
+      ${items.map(
+        (role) => html`<a class="programme-badge" href=${event.link(role)}>
+         ${inauguralMark(role)}
+         <span>${roles[role]}<small>View programme ↗</small></span>
+      </a>`,
+      )}
+    </div></div>
+  </section>`
+}
+function roleSummary({ roles: items, programme }, selected) {
+  const preview = items.slice(0, 2)
+  if (items.indexOf(selected) >= 2) preview[1] = selected
+  return html`
+    ${preview.map((role) => (programme?.roles.includes(role) ? programmeBadge(role, programme) : roleMark(role)))}
+    ${items.length > 2 && html`<small>${items.length - 2} more ${items.length === 3 ? 'role' : 'roles'}</small>`}
+  `
+}
+function directoryRank(p) {
+  if (p.legacy_key === 'kenny-yu') return 0
+  if (p.team) return 1
+  if (p.roles.some((role) => !participation(role))) return 2
+  return p.roles.length ? 3 : 4
+}
 const sortKey = (p) =>
   p.name
     .replace(/\s*\(.*?\)\s*/g, ' ')
@@ -94,15 +146,28 @@ const sortKey = (p) =>
 export async function directory(person) {
   const publicOnly = app.directory
   if (person) {
-    const result = await api('person', { person, publicOnly })
+    const [{ person: profile, records }, programme] = await Promise.all([
+      api('person', { person, publicOnly }),
+      inauguralProgramme(),
+    ])
+    const event = programmeFor(profile, programme)
+    const listed = (event?.roles || []).filter((role) => !records.some((r) => r.inaugural && r.role === role))
     return html`<a href="#directory">← All people</a>
-      ${profileDetails(result.person)}
-      ${result.records.length > 0 && html`<h2>Contributions to TMM</h2>${result.records.length > 3 ? publicHistory(result.records) : years(result.records, false)}`}`
+      ${profileDetails(profile)}
+      ${(records.length > 0 || listed.length > 0) && html`<h2>Contributions to TMM</h2>`}
+      ${records.length > 0 && (records.length > 3 ? publicHistory(records) : years(records, false))}
+      ${listed.length > 0 && programmeHistory(event, listed)}`
   }
-  const { people } = await api('directory', { publicOnly })
+  const [{ people }, programme] = await Promise.all([api('directory', { publicOnly }), inauguralProgramme()])
+  for (const p of people) {
+    p.programme = programmeFor(p, programme)
+    p.roles = [...new Set([...(p.roles || []), ...(p.programme?.roles || [])])]
+  }
+  const filters = Object.keys(roles).filter((role) => people.some((p) => p.roles.includes(role)))
   const normalize = (value) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
   const results = (count) => (count === 1 ? '1 result' : count + ' results')
-  const search = (app.peopleSearch ||= { value: '', team: false })
+  const search = (app.peopleSearch ||= { value: '', team: false, role: '' })
+  if (search.role && search.role !== 'any' && !filters.includes(search.role)) search.role = ''
   const index = (p) =>
     normalize(
       [
@@ -120,13 +185,33 @@ export async function directory(person) {
         .join(' '),
     )
   const terms = () => normalize(search.value).trim().split(/\s+/)
-  const match = (key, team, words) => (!search.team || team) && words.every((word) => key.includes(word))
-  const initial = people.filter((p) => match(index(p), p.team, terms())).length
+  const match = (key, team, badges, words) =>
+    (!search.team || team) &&
+    (!search.role || (search.role === 'any' ? badges.length > 0 : badges.includes(search.role))) &&
+    words.every((word) => key.includes(word))
+  const initial = people.filter((p) => match(index(p), p.team, p.roles, terms())).length
+  // Keep the selected role in view, even when it falls outside the two most recent roles.
+  const extended = new Map()
+  const summary = (person) =>
+    ref((node) => {
+      if (!node) return extended.delete(person)
+      render(roleSummary(person, search.role), node)
+      if (person.roles.length > 2) extended.set(person, node)
+    })
+  const chooseRole = (role) => {
+    search.role = role
+    for (const [person, node] of extended) render(roleSummary(person, role), node)
+  }
   const filter = () => {
     const words = terms()
     let count = 0
     for (const card of document.querySelectorAll('.people-grid [data-find]')) {
-      card.hidden = !match(card.dataset.find, card.dataset.team === 'yes', words)
+      card.hidden = !match(
+        card.dataset.find,
+        card.dataset.team === 'yes',
+        card.dataset.roles.split(' ').filter(Boolean),
+        words,
+      )
       if (!card.hidden) count++
     }
     document.querySelector('#member-count').textContent = results(count)
@@ -135,6 +220,8 @@ export async function directory(person) {
   const clear = () => {
     search.value = ''
     search.team = false
+    chooseRole('')
+    document.querySelector('#directory-role').value = ''
     const input = document.querySelector('.directory-query input')
     input.value = ''
     document.querySelector('#directory-team').checked = false
@@ -150,6 +237,16 @@ export async function directory(person) {
            filter()
          }} />
       </label>
+      <label>Event role or badge
+        <select id="directory-role" @change=${(e) => {
+          chooseRole(e.currentTarget.value)
+          filter()
+        }}>
+          <option value="" ?selected=${!search.role}>All roles</option>
+          <option value="any" ?selected=${search.role === 'any'}>Any badge</option>
+          ${filters.map((role) => html`<option value=${role} ?selected=${search.role === role}>${roles[role]}</option>`)}
+        </select>
+      </label>
       <label class="agree"><input id="directory-team" type="checkbox" .checked=${search.team} @change=${(
         e,
       ) => {
@@ -161,7 +258,7 @@ export async function directory(person) {
       <button type="button" class="link" @click=${clear}>Clear filters</button>
       ${publicOnly && html`<a href="/my-tmm/#claim">Connect your profile →</a>`}
     </div>
-    <p id="directory-empty" class="aside" ?hidden=${initial > 0}>No matching profiles. Try a surname or a single research term, or clear the filters.</p>
+    <p id="directory-empty" class="aside" ?hidden=${initial > 0}>No matching profiles. Try another role or clear the filters.</p>
     <div class="people-grid" ${watchPortraits(publicOnly)}>${people
       .sort(
         (a, b) =>
@@ -171,14 +268,16 @@ export async function directory(person) {
       )
       .map(
         (p) => html`
-      <article id=${p.legacy_key || p.id} data-find=${index(p)} data-team=${p.team ? 'yes' : 'no'} ?hidden=${!match(index(p), p.team, terms())}>
+      <article id=${p.legacy_key || p.id} data-find=${index(p)} data-roles=${p.roles.join(' ')} data-team=${p.team ? 'yes' : 'no'} ?hidden=${!match(index(p), p.team, p.roles, terms())}>
+        <div class="directory-person">
         ${directoryPhoto(p)}
         ${p.team && html`<p class="eyebrow">Coordinating team</p>`}
         <h3><a href=${'#person/' + p.id}>${p.name}</a></h3>
         <p>${[p.position, p.institution].filter(Boolean).join(', ')}</p>
         <small>${[p.interests, p.methods, p.looking].filter(Boolean).join(' · ') || p.group}</small>
         ${p.photo && p.credit && html`<small class="photo-credit">Photo by ${p.creditUrl ? external(p.creditUrl, p.credit) : p.credit}</small>`}
-        ${roleSummary(p.roles)}
+        </div>
+        ${p.roles.length > 0 && html`<div class="role-summary" ${summary(p)}></div>`}
       </article>`,
       )}</div>`
 }
