@@ -55,10 +55,10 @@ const completion = (role) => ['challenge', 'reading'].includes(role)
 function artwork(row, format) {
   const series = row.inaugural ? 'first' : completion(row.role) ? 'completion' : 'service'
   const year = row.starts.getUTCFullYear()
-  const key = [series, row.role, year, format].join(':')
+  const key = JSON.stringify([row.activity, row.title, series, row.role, year, format])
   if (!cache.has(key)) {
     if (cache.size >= 80) cache.clear()
-    cache.set(key, Buffer.from(makeBadge(series, row.role, year, format)).toString('base64'))
+    cache.set(key, Buffer.from(makeBadge(series, row.role, year, format, row.title)).toString('base64'))
   }
   return { image: 'data:image/svg+xml;base64,' + cache.get(key) }
 }

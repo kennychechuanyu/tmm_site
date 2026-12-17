@@ -229,23 +229,25 @@ export const peopleActions = {
           ),
         }
       }
-      return {
-        people: await c.all(
-          `SELECT id,legacy_key,name,institution,profile->>'position' AS position,
+      const people = await c.all(
+        `SELECT id,legacy_key,name,institution,profile->>'position' AS position,
       profile->>'group' AS "group",profile->'team' AS team,profile->>'interests' AS interests,profile->>'methods' AS methods,
       profile->>'looking' AS looking,profile->>'timezone' AS timezone,
       CASE WHEN photo LIKE '/images/people/%' THEN photo END AS photo,
       coalesce(photo LIKE 'data:image/webp;base64,%',false) AS uploaded,
       profile->>'credit' AS credit,profile->>'creditUrl' AS "creditUrl",
       ARRAY(
-        SELECT r.role FROM recognition r JOIN activity a ON a.id=r.activity
+        SELECT json_build_object('activity',a.id,'title',a.title,'starts',a.starts,'inaugural',a.inaugural,
+          'roles',array_agg(DISTINCT r.role ORDER BY r.role))
+        FROM recognition r JOIN activity a ON a.id=r.activity
         WHERE r.person=person.id AND r.state='issued' AND r.visible
-        GROUP BY r.role ORDER BY max(a.starts) DESC,r.role
-      ) AS roles
+        GROUP BY a.id ORDER BY a.starts DESC,a.id
+      ) AS events
       FROM person WHERE ${listed} ORDER BY name`,
-          member,
-        ),
-      }
+        member,
+      )
+      for (const p of people) p.roles = [...new Set(p.events.flatMap((e) => e.roles))]
+      return { people }
     },
   ),
   person: action({ person: id, publicOnly: z.boolean() }, async (c, input) => {

@@ -55,8 +55,9 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
   await one(
     `WITH events AS (
     INSERT INTO activity(title,notes,starts,ends,capacity,kind,state)
-    SELECT (ARRAY['Measurement across groups','Models of decision making','Research methods reading group',
-      'Theories of attention','Model comparison workshop'])[1 + (n % 5)],'Local example',
+    SELECT CASE WHEN n=31 THEN 'Private workshop' WHEN n=6 THEN 'A second contribution'
+      ELSE (ARRAY['Measurement across groups','Models of decision making','Research methods reading group',
+      'Theories of attention','Model comparison workshop'])[1 + (n % 5)] END,'Local example',
       d,d+interval '1 hour',50,CASE WHEN n%5=2 THEN 'reading' ELSE 'event' END,'closed'
       FROM generate_series(1,31) n, LATERAL (SELECT timestamptz '2030-12-01 15:00Z' - n * interval '1 month' AS d) dates
     RETURNING id,starts
@@ -83,6 +84,23 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
   }
   const item = list.find((p) => p.id === id)
   assert.deepEqual(item.roles, ['organizer', 'reading', 'speaker', 'panelist'])
+  assert.equal(item.events.length, 30)
+  assert.doesNotMatch(JSON.stringify(item), /Private workshop/)
+  const twins = await c.pool.query(
+    `SELECT r.id,a.title FROM recognition r JOIN activity a ON a.id=r.activity
+      WHERE r.person=$1 AND r.role='organizer' AND r.state='issued' AND r.visible
+      ORDER BY a.starts DESC LIMIT 2`,
+    [id],
+  )
+  assert.deepEqual(
+    twins.rows.map((row) => row.title),
+    ['Models of decision making', 'A second contribution'],
+  )
+  for (const row of twins.rows) {
+    const { image } = await client(c)('artwork', { record: row.id, format: 'plate' })
+    const svg = Buffer.from(image.split(',')[1], 'base64').toString()
+    assert.ok(svg.includes('2030 — Organizer · ' + row.title + '</title>'))
+  }
   assert.ok(!('contact' in item || 'profile' in item || 'account' in item))
   const browser = await chromium.launch()
   t.after(() => browser.close())
@@ -113,8 +131,11 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
     '/images/people/small/yu-kenny.webp',
   )
   await kenny.locator('img.directory-photo').evaluate((img) => img.decode())
-  assert.equal(await kenny.locator('.role-mark').count(), 2)
-  assert.equal(await kenny.getByText('4 more roles').count(), 1)
+  assert.equal(await kenny.locator('.role-mark').count(), 1)
+  assert.equal(await kenny.getByText('30 more events').count(), 1)
+  const title = kenny.locator('.activity-reference')
+  assert.match(await title.innerText(), /Models of decision making · 2030/)
+  assert.ok(await title.isVisible())
   assert.equal(await page.locator('.directory-photo').count(), list.filter((p) => p.photo).length)
   assert.equal(await page.locator('.photo-credit a').count(), 1)
   assert.equal(artworks, 0)
@@ -132,12 +153,26 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
   await roleFilter.selectOption('reading')
   assert.equal(await cards.count(), 1)
   assert.match(await kenny.locator('.role-summary').textContent(), /Reading Club/)
+  assert.match(await title.innerText(), /Research methods reading group/)
+  const eventFilter = page.locator('#directory-event')
+  await eventFilter.selectOption('inaugural')
+  assert.equal(await cards.count(), 0)
   await roleFilter.selectOption('moderator')
   assert.equal(await cards.count(), 2)
   assert.match(await kenny.locator('.programme-badge').textContent(), /Moderator/)
+  assert.ok(await title.isHidden())
+  assert.match(
+    await page.locator('.directory-caption').innerText(),
+    /Interpretability in Psychological Models · 2026/,
+  )
+  await eventFilter.selectOption('')
   await roleFilter.selectOption('any')
   assert.equal(await cards.count(), 24)
-  assert.equal(await kenny.locator('.role-mark').count(), 2)
+  assert.equal(await kenny.locator('.role-mark').count(), 1)
+  await page.locator('.directory-query input').fill('kenny comparison 2030')
+  assert.equal(await cards.count(), 1)
+  assert.match(await title.innerText(), /Model comparison workshop · 2030/)
+  assert.match(await kenny.locator('.role-mark').innerText(), /Panelist/)
   await roleFilter.selectOption('')
   await page.locator('.directory-query input').fill('speaker')
   assert.equal(await cards.count(), 4)

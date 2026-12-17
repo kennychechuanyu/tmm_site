@@ -39,32 +39,99 @@ function lettering(font, text, size, x, y, { track = 0, max = Infinity, align = 
   return `<path fill="${ink}" d="${path.toPathData(2)}"/>`
 }
 
-function square(figure, role, label, year) {
-  return `
-    ${lettering(serif, 'TMM', 49, 32, 68, { align: 'left' })}
-    ${lettering(sans, year, 43, 448, 68, { align: 'right', track: 1 })}
-    <path d="M32 93H448" stroke="${ink}" stroke-width="2"/>
-    <g transform="translate(134 128) scale(5.3)">${figure}</g>
-    ${lettering(serif, role, 57, 240, 368, { max: 426, track: -1 })}
-    ${lettering(sans, label.toUpperCase(), 27, 240, 434, { track: 3.2 })}`
+const body = ot.loadSync(
+  require.resolve('@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff'),
+)
+const xml = (value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+
+// Keep words together where possible. A long word can break between graphemes.
+function titleLines(text, width, size) {
+  const segments = new Intl.Segmenter('en', { granularity: 'grapheme' })
+  const lines = []
+  let current = ''
+  let length = 0
+  for (const word of text.split(' ')) {
+    const letters = Array.from(segments.segment(word), ({ segment }) => segment)
+    const widths = letters.map((c) => (body.charToGlyphIndex(c) ? body.getAdvanceWidth(c, size) : size))
+    const space = body.getAdvanceWidth(' ', size)
+    if (current && length + space + widths.reduce((a, b) => a + b, 0) > width) {
+      lines.push(current)
+      current = ''
+      length = 0
+    }
+    if (current) {
+      current += ' '
+      length += space
+    }
+    letters.forEach((c, i) => {
+      if (current && length + widths[i] > width) {
+        lines.push(current)
+        current = ''
+        length = 0
+      }
+      current += c
+      length += widths[i]
+    })
+  }
+  return [...lines, current]
 }
 
-function horizontal(figure, role, label, year) {
-  return `
-    <g transform="translate(28 43.2) scale(4.3)">${figure}</g>
-    <path d="M230 32V192" stroke="${ink}" stroke-width="2"/>
-    ${lettering(serif, 'TMM', 37, 268, 78, { align: 'left' })}
-    ${lettering(sans, label.toUpperCase() + '  ·  ' + year, 27, 774, 77, { align: 'right', max: 378, track: 1.65 })}
-    ${lettering(serif, role, 60, 266, 158, { align: 'left', max: 508, track: -1 })}`
+function eventLine(text, size, x, y, width, align) {
+  if (Array.from(text).every((c) => body.charToGlyphIndex(c))) {
+    return lettering(body, text, size, x, y, { max: width, align })
+  }
+  // Fall back to the reader's fonts for scripts outside the bundled Latin font.
+  const anchor = align === 'center' ? 'middle' : 'start'
+  return `<text x="${x}" y="${y}" fill="${ink}" font-family="sans-serif" font-size="${size}" text-anchor="${anchor}">${xml(text)}</text>`
 }
 
-module.exports = (edition, role, year, format, source = 'record') => {
+function square(figure, role, label, year, title) {
+  let size = 31
+  let lines = titleLines(title, 416, size)
+  while (lines.length * (size + 5) > 160 && size > 12) {
+    size--
+    lines = titleLines(title, 416, size)
+  }
+  // Balance short two-line titles without adding a third line.
+  if (lines.length === 2) {
+    const balanced = titleLines(title, 330, size)
+    if (balanced.length === 2) lines = balanced
+  }
+  const step = size + 5
+  const baseline = 380 - step * lines.length
+  const scale = Math.min(4.7, (baseline - 168) / 32)
+  return `
+    ${lettering(serif, 'TMM', 49, 32, 63, { align: 'left' })}
+    ${lettering(sans, year, 43, 448, 63, { align: 'right', track: 1 })}
+    <path d="M32 86H448" stroke="${ink}" stroke-width="2"/>
+    <g transform="translate(240 ${(baseline + 30) / 2}) scale(${scale}) translate(-20 -16)">${figure}</g>
+    ${lettering(serif, role, 54, 240, baseline, { max: 426, track: -1 })}
+    ${lines.map((line, i) => eventLine(line, size, 240, baseline + 10 + (i + 1) * step, 424, 'center')).join('')}
+    ${lettering(sans, label.toUpperCase(), 25, 240, 448, { track: 3 })}`
+}
+
+function horizontal(figure, role, label, year, title) {
+  const lines = titleLines(title, 506, 30)
+  const height = 244 + (lines.length - 1) * 36
+  const art = `
+    <g transform="translate(28 ${height / 2 - 68.8}) scale(4.3)">${figure}</g>
+    <path d="M230 32V${height - 32}" stroke="${ink}" stroke-width="2"/>
+    ${lettering(serif, 'TMM', 37, 268, 64, { align: 'left' })}
+    ${lettering(sans, label.toUpperCase() + '  ·  ' + year, 27, 774, 63, { align: 'right', max: 378, track: 1.65 })}
+    ${lettering(serif, role, 60, 266, 142, { align: 'left', max: 508, track: -1 })}
+    ${lines.map((line, i) => eventLine(line, 30, 268, 197 + i * 36, 506, 'left')).join('')}`
+  return { width: 810, height, art }
+}
+
+module.exports = (edition, role, year, format, title, source = 'record') => {
   if (!Object.hasOwn(series, edition) || !series[edition].includes(role) || !Number.isInteger(year))
     throw new Error('Invalid badge')
+  if (typeof title !== 'string' || !title.trim()) throw new Error('Missing activity title')
+  const event = title.trim().replace(/\s+/gu, ' ').normalize('NFC')
   const label = labels[edition]
-  const wide = format === 'plate'
-  const [width, height] = wide ? [810, 224] : [480, 480]
-  const draw = wide ? horizontal : square
+  const args = [motif(role, ink, brass), roles[role], label, String(year), event]
+  const { width, height, art } =
+    format === 'plate' ? horizontal(...args) : { width: 480, height: 480, art: square(...args) }
   const programme = source === 'programme'
   const description = programme
     ? `Role listed in the ${year} inaugural programme.`
@@ -73,9 +140,9 @@ module.exports = (edition, role, year, format, source = 'record') => {
     ? `<style>@media (prefers-color-scheme: dark) { svg { color: #edf3fc } circle[fill="${brass}"] { fill: #ecc688 } }</style>`
     : '<rect width="100%" height="100%" fill="white"/>'
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" color="#132e50" role="img" aria-labelledby="name">
-    <title id="name">TMM ${label} ${year} — ${roles[role]}</title>
+    <title id="name">TMM ${label} ${year} — ${roles[role]} · ${xml(event)}</title>
     <desc>Theory, Model, Measurement Network. ${description}</desc>
     ${background}
-    ${draw(motif(role, ink, brass), roles[role], label, String(year))}
+    ${art}
   </svg>`
 }

@@ -1156,7 +1156,8 @@ main:has(.profile-view) .directory-title {
 }
 .portal .directory-query input[type='search'] {
   margin: 0;
-  padding: 0.72rem 0.2rem 0.72rem 0.8rem;
+  margin-left: 0.5rem;
+  padding: 0.72rem 0.2rem 0.72rem 0.3rem;
   font-size: clamp(1rem, 1.4vw, 1.12rem);
   line-height: 1.25;
   border: 0;
@@ -1180,8 +1181,14 @@ main:has(.profile-view) .directory-title {
   gap: 0.6rem 2rem;
   padding-block: 0.45rem 1rem;
 }
+.portal #directory-filters label {
+  min-width: 0;
+  max-width: 100%;
+}
 .portal #directory-filters select {
-  min-width: 12rem;
+  min-width: min(12rem, 100%);
+  max-width: min(25rem, 100%);
+  text-overflow: ellipsis;
   margin-top: 0;
 }
 .portal #directory-filters .agree {
@@ -1198,6 +1205,8 @@ main:has(.profile-view) .directory-title {
   margin-top: 0.4rem;
 }
 .portal .directory-summary p {
+  overflow-wrap: anywhere;
+  min-width: 0;
   margin: 0;
 }
 .portal .directory-summary button {
@@ -1223,9 +1232,55 @@ main:has(.profile-view) .directory-title {
   padding-top: var(--directory-gap);
   margin-top: clamp(2rem, 4vw, 3rem);
 }
+.portal .directory-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+  margin-bottom: var(--directory-gap);
+}
 .portal .directory-group h2 {
   font-size: clamp(1.52rem, 2.15vw, 1.85rem);
-  margin: 0 0 var(--directory-gap);
+  margin: 0;
+}
+.portal .directory-caption p {
+  margin: 0.3rem 0 0;
+  font-size: 1rem;
+}
+.portal .directory-heading p,
+.portal .directory-caption p,
+.portal .activity-reference {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.portal .activity-reference {
+  font-style: italic;
+  color: var(--link);
+  text-decoration: none;
+}
+.portal .activity-reference:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.portal .activity-reference span {
+  font-style: normal;
+  white-space: nowrap;
+}
+.portal .role-summary .activity-reference {
+  display: var(--event-link-display, block);
+  flex-basis: 100%;
+  position: relative;
+  z-index: 1;
+  font-size: 0.96rem;
+  line-height: 1.35;
+}
+.portal .directory-caption:has(p) + .people-grid,
+.portal .people-grid:not(.filtered) .directory-group:has(.directory-heading .activity-reference) {
+  --event-link-display: none;
+}
+.portal article[aria-current='location'] {
+  --event-link-display: block;
 }
 .portal .directory-list,
 .portal .people-grid.filtered {
@@ -1240,7 +1295,7 @@ main:has(.profile-view) .directory-title {
 .portal .filtered .directory-list {
   display: contents;
 }
-.portal .filtered .directory-group h2 {
+.portal .filtered .directory-heading {
   display: none;
 }
 .portal .people-grid article:not([hidden]) {
@@ -1394,6 +1449,11 @@ main:has(.profile-view) .directory-title {
   }
 }
 @media (max-width: 740px) {
+  .portal #directory-filters label:not(.agree),
+  .portal #directory-filters select {
+    width: 100%;
+    max-width: none;
+  }
   .portal .people-grid {
     --portrait: clamp(3.55rem, 18vw, 4.65rem);
   }

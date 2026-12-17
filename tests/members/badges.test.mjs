@@ -15,7 +15,8 @@ test('Each role has a distinct figure and fits both downloadable badge layouts',
   for (const [series, roles] of Object.entries(editions)) {
     for (const role of roles) {
       for (const format of ['plate', 'seal']) {
-        const svg = makeBadge(series, role, 2026, format)
+        const svg = makeBadge(series, role, 2026, format, 'Interpretability in Psychological Models')
+        assert.match(svg, / · Interpretability in Psychological Models<\/title>/)
         assert.match(svg, /<title id="name">TMM .* 2026 — /)
         assert.ok(!/<text|href=|NaN|Infinity/.test(svg))
         const image = sharp(Buffer.from(svg))
@@ -29,8 +30,31 @@ test('Each role has a distinct figure and fits both downloadable badge layouts',
       }
     }
   }
-  const programme = makeBadge('first', 'lead', 2026, 'plate', 'programme')
+  const programme = makeBadge(
+    'first',
+    'lead',
+    2026,
+    'plate',
+    'Interpretability in Psychological Models',
+    'programme',
+  )
   assert.match(programme, /listed in the 2026 inaugural programme/)
   assert.doesNotMatch(programme, /Verify/)
+  assert.throws(() => makeBadge('service', 'speaker', 2026, 'seal', ' '), /Missing activity title/)
   assert.throws(() => makeBadge('completion', 'speaker', 2026, 'seal'), /Invalid badge/)
+})
+
+test('Badge titles wrap long words and treat markup and non-Latin text as plain text', async () => {
+  for (const format of ['plate', 'seal']) {
+    const svg = makeBadge('service', 'speaker', 2026, format, '測量研究 <script> & "models"')
+    assert.match(svg, /測量研究 &lt;script&gt; &amp;/)
+    assert.doesNotMatch(svg, /<script>/)
+    const long = makeBadge('service', 'speaker', 2026, format, 'W'.repeat(180))
+    assert.doesNotMatch(long, /NaN|Infinity/)
+    const image = sharp(Buffer.from(long))
+    const { width, height } = await image.metadata()
+    const { info } = await image.trim({ background: 'white' }).toBuffer({ resolveWithObject: true })
+    assert.ok(-info.trimOffsetLeft > 10 && width + info.trimOffsetLeft - info.width > 10)
+    assert.ok(-info.trimOffsetTop > 10 && height + info.trimOffsetTop - info.height > 10)
+  }
 })
