@@ -110,6 +110,10 @@ const groupedPanels = talks.some((t) => (t.panel?.length ?? 0) > 0);
   image={event.data.ogImage}
   compact
 >
+  <span slot="parent" class="block sm:inline">
+    <a class="network-link" href="/events/">← All events</a>
+    <span class="hidden sm:inline" aria-hidden="true"> · </span>
+  </span>
   <section class="border-b border-slate-900/10 bg-white dark:border-slate-100/10 dark:bg-slate-950">
     <div class="container-wide py-8 md:py-10">
       <dl class="grid gap-x-10 gap-y-8 sm:grid-cols-2 md:flex md:items-stretch md:gap-0 md:divide-x md:divide-slate-200 dark:md:divide-slate-800">
@@ -573,8 +577,8 @@ const groupedPanels = talks.some((t) => (t.panel?.length ?? 0) > 0);
 
   <Section>
     <div>
-      <Button href="/events" variant="secondary">
-        &larr; Back to All Events
+      <Button href="/events/" variant="secondary">
+        &larr; All events
       </Button>
     </div>
   </Section>

@@ -4,6 +4,46 @@ import { chromium } from 'playwright'
 import { serve } from '../../scripts/members/http.mjs'
 import { account, client, password } from './client.mjs'
 
+test('Both menus group open calls and scheduled events under Activities', async (t) => {
+  const c = await serve({ dist: '.members-dist' })
+  t.after(() => c.stop())
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage()
+  page.setDefaultTimeout(7500)
+  await page.route('**/*', (route) =>
+    new URL(route.request().url()).origin === c.origin ? route.continue() : route.abort(),
+  )
+  const header = page.getByRole('navigation', { name: 'Main', exact: true })
+  const views = page.getByRole('navigation', { name: 'Activities', exact: true })
+  const activeSection = page.locator('.mast-pages [aria-current], .mobile-menu [aria-current]')
+  const checkLocation = async (path, view) => {
+    await page.waitForURL(c.origin + path)
+    assert.deepEqual(await activeSection.allTextContents(), ['Activities', 'Activities'])
+    if (view) assert.equal(await views.locator('[aria-current="page"]').innerText(), view)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+  }
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 720 })
+    await page.goto(c.origin + '/')
+    if (width === 320) await header.getByRole('button', { name: 'Toggle menu' }).click()
+    assert.equal(await header.getByRole('link', { name: 'Events', exact: true }).count(), 0)
+    await header.getByRole('link', { name: 'Activities', exact: true }).click()
+    await checkLocation('/activities/', 'Open calls & proposals')
+    await views.getByRole('link', { name: 'Events & registration' }).click()
+    await checkLocation('/events/', 'Events & registration')
+    await page.locator('main a[href^="/events/interpretability-panel"]').click()
+    await page.waitForURL('**/events/interpretability-panel*')
+    assert.deepEqual(await activeSection.allTextContents(), ['Activities', 'Activities'])
+    await page.locator('.page-kicker a').click()
+    await checkLocation('/events/', 'Events & registration')
+    await views.getByRole('link', { name: 'Open calls & proposals' }).click()
+    await checkLocation('/activities/', 'Open calls & proposals')
+    await page.locator('.site-footer a[href="/events/"]').click()
+    await checkLocation('/events/', 'Events & registration')
+  }
+})
+
 test('Visitors can find people and return to an activity after joining on mobile', async (t) => {
   const c = await serve({ dist: '.members-dist' })
   t.after(() => c.stop())

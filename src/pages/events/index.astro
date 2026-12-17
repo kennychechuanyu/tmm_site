@@ -1,9 +1,8 @@
 ---
 import Programme from "../../components/Programme.astro";
-import PageLayout from "../../layouts/PageLayout.astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import ActivitiesHeader from "../../components/ActivitiesHeader.astro";
 import Section from "../../components/Section.astro";
-import ChapterHeader from "../../components/ChapterHeader.astro";
-import Button from "../../components/Button.astro";
 import { toInstants, hasEnded } from "../../utils/eventTime";
 import { getCollection } from "astro:content";
 
@@ -24,17 +23,14 @@ const pastEvents = allEvents
   .sort((a, b) => (b.data.date?.getTime() ?? 0) - (a.data.date?.getTime() ?? 0));
 ---
 
-<PageLayout
-  title="Events"
+<BaseLayout
+  title="Events & registration"
   description="TMM conferences, workshops, webinars, and meetups on psychological theory, modeling, and measurement."
-  subtitle="Meetings, discussions and challenges on theory, modeling and measurement."
   image="/images/share/events.png"
 >
+  <ActivitiesHeader current="events" />
   <Section compactTop>
-    {enabled && (
-      <p class="recruit">We’re looking for Leads and Co-leads. <a class="network-link" href="/activities/">Explore the five activities →</a></p>
-    )}
-    <div class="network-heading mt-4">
+    <div class="network-heading">
       <h2>Upcoming events</h2>
       {enabled && <a class="network-link" href="/my-tmm/#activities">My registrations →</a>}
     </div>
@@ -100,7 +96,9 @@ const pastEvents = allEvents
 
   {pastEvents.length > 0 && (
     <Section>
-      <ChapterHeader title="Past Events" />
+      <div class="network-heading">
+        <h2>Past events</h2>
+      </div>
 
       <ol class="mt-8 divide-y divide-slate-900/15 border-y border-slate-900/15 dark:divide-slate-100/15 dark:border-slate-100/15">
         {pastEvents.map((event) => {
@@ -145,16 +143,4 @@ const pastEvents = allEvents
       </ol>
     </Section>
   )}
-
-  <Section>
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <p class="text-slate-700 dark:text-slate-300">
-        Have an idea for a workshop, webinar, or reading group? We welcome proposals from network members.
-      </p>
-      <Button href={enabled?"/my-tmm/#activities/propose":"/contact/"}>Propose an activity</Button>
-    </div>
-  </Section>
-</PageLayout>
-<style>
-  .recruit { padding-block: 1rem 1.5rem; margin-bottom: 2rem; border-bottom: 1px solid var(--rule); font: 400 1.1rem/1.5 var(--humanist); color: var(--text); }
-</style>
+</BaseLayout>

@@ -1,30 +1,35 @@
 ---
-interface NavItem {
-  label: string;
-  href: string;
-}
-
 interface Props {
-  items: NavItem[];
+  mobile?: boolean;
 }
 
-const { items } = Astro.props;
-const currentPath = Astro.url.pathname;
+const { mobile = false } = Astro.props;
+const items = [
+  ...(mobile ? [{ label: "Home", href: "/" }] : []),
+  { label: "Activities", href: "/activities/" },
+  { label: "People", href: "/people/" },
+  { label: "Community", href: "/community/" },
+  { label: "Resources", href: "/resources/" },
+  { label: "News", href: "/news/" },
+  { label: "About", href: "/about/" },
+  { label: "Contact", href: "/contact/" },
+];
+const path = Astro.url.pathname.replace(/\/?$/, "/");
+const section = path.startsWith("/events/") ? "/activities/" : path;
 ---
 
-<ul class="flex items-center">
-  {items.map((item) => {
-    const isActive = currentPath === item.href ||
-      (item.href !== "/" && currentPath.startsWith(item.href));
+<ul class:list={[!mobile && "flex items-center"]}>
+  {items.map(({ label, href }) => {
+    const inSection = href !== "/" && section.startsWith(href);
 
     return (
       <li>
         <a
-          href={item.href}
-          class="nav-link"
-          aria-current={isActive ? "page" : undefined}
+          href={href}
+          class:list={[!mobile && "nav-link"]}
+          aria-current={path === href ? "page" : inSection ? "location" : undefined}
         >
-          {item.label}
+          {label}
         </a>
       </li>
     );

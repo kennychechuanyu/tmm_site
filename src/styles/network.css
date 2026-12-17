@@ -210,7 +210,7 @@ a.btn-secondary {
   min-height: 44px;
   font-size: 1.06rem;
 }
-.mobile-menu a[aria-current='page'] {
+.mobile-menu a[aria-current] {
   color: var(--navy);
   font-weight: 600;
   text-decoration: underline;

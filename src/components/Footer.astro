@@ -11,17 +11,18 @@ const columns = [
     links: [
       { label: "About", href: "/about" },
       { label: "People", href: "/people" },
-      { label: "Events", href: "/events" },
+      { label: "Resources", href: "/resources" },
       { label: "News", href: "/news" },
+      { label: "Contact", href: "/contact" },
     ],
   },
   {
     heading: "Participate",
     links: [
-      ...(members ? [{label:"My TMM", href:"/my-tmm/"},{label:"Account privacy", href:"/my-tmm/#privacy"}] : []),
-      { label: "Resources", href: "/resources" },
+      { label: "Activities", href: "/activities/" },
+      { label: "Events", href: "/events/" },
       { label: "Community", href: "/community" },
-      { label: "Contact", href: "/contact" },
+      ...(members ? [{label:"My TMM", href:"/my-tmm/"},{label:"Account privacy", href:"/my-tmm/#privacy"}] : []),
     ],
   },
 ];

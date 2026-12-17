@@ -144,7 +144,7 @@ function nav(route) {
           overview: 'My TMM',
           profile: 'Profile',
           records: 'Contributions',
-          activities: 'Activities',
+          activities: 'My activities',
           directory: 'Directory',
           board: 'Board',
         }

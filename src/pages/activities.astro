@@ -1,29 +1,28 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import ActivitiesHeader from "../components/ActivitiesHeader.astro";
 import { activities } from "../../members/open-call.mjs";
 
 const enabled = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
 const proposal = enabled ? "/my-tmm/#activities/propose" : "/contact/";
 ---
 <BaseLayout
-  title="TMM activities"
+  title="Activities — Open calls & proposals"
   description="Explore member-led activities in psychological theory, modeling and measurement. Propose a new idea, help organize a group or hear when a session opens."
 >
+  <ActivitiesHeader current="calls" />
   <div class="container-wide opportunities">
-    <header class="intro">
-      <div>
-        <h1>TMM activities</h1>
-        <p>TMM is a member-led network in psychological science. Researchers at any career stage can bring a question about theory, modeling or measurement and build an activity around it with others.</p>
-      </div>
+    <div class="intro">
+      <p>TMM is a member-led network in psychological science. Researchers at any career stage can bring a question about theory, modeling or measurement and build an activity around it with others.</p>
       <div class="proposal">
         <a href={proposal}>Propose an activity <span aria-hidden="true">→</span></a>
         <p>Share an idea, even if you don’t plan to run it yourself.</p>
       </div>
-    </header>
+    </div>
 
     <div class="programme">
       <section aria-labelledby="calls">
-        <h2 id="calls">Open calls</h2>
+        <h2 id="calls">Help organize</h2>
         <p>Choose an activity to lead or co-lead, or ask to hear when registration opens.</p>
         <a class="on-mobile" href="#how">How it works ↓</a>
         <div class="calls">
@@ -63,8 +62,8 @@ const proposal = enabled ? "/my-tmm/#activities/propose" : "/contact/";
         <h3>Each group runs its own activity</h3>
         <p>Once a Lead and TMM agree to start, the Lead can work alone or with Co-leads. Each team chooses its topics, guests and schedule. TMM helps with introductions and publicity.</p>
         <h3>Participants choose each session</h3>
-        <p>Join TMM once, for free. When a group confirms a date and capacity, we list the session on <a href="/events/">Events</a>. Register separately for each meeting or challenge round you want to attend.</p>
-        <p>Choose “I’m interested” for one email when registration opens. You can decide then whether to sign up.</p>
+        <p>Once a group confirms a date and capacity, we list the session under <a href="/events/">Events &amp; registration</a>. Membership is free. Sign up separately for each session you want to attend.</p>
+        <p>Choose “I’m interested” to get one email when registration opens. This doesn’t reserve a place.</p>
         {enabled && <a class="member-link" href="/my-tmm/#activities">My activities →</a>}
       </section>
     </div>
@@ -84,7 +83,7 @@ const proposal = enabled ? "/my-tmm/#activities/propose" : "/contact/";
   .opportunities {
     font: 400 1.1rem/1.48 var(--humanist);
     color: var(--text);
-    padding-block: clamp(2.2rem, 4vw, 3.6rem) 5rem;
+    padding-block: clamp(1.45rem, 2.5vw, 2.5rem) 5rem;
   }
   .intro, .programme {
     display: grid;
@@ -92,18 +91,16 @@ const proposal = enabled ? "/my-tmm/#activities/propose" : "/contact/";
     gap: clamp(3rem, 7.5vw, 7.5rem);
   }
   .intro {
-    align-items: end;
+    align-items: start;
     border-bottom: 1px solid var(--rule);
-    padding-bottom: clamp(2rem, 3vw, 3rem);
+    padding-bottom: clamp(1.6rem, 2.5vw, 2.5rem);
   }
-  h1, h2, h3, h4 {
+  h2, h3, h4 {
     color: var(--navy);
     font: 400 1.5rem/1.18 var(--display);
     text-wrap: pretty;
   }
-  h1 { font-size: clamp(2.45rem, 4.5vw, 3.7rem); letter-spacing: -.042em; }
-  .intro h1 + p {
-    margin-top: .8rem;
+  .intro > p {
     max-width: 62ch;
     font-size: clamp(1.13rem, 1.55vw, 1.3rem);
     line-height: 1.42;
@@ -128,7 +125,7 @@ const proposal = enabled ? "/my-tmm/#activities/propose" : "/contact/";
   }
   .proposal a:hover { box-shadow: inset 0 0 0 1px var(--navy); }
   .proposal p { margin-top: .65rem; max-width: 34ch; font-size: 1rem; }
-  .programme { margin-top: clamp(1.85rem, 3vw, 3rem); }
+  .programme { margin-top: clamp(1.6rem, 2.5vw, 2.5rem); }
   h2 { font-size: clamp(1.75rem, 2.45vw, 2.15rem); letter-spacing: -.03em; }
   h2 + p { margin-top: .45rem; }
   .calls { margin-top: 1.25rem; border-bottom: 1px solid var(--rule); }

@@ -3,7 +3,8 @@ const enabled = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
 const paths = [
   ["Find researchers", "Search the directory by research interests, methods or institution.", "/people/"],
   ["Find collaborators", "Post a research question or ask for an introduction on the member board.", enabled ? "/my-tmm/#board" : "/community/"],
-  ["Propose an activity", "Suggest a new activity or offer to organize it. You can decide on dates later.", enabled ? "/my-tmm/#activities/propose" : "/community/"],
+  ["Organize an activity", "Explore open calls for Leads and Co-leads.", "/activities/"],
+  ["Propose an activity", "Suggest a new idea, even if you don’t plan to run it yourself.", enabled ? "/my-tmm/#activities/propose" : "/community/"],
 ];
 ---
 <nav class="paths" aria-label="Take part">

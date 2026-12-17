@@ -186,7 +186,7 @@ test('Kenny Yu connects an invitation, controls two records and prints a private
     await outsider.close()
     await c.pool.query(`INSERT INTO activity(title,notes,kind,starts,ends,capacity,state,meeting_url)
       VALUES('Reading club · Measurement invariance','Bring a short reflection on one model assumption.','reading',now()+interval '10 days',now()+interval '10 days 1 hour',12,'open','https://meeting.example.test/room')`)
-    await nav('Activities').click()
+    await nav('My activities').click()
     await page.getByText('Propose an activity or research project').waitFor()
     await button('Register').click()
     await button('Join meeting').waitFor()

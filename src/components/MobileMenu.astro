@@ -1,17 +1,3 @@
----
-interface NavItem {
-  label: string;
-  href: string;
-}
-
-interface Props {
-  items: NavItem[];
-}
-
-const { items } = Astro.props;
-const currentPath = Astro.url.pathname;
----
-
 <div class="relative" id="mobile-menu-container">
   <button
     id="mobile-menu-button"
@@ -41,19 +27,7 @@ const currentPath = Astro.url.pathname;
     id="mobile-menu-dropdown"
     class="mobile-menu hidden"
   >
-    {items.map((item) => {
-      const isActive = currentPath === item.href ||
-        (item.href !== "/" && currentPath.startsWith(item.href));
-
-      return (
-        <a
-          href={item.href}
-          aria-current={isActive ? "page" : undefined}
-        >
-          {item.label}
-        </a>
-      );
-    })}
+    <slot />
   </div>
 </div>
 

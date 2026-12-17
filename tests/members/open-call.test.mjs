@@ -103,7 +103,7 @@ test('Visitors can pick a role, sign in, join, respond and withdraw from My acti
   const button = (name) => frame.getByRole('button', { name, exact: true })
   const input = (key) => frame.locator('[name="' + key + '"]').first()
   await page.goto(c.origin + '/events/')
-  await page.locator('.recruit a[href="/activities/"]').click()
+  await page.getByRole('navigation', { name: 'Activities' }).getByRole('link', { name: 'Open calls & proposals' }).click()
   const items = page.locator('.opportunities article')
   assert.equal(await items.count(), 5)
   assert.deepEqual(

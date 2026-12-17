@@ -17,7 +17,7 @@ const { title, description, subtitle, eyebrow, compact = false, image, noindex }
 <BaseLayout title={title} description={description} image={image} noindex={noindex}>
   <section class:list={["page-head", compact && "is-compact"]}>
     <div class="container-wide">
-      {eyebrow && <p class="page-kicker">{eyebrow}</p>}
+      {eyebrow && <p class="page-kicker"><slot name="parent" />{eyebrow}</p>}
       <h1 class="page-title">{title}</h1>
       {subtitle && <p class="page-sub">{subtitle}</p>}
     </div>
