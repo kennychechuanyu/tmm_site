@@ -94,7 +94,7 @@
   }
 
   .hero-title {
-    @apply font-serif text-[clamp(3rem,9vw,8rem)] font-normal leading-[0.98] tracking-[-0.025em];
+    @apply font-serif text-[clamp(min(3rem,14vw),9vw,8rem)] font-normal leading-[0.98] tracking-[-0.025em];
   }
 
   .hero-title > span {

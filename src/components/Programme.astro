@@ -2,10 +2,16 @@
 interface Props { compact?: boolean; otherEvents?: boolean }
 const {compact=false,otherEvents=false}=Astro.props
 ---
-<div data-programme data-take={compact ? 3 : 200} data-pagefind-ignore>
+<div data-programme data-compact={compact || undefined} data-take={compact ? 3 : 200} data-pagefind-ignore>
   <div data-schedule></div>
-  <div data-event-note class="event-note" hidden={otherEvents}>
-    <p>Follow the programme with <a href="/community/#updates">email updates →</a></p>
+  <div data-event-note class={compact ? "border-y border-slate-900/15 py-12 dark:border-slate-100/15" : "event-note"} hidden={otherEvents}>
+    {compact ? (
+      <p class="font-serif text-xl italic text-slate-600 dark:text-slate-400">
+        No events currently scheduled. Check back soon.
+      </p>
+    ) : (
+      <p>Follow the programme with <a href="/community/#updates">email updates →</a></p>
+    )}
   </div>
 </div>
 <script>
@@ -35,7 +41,7 @@ const {compact=false,otherEvents=false}=Astro.props
       if(!response.ok)throw Error('Programme unavailable.')
       const {events}:{events:Listing[]}=await response.json()
       if(!events.length){
-        if(!note.hidden)say('No upcoming activities are listed.', '/community/#updates','Get email updates →')
+        if(!note.hidden && !root.hasAttribute('data-compact'))say('No upcoming activities are listed.', '/community/#updates','Get email updates →')
         return
       }
       const when=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})

@@ -32,12 +32,12 @@
 #main-content:focus {
   outline: none;
 }
-.site-header {
+:where(body:not(.home)) .site-header {
   background: var(--surface);
   border-color: var(--rule);
 }
-.site-header a,
-.site-footer a {
+:where(body:not(.home)) .site-header a,
+:where(body:not(.home)) .site-footer a {
   text-underline-offset: 0.2em;
 }
 .mast,
@@ -169,20 +169,20 @@
   height: 2px;
   background: var(--ochre);
 }
-.site-footer {
+:where(body:not(.home)) .site-footer {
   background: var(--sheet);
   color: var(--navy);
   border-color: var(--rule);
 }
-.site-footer .footer-heading {
+:where(body:not(.home)) .site-footer .footer-heading {
   color: var(--navy);
   font-size: 1rem;
 }
-.site-footer .footer-link {
+:where(body:not(.home)) .site-footer .footer-link {
   color: var(--text);
   font-size: 1rem;
 }
-.site-footer .footer-link:hover {
+:where(body:not(.home)) .site-footer .footer-link:hover {
   color: var(--ink-blue);
 }
 .page-head {
@@ -208,7 +208,7 @@
 .page-kicker {
   color: var(--rust);
 }
-.section-title {
+:where(body:not(.home)) .section-title {
   color: var(--navy);
   font-weight: 400;
   letter-spacing: -0.035em;
@@ -235,11 +235,11 @@
   border-radius: 6px;
   box-shadow: 0 12px 35px #0618321c;
 }
-.mobile-menu a {
+:where(body:not(.home)) .mobile-menu a {
   min-height: 44px;
   font-size: 1.06rem;
 }
-.mobile-menu a[aria-current='page'] {
+:where(body:not(.home)) .mobile-menu a[aria-current='page'] {
   background: var(--tint);
   box-shadow: inset 3px 0 var(--ochre);
 }
@@ -303,17 +303,17 @@
   .network-heading .network-arrow {
     min-height: 32px;
   }
-  .site-footer .grid {
+  :where(body:not(.home)) .site-footer .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1.6rem;
   }
-  .site-footer .grid > div {
+  :where(body:not(.home)) .site-footer .grid > div {
     grid-column: span 2;
   }
-  .site-footer > .container-wide {
+  :where(body:not(.home)) .site-footer > .container-wide {
     padding-block: 2rem;
   }
-  .site-footer .footer-rule {
+  :where(body:not(.home)) .site-footer .footer-rule {
     margin-top: 2rem;
   }
 }

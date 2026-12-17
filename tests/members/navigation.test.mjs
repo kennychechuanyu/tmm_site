@@ -51,17 +51,31 @@ test('Visitors can find people and return to an activity after joining on mobile
   for (const width of [320, 768, 1024, 1440, 390]) {
     await page.setViewportSize({ width, height: 844 })
     await fit('Home at ' + width)
+    assert.ok(await page.locator('.hero-title').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
   }
-  await page.locator('[data-curve="2"]').click()
-  assert.equal(await page.locator('[data-curve="2"]').getAttribute('aria-pressed'), 'true')
-  assert.equal(await page.locator('[data-curve][aria-pressed="true"]').count(), 1)
+  assert.deepEqual(await page.locator('.hero-title span').allTextContents(), [
+    'Theory,',
+    'Model,',
+    'Measurement.',
+  ])
+  assert.deepEqual(await page.locator('main h2').allTextContents(), [
+    'Upcoming Events',
+    'What We Do',
+    'Our Focus',
+  ])
+  assert.equal(await page.locator('.hero a').getAttribute('href'), '/community')
+  assert.equal(await page.locator('[data-curve], .practice-plot, main .paths').count(), 0)
+  assert.equal(await page.locator('[data-event-note]').isVisible(), false)
   await button('Toggle dark mode').click()
   await button('Toggle menu').click()
   await page.keyboard.press('Tab')
   await page.keyboard.press('Escape')
   assert.equal(await button('Toggle menu').getAttribute('aria-expanded'), 'false')
   assert.equal(await page.evaluate(() => document.activeElement.id), 'mobile-menu-button')
-  await page.locator('.paths a[href="/people/"]').click()
+  await button('Toggle menu').click()
+  const menu = page.locator('#mobile-menu-dropdown')
+  await menu.getByRole('link', { name: 'My TMM', exact: true }).waitFor()
+  await menu.getByRole('link', { name: 'People', exact: true }).click()
   await page.locator('#directory-team').check()
   const query = page.locator('.directory-query input')
   await query.fill('Kenny Yu')

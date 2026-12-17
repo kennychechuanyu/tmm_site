@@ -1,36 +1,51 @@
 ---
-import LearningCurve from "./LearningCurve.astro";
-const enabled=import.meta.env.PUBLIC_TMM_MEMBERS==="1";
+interface Props {
+  subtitle: string;
+  description: string;
+  primaryCTA?: {
+    label: string;
+    href: string;
+  };
+  secondaryCTA?: {
+    label: string;
+    href: string;
+  };
+}
+
+const { subtitle, description, primaryCTA, secondaryCTA } = Astro.props;
 ---
-<section class="intro">
-  <div class="container-wide spread">
-    <div class="opening">
-      <p class="network-tag">An international research network</p>
-      <h1>Theory, <em>Model,</em><br/>Measurement<span>.</span></h1>
-      <p class="intro-copy">TMM brings psychologists, modelers and philosophers together to ask how well our measurements capture the theories we want to test.</p>
-      <div class="network-actions">
-        <a class="network-action" href={enabled?"/my-tmm/#join":"/community/"}>Join the network <span aria-hidden="true">→</span></a>
-        <a class="network-arrow" href="/events/">Explore events <span aria-hidden="true">↗</span></a>
+
+<section class="hero">
+  <div class="container-wide">
+    <p class="hero-lead">A Network for</p>
+
+    <h1 class="hero-title">
+      <span>Theory,</span>
+      <span>Model,</span>
+      <span>Measurement.</span>
+    </h1>
+
+    <div class="hero-body">
+      <p class="hero-sub">{subtitle}</p>
+
+      <div class="hero-main">
+        <p class="hero-text" set:html={description}></p>
+
+        {(primaryCTA || secondaryCTA) && (
+          <div class="mt-8 flex flex-wrap items-center gap-x-8 gap-y-4">
+            {primaryCTA && (
+              <a href={primaryCTA.href} class="btn-primary">
+                {primaryCTA.label}
+              </a>
+            )}
+            {secondaryCTA && (
+              <a href={secondaryCTA.href} class="text-link">
+                {secondaryCTA.label}
+              </a>
+            )}
+          </div>
+        )}
       </div>
     </div>
-    <LearningCurve />
   </div>
 </section>
-<style>
-  .intro{color:var(--navy);background:var(--sheet);border-bottom:1px solid var(--rule)}
-  .spread{display:grid;align-items:center;grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);gap:clamp(2rem,6.1vw,6.8rem);padding-block:clamp(3.2rem,5.6vw,5.55rem)}
-  .opening{min-width:0}
-  h1{font:400 clamp(3rem,6.55vw,5.35rem)/1.01 var(--display);letter-spacing:-.052em;margin:1.75rem 0 1.65rem -0.035em;color:var(--navy)}
-  h1 em{font-weight:400;color:var(--ink-blue)}
-  h1 span{color:var(--ochre)}
-  .intro-copy{max-width:44ch;font:400 clamp(1.13rem,1.68vw,1.35rem)/1.48 var(--humanist);text-wrap:pretty;color:var(--text)}
-  .network-actions{margin-top:2rem}
-  @media(max-width:850px){
-    .spread{grid-template-columns:1fr;padding-block:2.9rem 2rem;gap:2.3rem}
-    h1{font-size:clamp(2.75rem,11.8vw,5rem);margin-block:1.25rem}
-    .opening,.spread :global(.practice){max-width:37rem;width:100%;margin:auto}
-    .intro-copy{max-width:46ch}
-    .network-actions{margin-top:1.5rem}
-  }
-  @media(max-width:480px){.network-tag{font-size:.7rem;letter-spacing:.115em;gap:.52rem}.network-actions{gap:.65rem 1rem}.network-action,.network-arrow{font-size:.96rem}.spread{padding-top:2.2rem;gap:1.8rem}.intro-copy{font-size:1.11rem}}
-</style>

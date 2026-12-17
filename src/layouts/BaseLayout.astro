@@ -18,6 +18,7 @@ interface Props {
 }
 
 const { title, description, image, noindex } = Astro.props;
+const home = Astro.url.pathname === "/";
 ---
 
 <!doctype html>
@@ -35,7 +36,7 @@ const { title, description, image, noindex } = Astro.props;
       } catch { /* The theme can still be changed for this visit. */ }
     </script>
   </head>
-  <body class="flex min-h-screen flex-col">
+  <body class:list={["flex min-h-screen flex-col", { home }]}>
     <a
       href="#main-content"
       class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-4 focus:text-accent-800 dark:focus:bg-slate-900 dark:focus:text-accent-300"
@@ -43,12 +44,12 @@ const { title, description, image, noindex } = Astro.props;
       Skip to main content
     </a>
 
-    <Header />
+    <Header home={home} />
 
     <main id="main-content" tabindex="-1" class="flex-1" data-pagefind-body>
       <slot />
     </main>
 
-    <Footer />
+    <Footer home={home} />
   </body>
 </html>

@@ -5,8 +5,20 @@ import ThemeToggle from "./ThemeToggle.astro";
 import MobileMenu from "./MobileMenu.astro";
 import Search from "./Search.astro";
 
+interface Props { home: boolean }
+const { home } = Astro.props;
 const members = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
-const navItems = [
+const navItems = home ? [
+  { label: "Home", href: "/" },
+  { label: "About", href: "/about" },
+  { label: "People", href: "/people" },
+  { label: "Events", href: "/events" },
+  { label: "News", href: "/news" },
+  { label: "Resources", href: "/resources" },
+  { label: "Community", href: "/community" },
+  { label: "Contact", href: "/contact" },
+  ...(members ? [{ label: "My TMM", href: "/my-tmm/" }] : []),
+] : [
   { label: "Events", href: "/events/" },
   { label: "People", href: "/people/" },
   { label: "Community", href: "/community/" },
@@ -17,23 +29,29 @@ const navItems = [
 ];
 ---
 <header class="site-header sticky top-0 z-50">
-  <nav class="container-wide mast" aria-label="Main">
-    <a class="identity" href="/" aria-label="TMM, home">
-      <NetworkMark />
+  <nav class:list={["container-wide", home ? "flex h-16 items-center" : "mast"]} aria-label="Main">
+    <a class={home ? "mr-auto flex items-center" : "identity"} href="/" aria-label="TMM, home">
+      {!home && <NetworkMark />}
       <span class="wordmark">TMM</span>
+      {home && <span class="wordmark-sub hidden min-[1160px]:inline">Theory, Model, Measurement</span>}
     </a>
-    <div class="mast-pages"><Navigation items={navItems} /></div>
-    <div class="mast-tools">
+    <div class={home ? "hidden min-[900px]:flex whitespace-nowrap" : "mast-pages"}>
+      <Navigation items={navItems} />
+    </div>
+    <div class={home ? "flex items-center gap-1 min-[900px]:ml-2 min-[900px]:gap-0.5 min-[900px]:pl-2" : "mast-tools"}>
       <button type="button" data-search-open aria-label="Search" aria-haspopup="dialog" class="icon-btn">
-        <svg aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="1.65" stroke="currentColor" width="21" height="21">
-          <circle cx="10.5" cy="10.5" r="7.5" /><path stroke-linecap="round" d="m16 16 5 5" />
+        <svg aria-hidden="true" class={home ? "h-6 w-6 min-[900px]:h-5 min-[900px]:w-5" : undefined} fill="none" viewBox="0 0 24 24" stroke-width={home ? 1.6 : 1.65} stroke="currentColor" width="21" height="21">
+          {home ? <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /> :
+            <><circle cx="10.5" cy="10.5" r="7.5" /><path stroke-linecap="round" d="m16 16 5 5" /></>}
         </svg>
       </button>
       <ThemeToggle />
-      {members && <a class="member-entry" href="/my-tmm/" aria-current={Astro.url.pathname.startsWith("/my-tmm") ? "page" : undefined}>
+      {!home && members && <a class="member-entry" href="/my-tmm/" aria-current={Astro.url.pathname.startsWith("/my-tmm") ? "page" : undefined}>
         <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0" stroke-linecap="round"/></svg>My TMM
       </a>}
-      <div class="mast-small"><MobileMenu items={[{label:"Home", href:"/"},...navItems]} /></div>
+      <div class={home ? "min-[900px]:hidden" : "mast-small"}>
+        <MobileMenu items={home ? navItems : [{ label: "Home", href: "/" }, ...navItems]} />
+      </div>
     </div>
   </nav>
   <Search />

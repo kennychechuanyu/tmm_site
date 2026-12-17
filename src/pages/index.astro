@@ -1,13 +1,15 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import ParticipationLinks from "../components/ParticipationLinks.astro";
-import Programme from "../components/Programme.astro";
+import "@fontsource/brygada-1918/latin-500.css";
+import "@fontsource/source-sans-3/latin-500.css";
 import Hero from "../components/Hero.astro";
+import Programme from "../components/Programme.astro";
 import ChapterHeader from "../components/ChapterHeader.astro";
 import { toInstants, hasEnded } from "../utils/eventTime";
 import { getCollection } from "astro:content";
 
 const allEvents = await getCollection("events");
+const members = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
 const now = new Date();
 const upcomingEvents = allEvents
   .filter((event) => !hasEnded(event.data, now))
@@ -22,42 +24,67 @@ const pastEvents = allEvents
   .sort((a, b) => (b.data.date?.getTime() ?? 0) - (a.data.date?.getTime() ?? 0))
   .slice(0, 3);
 
-const focusAreas = [
+const activities = [
   {
-    title: "What do our measures capture?",
+    title: "Unite disciplines",
     description:
-      "We examine the assumptions that connect a psychological construct to the scores used to study it.",
+      "Bringing together cognitive modelers, psychometricians, experimentalists, and philosophers.",
   },
   {
-    title: "When does prediction explain?",
+    title: "Foster dialogue",
     description:
-      "We ask what a model must tell us about a process beyond predicting its outcomes.",
+      "Creating spaces where theoretical, modeling, and methodological assumptions can be questioned.",
   },
   {
-    title: "How can evidence accumulate?",
+    title: "Organize events",
     description:
-      "We separate evidence about theories from evidence about measures so findings can inform the next study.",
+      "Hosting workshops and conferences where conversations translate into concrete progress.",
+  },
+  {
+    title: "Build collaborations",
+    description:
+      "Providing a platform where joint research projects can emerge from shared understanding.",
   },
 ];
 
-const enabled = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
+const focusAreas = [
+  {
+    title: "Theory–Measurement Gap",
+    description:
+      "What we measure often isn't what we theorize. We expose the hidden assumptions.",
+  },
+  {
+    title: "Prediction–Explanation Gap",
+    description:
+      "Good predictions can come from bad theories. We investigate what it really takes for a model to explain.",
+  },
+  {
+    title: "Cumulative Science",
+    description:
+      "Evidence for theories and evidence for measures get tangled. We work to untangle them so both can genuinely accumulate.",
+  },
+];
+
+const heroDescription =
+  "TMM is an international network addressing the disconnect between what psychologists <em>theorize</em>, what they <em>model</em>, and what they actually <em>measure</em>.";
 ---
 
 <BaseLayout
   title="TMM — Theory, Model, Measurement"
   description="An international network addressing the disconnect between what psychologists theorize, what they model, and what they actually measure."
 >
-  <Hero />
-  <div class="container-wide"><ParticipationLinks /></div>
+  <Hero
+    subtitle="Bridging Theory and Measurement in Psychology"
+    description={heroDescription}
+    primaryCTA={{ label: "Join the Network", href: "/community" }}
+  />
 
-  <section class="section border-y border-slate-900/10 bg-slate-50 dark:border-slate-100/10 dark:bg-slate-900/50">
+  <section class="section bg-white dark:bg-slate-950">
     <div class="container-wide">
-      <div class="network-heading">
-        <h2>Events &amp; activities</h2>
-        <a class="network-arrow" href="/events/">All events →</a>
-      </div>
-      {enabled && <Programme compact otherEvents={upcomingEvents.length > 0} />}
-      {upcomingEvents.length > 0 && (
+      <ChapterHeader title="Upcoming Events" class="mb-8 md:mb-10" />
+
+      {members && <Programme compact otherEvents={upcomingEvents.length > 0} />}
+      {upcomingEvents.length > 0 ? (
         <ol class="divide-y divide-slate-900/15 border-y border-slate-900/15 dark:divide-slate-100/15 dark:border-slate-100/15">
           {upcomingEvents.map((event) => {
             const d = event.data.date;
@@ -112,11 +139,17 @@ const enabled = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
             );
           })}
         </ol>
+      ) : !members && (
+        <div class="border-y border-slate-900/15 py-12 dark:border-slate-100/15">
+          <p class="font-serif text-xl italic text-slate-600 dark:text-slate-400">
+            No events currently scheduled. Check back soon.
+          </p>
+        </div>
       )}
 
       {pastEvents.length > 0 && (
-        <div class="mt-9">
-          <h3 class="network-tag">Past events</h3>
+        <div class="mt-12 md:mt-14">
+          <h3 class="font-serif text-xl text-slate-900 dark:text-slate-100 md:text-2xl">Past Events</h3>
           <ol class="mt-4 divide-y divide-slate-900/15 border-y border-slate-900/15 dark:divide-slate-100/15 dark:border-slate-100/15">
             {pastEvents.map((event) => {
               const d = event.data.date!;
@@ -153,12 +186,47 @@ const enabled = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
         </div>
       )}
 
+      <div class="mt-6">
+        <a href="/events" class="text-link">View all events</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section border-y border-slate-900/10 bg-slate-50 dark:border-slate-100/10 dark:bg-slate-900/50">
+    <div class="container-wide">
+      <ChapterHeader title="What We Do" class="mb-10 md:mb-14" />
+
+      <div class="grid gap-12 lg:grid-cols-12 lg:gap-16">
+        <div class="lg:col-span-5">
+          <p class="font-serif text-3xl leading-[1.15] text-slate-900 dark:text-slate-100 md:text-[2.5rem]">
+            Psychologists <em>theorize</em>, <em>model</em>, and <em>measure</em> in disconnected ways.
+          </p>
+          <p class="mt-6 font-serif text-2xl italic leading-snug text-slate-700 dark:text-slate-300 md:text-[1.75rem]">
+            We work to align them.
+          </p>
+        </div>
+
+        <div class="lg:col-span-7">
+          <ul class="divide-y divide-slate-900/15 border-y border-slate-900/15 dark:divide-slate-100/15 dark:border-slate-100/15">
+            {activities.map((activity) => (
+              <li class="py-6 md:py-7">
+                <h3 class="font-serif text-xl leading-tight text-slate-900 dark:text-slate-100 md:text-[1.375rem]">
+                  {activity.title}
+                </h3>
+                <p class="mt-2 max-w-xl text-pretty text-[1.0625rem] leading-relaxed text-slate-700 dark:text-slate-300">
+                  {activity.description}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
     </div>
   </section>
 
   <section class="section bg-white dark:bg-slate-950">
     <div class="container-wide">
-      <ChapterHeader title="Research questions" class="mb-10 md:mb-14" />
+      <ChapterHeader title="Our Focus" class="mb-10 md:mb-14" />
 
       <div class="grid gap-10 md:grid-cols-3 md:gap-12">
         {focusAreas.map((area) => (
@@ -171,10 +239,6 @@ const enabled = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
             </p>
           </article>
         ))}
-      </div>
-      <div class="network-actions mt-10">
-        <a href="/resources/" class="network-action">Browse reading collections →</a>
-        <a href="/about/" class="network-arrow">About TMM →</a>
       </div>
     </div>
   </section>
