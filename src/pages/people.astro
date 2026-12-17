@@ -1,5 +1,6 @@
 ---
 import MemberPortal from "../components/MemberPortal.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
 import PageLayout from "../layouts/PageLayout.astro";
 import Section from "../components/Section.astro";
 import ChapterHeader from "../components/ChapterHeader.astro";
@@ -9,6 +10,8 @@ import { coordinatingCommittee, networkMembers, slugOf, sortByName } from "../da
 import { hasEnded } from "../utils/eventTime";
 import { getCollection } from "astro:content";
 
+const directory = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
+const Layout = directory ? BaseLayout : PageLayout;
 const events = await getCollection("events");
 const news = await getCollection("news");
 const key = (name: string) =>
@@ -35,13 +38,18 @@ const team = [...coordinatingCommittee].sort((a, b) =>
 );
 ---
 
-<PageLayout
+<Layout
   title="People"
-  subtitle={import.meta.env.PUBLIC_TMM_MEMBERS==="1" ? "Find researchers and explore the work they share with the network." : undefined}
   description="The coordinating team and members of the TMM network: researchers in cognitive modelling, mathematical psychology, psychometrics, machine learning and philosophy of science working on how theory, models and measurement fit together."
   image="/images/share/people.png"
 >
-  {import.meta.env.PUBLIC_TMM_MEMBERS === "1" ? <MemberPortal directory /> : <>
+  {directory ? <>
+    <header class="container-wide directory-title">
+      <h1 class="page-title">People</h1>
+      <a href="/my-tmm/#claim" data-pagefind-ignore>Connect your profile <span aria-hidden="true">→</span></a>
+    </header>
+    <MemberPortal directory />
+  </> : <>
   <Section>
     <div>
       <p class="mb-8 font-sans text-[0.9375rem] text-slate-600 dark:text-slate-400">
@@ -110,4 +118,4 @@ const team = [...coordinatingCommittee].sort((a, b) =>
     </div>
   </Section>
   </>}
-</PageLayout>
+</Layout>

@@ -103,11 +103,27 @@ test('Visitors can find people and return to an activity after joining on mobile
   assert.equal(await maria.count(), 1)
   assert.match(await maria.textContent(), /Co-lead Organizer/)
   assert.equal(await maria.getAttribute('href'), '/events/interpretability-panel/#organizers')
-  await badges
-    .first()
-    .locator('img')
-    .evaluate((img) => img.decode())
+  assert.deepEqual(await page.locator('.directory-group h2').allTextContents(), [
+    'Coordinating team',
+    'Network members',
+  ])
+  assert.deepEqual(
+    await badges.locator('use').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('href'))),
+    ['#role-lead', '#role-moderator'],
+  )
+  assert.ok(
+    await badges
+      .locator('svg')
+      .first()
+      .evaluate((svg) => svg.getBBox().width > 0),
+  )
+  const toggle = button('Filters')
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+  assert.ok(await page.locator('.directory-summary').isHidden())
+  await toggle.click()
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true')
   await page.locator('#directory-role').selectOption('speaker')
+  assert.equal(await page.locator('.directory-group h2:visible').count(), 0)
   assert.equal(await page.locator('.people-grid article:visible').count(), 3)
   await page.locator('#directory-role').selectOption('moderator')
   assert.deepEqual(
@@ -115,12 +131,20 @@ test('Visitors can find people and return to an activity after joining on mobile
     ['kenny-yu', 'niels-vanhasbroeck'],
   )
   await page.locator('#directory-team').check()
+  await toggle.click()
+  assert.equal(await page.locator('#directory-applied').innerText(), 'Moderator · Coordinating team')
+  await toggle.click()
   assert.deepEqual(await navigation(), homeNavigation)
   const query = page.locator('.directory-query input')
   await query.fill('Kenny Yu')
   await page.locator('#kenny-yu h3 a').click()
   await page.locator('.programme-history').waitFor()
   assert.equal(await page.locator('.programme-history .inaugural-mark').count(), 2)
+  await page
+    .locator('.programme-history .inaugural-mark')
+    .first()
+    .evaluate((img) => img.decode())
+  assert.equal(await page.locator('.profile-view h1').textContent(), 'Kenny Yu')
   assert.equal(await page.locator('.record a[href*="#verify/"]').count(), 0)
   await page.getByText('← All people', { exact: true }).click()
   await page.getByText('1 result', { exact: true }).waitFor()
@@ -132,6 +156,11 @@ test('Visitors can find people and return to an activity after joining on mobile
   await button('Clear filters').click()
   assert.equal(await query.inputValue(), '')
   assert.ok(!(await page.locator('#directory-team').isChecked()))
+  assert.equal(await page.locator('.directory-group h2:visible').count(), 2)
+  await page.locator('#directory-team').focus()
+  await page.keyboard.press('Escape')
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'directory-toggle')
   await fit('Mobile directory')
   await open('/events/interpretability-panel/')
   assert.deepEqual(await page.locator('#moderators li a').allTextContents(), [

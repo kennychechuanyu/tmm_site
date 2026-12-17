@@ -108,9 +108,13 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
   assert.equal(artworks, 0)
   await capture('people-sample')
   const roleFilter = page.locator('#directory-role')
-  const marked = await cards.evaluateAll((entries) => entries.map((el) => !!el.dataset.roles))
+  const marked = await cards.evaluateAll((entries) =>
+    entries.map((el) => Boolean(el.querySelector('.role-summary'))),
+  )
   assert.equal(marked.filter(Boolean).length, 24)
   assert.ok(marked.slice(0, 24).every(Boolean))
+  assert.ok(await roleFilter.isHidden())
+  await page.getByRole('button', { name: 'Filters', exact: true }).click()
   await roleFilter.selectOption('panelist')
   assert.equal(await cards.count(), 19)
   await roleFilter.selectOption('reading')
@@ -172,6 +176,14 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
   }
   await page.getByText('← All people').click()
   await kenny.waitFor()
+  const last = cards.last().locator('h3 a')
+  await last.scrollIntoViewIfNeeded()
+  const before = (await last.boundingBox()).y
+  await last.click()
+  await page.getByText('← All people', { exact: true }).click()
+  await last.waitFor()
+  assert.ok(Math.abs((await last.boundingBox()).y - before) < 3)
+  assert.ok(await last.evaluate((link) => document.activeElement === link))
   const uploaded =
     'data:image/webp;base64,' +
     (await readFile('public/images/people/small/yu-kenny.webp')).toString('base64')

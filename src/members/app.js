@@ -249,7 +249,14 @@ app.load = async () => {
       document.querySelector('.switches button:last-child')?.click()
       app.publicPreview = false
     }
-    if (tab === 'manage' && selected && document.getElementById('duty-' + selected))
+    const previous = tab === 'directory' && app.peopleSearch?.returnTo
+    const card = previous && document.getElementById(previous.id)
+    if (tab !== 'person' && app.peopleSearch) delete app.peopleSearch.returnTo
+    if (card && !card.hidden && (!route || route === 'directory')) {
+      const top = window.scrollY + card.getBoundingClientRect().top - previous.top
+      window.scrollTo({ top, behavior: 'instant' })
+      card.querySelector('h3 a')?.focus({ preventScroll: true })
+    } else if (tab === 'manage' && selected && document.getElementById('duty-' + selected))
       document.getElementById('duty-' + selected).scrollIntoView()
     else if (app.directory && route && !['directory', 'person'].includes(route))
       document.getElementById(route)?.scrollIntoView()

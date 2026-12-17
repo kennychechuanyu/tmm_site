@@ -96,25 +96,24 @@ function programmeFor(person, programme) {
     href: programme.url,
   }
 }
-const inauguralMark = (role) => html`<img class="inaugural-mark" width="144" height="144" loading="lazy"
+const inauguralMark = (role) => html`<img class="inaugural-mark" width="810" height="224" loading="lazy"
   decoding="async" alt="" src=${'/images/inaugural/' + role + '.svg'}>`
 const programmeBadge = (role, event) =>
-  html`<a class="programme-badge" href=${event.link(role)} title=${event.title + ' · View programme'}>
-    ${inauguralMark(role)}
-    <span>${roles[role]}<small>Inaugural 2026</small></span>
+  html`<a class="programme-badge" href=${event.link(role)} title=${'TMM Inaugural Event 2026 · ' + event.title}>
+    ${roleFigure(role)}<span>${roles[role]}</span><span class="sr-only"> · Inaugural Event 2026</span>
   </a>`
 function programmeHistory(event, items) {
   return html`<section class="service-year programme-history">
     <h2 class="year">2026</h2>
     <div><div class="event-heading">
-      <p class="eyebrow">TMM Inaugural Event · ${date(event.date)}</p>
+      <p class="eyebrow">${date(event.date)}</p>
       <h3><a href=${event.href}>${event.title} ↗</a></h3>
     </div>
     <div class="programme-badges">
       ${items.map(
         (role) => html`<a class="programme-badge" href=${event.link(role)}>
          ${inauguralMark(role)}
-         <span>${roles[role]}<small>View programme ↗</small></span>
+         <span class="sr-only">${roles[role]} · View programme</span>
       </a>`,
       )}
     </div></div>
@@ -163,7 +162,7 @@ export async function directory(person) {
   const filters = Object.keys(roles).filter((role) => people.some((p) => p.roles.includes(role)))
   const normalize = (value) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
   const results = (count) => (count === 1 ? '1 result' : count + ' results')
-  const search = (app.peopleSearch ||= { value: '', team: false, role: '' })
+  const search = (app.peopleSearch ||= { value: '', team: false, role: '', open: false })
   if (search.role && search.role !== 'any' && !filters.includes(search.role)) search.role = ''
   const index = (p) =>
     normalize(
@@ -176,43 +175,49 @@ export async function directory(person) {
         p.methods,
         p.looking,
         p.timezone?.replaceAll('_', ' '),
-        ...(p.roles || []).map((role) => roles[role]),
+        ...p.roles.map((role) => roles[role]),
       ]
         .filter(Boolean)
         .join(' '),
     )
-  const terms = () => normalize(search.value).trim().split(/\s+/)
-  const match = (key, team, badges, words) =>
-    (!search.team || team) &&
-    (!search.role || (search.role === 'any' ? badges.length > 0 : badges.includes(search.role))) &&
-    words.every((word) => key.includes(word))
-  const initial = people.filter((p) => match(index(p), p.team, p.roles, terms())).length
-  // Keep the selected role in view, even when it falls outside the two most recent roles.
-  const extended = new Map()
-  const summary = (person) =>
-    ref((node) => {
-      if (!node) return extended.delete(person)
-      render(roleSummary(person, search.role), node)
-      if (person.roles.length > 2) extended.set(person, node)
-    })
+  people.sort(
+    (a, b) =>
+      directoryRank(a) - directoryRank(b) ||
+      sortKey(a).localeCompare(sortKey(b)) ||
+      a.name.localeCompare(b.name),
+  )
+  const entries = people.map((p) => ({ person: p, key: index(p) }))
+  const words = () => normalize(search.value).trim().split(/\s+/).filter(Boolean)
+  const active = () => Boolean(search.value.trim() || search.role || search.team)
+  const matches = ({ person: p, key }, terms) =>
+    (!search.team || p.team) &&
+    (!search.role || (search.role === 'any' ? p.roles.length > 0 : p.roles.includes(search.role))) &&
+    terms.every((word) => key.includes(word))
+  const applied = () =>
+    [search.role === 'any' ? 'Any badge' : roles[search.role], search.team && 'Coordinating team']
+      .filter(Boolean)
+      .join(' · ')
+  const initial = words()
+  const count = entries.filter((entry) => matches(entry, initial)).length
+  const filter = () => {
+    const terms = words()
+    let found = 0
+    for (const entry of entries) {
+      entry.card.hidden = !matches(entry, terms)
+      if (!entry.card.hidden) found++
+    }
+    const grid = document.querySelector('.people-grid')
+    grid.classList.toggle('filtered', active())
+    document.querySelector('.directory-summary').hidden = !active()
+    document.querySelector('#member-count').textContent = results(found)
+    document.querySelector('#directory-applied').textContent = applied()
+    document.querySelector('#directory-empty').hidden = !!found
+  }
   const chooseRole = (role) => {
     search.role = role
-    for (const [person, node] of extended) render(roleSummary(person, role), node)
-  }
-  const filter = () => {
-    const words = terms()
-    let count = 0
-    for (const card of document.querySelectorAll('.people-grid [data-find]')) {
-      card.hidden = !match(
-        card.dataset.find,
-        card.dataset.team === 'yes',
-        card.dataset.roles.split(' ').filter(Boolean),
-        words,
-      )
-      if (!card.hidden) count++
+    for (const { person, summary } of entries) {
+      if (person.roles.length > 2) render(roleSummary(person, role), summary)
     }
-    document.querySelector('#member-count').textContent = results(count)
-    document.querySelector('#directory-empty').hidden = !!count
   }
   const clear = () => {
     search.value = ''
@@ -225,58 +230,97 @@ export async function directory(person) {
     filter()
     input.focus()
   }
-  return html`${!publicOnly && heading('Find members', 'Search public and members-only profiles.')}
-    <div class="directory-tools">
-      <label class="directory-query">Search by name, institution, role, interests, methods or time zone
-        <input type="search" autocomplete="off" .value=${search.value} placeholder="e.g. measurement, modelling, psychometrics"
-         @input=${(e) => {
-           search.value = e.currentTarget.value
-           filter()
-         }} />
-      </label>
-      <label>Event role or badge
-        <select id="directory-role" @change=${(e) => {
-          chooseRole(e.currentTarget.value)
-          filter()
-        }}>
-          <option value="" ?selected=${!search.role}>All roles</option>
-          <option value="any" ?selected=${search.role === 'any'}>Any badge</option>
-          ${filters.map((role) => html`<option value=${role} ?selected=${search.role === role}>${roles[role]}</option>`)}
-        </select>
-      </label>
-      <label class="agree"><input id="directory-team" type="checkbox" .checked=${search.team} @change=${(
-        e,
-      ) => {
-        search.team = e.currentTarget.checked
-        filter()
-      }} /> Coordinating team only</label>
-    </div>
-    <div class="directory-summary"><p id="member-count" aria-live="polite">${results(initial)}</p>
-      <button type="button" class="link" @click=${clear}>Clear filters</button>
-      ${publicOnly && html`<a href="/my-tmm/#claim">Connect your profile →</a>`}
-    </div>
-    <p id="directory-empty" class="aside" ?hidden=${initial > 0}>No matching profiles. Try another role or clear the filters.</p>
-    <div class="people-grid" ${watchPortraits(publicOnly)}>${people
-      .sort(
-        (a, b) =>
-          directoryRank(a) - directoryRank(b) ||
-          sortKey(a).localeCompare(sortKey(b)) ||
-          a.name.localeCompare(b.name),
-      )
-      .map(
-        (p) => html`
-      <article id=${p.legacy_key || p.id} data-find=${index(p)} data-roles=${p.roles.join(' ')} data-team=${p.team ? 'yes' : 'no'} ?hidden=${!match(index(p), p.team, p.roles, terms())}>
-        <div class="directory-person">
+  const toggle = () => {
+    search.open = !search.open
+    const button = document.querySelector('#directory-toggle')
+    button.setAttribute('aria-expanded', String(search.open))
+    document.querySelector('#directory-filters').hidden = !search.open
+    if (!search.open) button.focus()
+  }
+  const card = (entry) => {
+    const p = entry.person
+    const remember = (e) => {
+      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey)
+        search.returnTo = { id: entry.card.id, top: entry.card.getBoundingClientRect().top }
+    }
+    const summary = ref((node) => {
+      entry.summary = node
+      if (node) render(roleSummary(p, search.role), node)
+    })
+    return html`
+      <article id=${p.legacy_key || p.id} ${ref((node) => {
+        entry.card = node
+      })} ?hidden=${!matches(entry, initial)}>
         ${directoryPhoto(p)}
-        ${p.team && html`<p class="eyebrow">Coordinating team</p>`}
-        <h3><a href=${'#person/' + p.id}>${p.name}</a></h3>
-        <p>${[p.position, p.institution].filter(Boolean).join(', ')}</p>
-        <small>${[p.interests, p.methods, p.looking].filter(Boolean).join(' · ') || p.group}</small>
-        ${p.photo && p.credit && html`<small class="photo-credit">Photo by ${p.creditUrl ? external(p.creditUrl, p.credit) : p.credit}</small>`}
+        <div class="directory-person">
+          <h3><a href=${'#person/' + p.id} @click=${remember}>${p.name}</a></h3>
+          ${(p.institution || p.position) && html`<p>${p.institution || p.position}</p>`}
+          ${p.roles.length > 0 && html`<div class="role-summary" ${summary}></div>`}
+          ${p.photo && p.credit && html`<small class="photo-credit">Photo by ${p.creditUrl ? external(p.creditUrl, p.credit) : p.credit}</small>`}
         </div>
-        ${p.roles.length > 0 && html`<div class="role-summary" ${summary(p)}></div>`}
-      </article>`,
-      )}</div>`
+      </article>`
+  }
+  const group = (title, team) => {
+    const rows = entries.filter(({ person }) => Boolean(person.team) === team)
+    return (
+      rows.length > 0 &&
+      html`<section class=${team ? 'directory-group team' : 'directory-group'}>
+      <h2>${title}</h2>
+      <div class="directory-list">${rows.map(card)}</div>
+    </section>`
+    )
+  }
+  return html`${!publicOnly && heading('Find members', 'Search public and members-only profiles.')}
+    <div class="directory-tools" @keydown=${(e) => {
+      if (e.key === 'Escape' && search.open && e.target.type !== 'search') toggle()
+    }}>
+      <div class="directory-bar">
+        <label class="directory-query">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 6 6"/>
+          </svg>
+          <span class="sr-only">Search by name, institution, role, interests, methods or time zone</span>
+          <input type="search" autocomplete="off" .value=${search.value} placeholder="Name, topic or role"
+            @input=${(e) => {
+              search.value = e.currentTarget.value
+              filter()
+            }} />
+        </label>
+        <button type="button" id="directory-toggle" aria-expanded=${String(search.open)} aria-controls="directory-filters" @click=${toggle}>
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" aria-hidden="true">
+            <path d="M1 6h3m5 0h10M1 14h10m5 0h3"/><circle cx="6.5" cy="6" r="2.4"/><circle cx="13.5" cy="14" r="2.4"/>
+          </svg>
+          Filters
+        </button>
+      </div>
+      <div id="directory-filters" ?hidden=${!search.open}>
+        <label><span class="sr-only">Event role or badge</span>
+          <select id="directory-role" @change=${(e) => {
+            chooseRole(e.currentTarget.value)
+            filter()
+          }}>
+            <option value="" ?selected=${!search.role}>All roles</option>
+            <option value="any" ?selected=${search.role === 'any'}>Any badge</option>
+            ${filters.map((role) => html`<option value=${role} ?selected=${search.role === role}>${roles[role]}</option>`)}
+          </select>
+        </label>
+        <label class="agree"><input id="directory-team" type="checkbox" .checked=${search.team} @change=${(
+          e,
+        ) => {
+          search.team = e.currentTarget.checked
+          filter()
+        }} /> Coordinating team only</label>
+      </div>
+    </div>
+    <div class="directory-summary" ?hidden=${!active()}>
+      <p aria-live="polite"><span id="member-count">${results(count)}</span><span id="directory-applied">${applied()}</span></p>
+      <button type="button" class="link" @click=${clear}>Clear filters</button>
+    </div>
+    <p id="directory-empty" ?hidden=${count > 0}>No matching profiles. Try a different name or role.</p>
+    <div class=${active() ? 'people-grid filtered' : 'people-grid'} ${watchPortraits(publicOnly)}>
+      ${group('Coordinating team', true)}
+      ${group('Network members', false)}
+    </div>`
 }
 // Keep long public histories scannable. Only an opened record needs full seal artwork.
 function publicHistory(rows) {

@@ -6,7 +6,6 @@ export const getStaticPaths: GetStaticPaths = () =>
 
 // These are role emblems for the historical programme. They contain no personal certificate data.
 export const GET: APIRoute = ({ params }) => {
-  const svg = makeBadge("first", params.role, 2026, "seal")
-    .replace("Verify the associated record at TMM.", "Role listed in the 2026 inaugural programme.");
+  const svg = makeBadge("first", params.role, 2026, "plate", "programme");
   return new Response(svg, { headers: { "Content-Type": "image/svg+xml" } });
 };

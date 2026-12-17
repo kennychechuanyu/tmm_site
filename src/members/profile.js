@@ -24,7 +24,7 @@ export const profileDetails = ({ name, institution, photo, profile: p }) => html
       html`<div><img class="portrait" src=${photo} alt=${name} />
       ${p.credit && html`<small>${p.creditUrl ? external(p.creditUrl, p.credit) : p.credit}</small>`}</div>`
     }
-    <div><h2>${name}</h2><p class="lead">${[p.position, p.group, institution].filter(Boolean).join(' · ')}</p>
+    <div>${app.directory ? html`<h1>${name}</h1>` : html`<h2>${name}</h2>`}<p class="lead">${[p.position, p.group, institution].filter(Boolean).join(' · ')}</p>
       <p class="prose-text">${p.bio}</p>
       ${Object.entries({ interests: 'Research interests', methods: 'Methods', looking: 'Open to', timezone: 'Time zone' }).map(([k, label]) => (p[k] ? html`<p><b>${label}</b> · ${k === 'timezone' ? p[k].replaceAll('_', ' ') : p[k]}</p>` : null))}
       <div class="actions">
