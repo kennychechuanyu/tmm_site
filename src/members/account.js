@@ -323,7 +323,7 @@ export function settings() {
         <p>Membership, a sign-in account and the <a href="https://groups.google.com/g/tmm-network" rel="noreferrer">Google Group</a> are separate. Manage newsletter subscriptions directly with Google Groups.</p>
         ${
           ['member', 'guest'].includes(me?.status) &&
-          html`<p>Optional email updates for activities, recognition and introductions are ${me.updates ? 'on' : 'off'}. Codes and account security notices are separate.</p>
+          html`<p>Optional email updates for registered events, changes to issued certificates and introductions are ${me.updates ? 'on' : 'off'}. New roles appear in My TMM without email. Codes and account security notices are separate.</p>
           <div class="actions">${act(me.updates ? 'Turn off updates' : 'Email me about updates', 'updates', { enabled: !me.updates })}</div>`
         }
         ${btn('Download my data (JSON)', saveExport)}

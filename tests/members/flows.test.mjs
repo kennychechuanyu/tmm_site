@@ -137,7 +137,6 @@ test('The inaugural programme, verified claims, guests, opt-in records and withd
     (await all("SELECT kind FROM notification WHERE person=$1 AND kind='review'", person)).length,
     0,
   )
-  await kenny('updates', { enabled: false })
   assert.equal((await kenny('records')).records.length, 0)
   assert.ok(!(await staff('dashboard', { activity })).duties.some((r) => r.id === discarded.id))
   await staff('review', { record: discarded.id, decision: 'offer' }, 409)
@@ -146,7 +145,13 @@ test('The inaugural programme, verified claims, guests, opt-in records and withd
     { record: discarded.id, name: 'Kenny Yu', affiliation: 'KU Leuven', detail: 'Test' },
     409,
   )
+  const mailBeforeAssignment = c.inbox.length
   for (const r of rows) await staff('review', { record: r.id, decision: 'offer' })
+  assert.equal(c.inbox.length, mailBeforeAssignment)
+  assert.equal((await all("SELECT kind FROM notification WHERE person=$1 AND kind='review'", person)).length, 0)
+  const assigned = (await kenny('records')).records
+  assert.deepEqual(assigned.map((r) => r.id).sort(), rows.map((r) => r.id).sort())
+  assert.ok(assigned.every((r) => r.state === 'offered' && !r.visible))
   const record = rows[0].id
   await staff('respond', { record, accept: true }, 404)
   await kenny('respond', { record, accept: true })
@@ -173,6 +178,8 @@ test('The inaugural programme, verified claims, guests, opt-in records and withd
   await anon('verify', { record }, 404)
   await kenny('share', { record, visible: true })
   await staff('review', { record, decision: 'revoke' })
+  assert.equal((await all("SELECT kind FROM notification WHERE person=$1 AND kind='review'", person)).length, 1)
+  await kenny('updates', { enabled: false })
   await anon('verify', { record }, 404)
   await kenny('share', { record, visible: true }, 404)
   const correction = {
@@ -252,7 +259,12 @@ test('Activity access, concurrent last seat, queue promotion and service authori
   await host('applyOrganizer', application)
   const [ticket] = await pending()
   assert.equal(ticket.eligible, true)
+  await host('updates', { enabled: true })
+  const mailBeforeGrant = c.inbox.length
   await staff('grant', { activity, person, expires, ticket: ticket.id })
+  assert.equal((await host('calendar')).events.find((e) => e.id === activity).assigned, true)
+  assert.equal((await c.pool.query('SELECT 1 FROM notification WHERE person=$1', [person])).rowCount, 0)
+  assert.equal(c.inbox.length, mailBeforeGrant)
   assert.equal((await pending()).length, 0)
   await host('applyOrganizer', application, 409)
   const url = 'https://meeting.example.test/room?access=private'

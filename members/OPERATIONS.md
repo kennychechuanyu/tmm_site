@@ -55,6 +55,8 @@ One existing coordinator may hold the network owner role. This adds permission t
 
 ## Inaugural certificates
 
+Use **Assign to profile** for reviewed roles. The recipient sees the offer privately in **My TMM → Certificates**. Granting organizer access adds it to **My activities**. Neither assignment sends email, even when optional updates are enabled. Changes to previously issued certificates can still trigger an optional notice.
+
 The public instructions are at `/community/recognition/#inaugural`. A contributor signs in with the address supplied to the organizers. Audience members use the event address. Verified recipients review the suggested name and roles, connect their record, accept each offer privately and download the original PDF. No invitation or membership is needed for an exact match.
 
 - Use the final published programme for roles and session numbers. The earlier speakers and participants spreadsheet also contains withdrawn or superseded roles. Use it only to check addresses. Preserve issued records and withdrawals.

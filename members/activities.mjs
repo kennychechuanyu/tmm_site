@@ -233,9 +233,8 @@ export const activityActions = {
         d.person,
         a.id,
       )
-      await notify(c, d.person, 'activity')
       await c.audit('grant.' + a.id, d.person)
-      return {}
+      return { note: 'Organizer access assigned in My activities. No email sent.' }
     },
   ),
   unassign: action({ activity: id, person: id }, async (c, d) => {

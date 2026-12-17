@@ -243,7 +243,7 @@ export async function manage(activity, selected) {
       <output aria-live="polite">${duties.length} of ${duties.length} records</output>
     </div>`
     }
-    <p>Confirm the evidence and the recipient before offering a record. Registration alone does not qualify. Only the recipient can accept and publish it.</p>
+    <p>Check the evidence and the recipient. Assigning a record adds it to the person’s Certificates without sending email. Only the recipient can accept and share it.</p>
     ${
       !a.inaugural &&
       ended &&
@@ -273,7 +273,7 @@ export async function manage(activity, selected) {
         staff &&
         me.id !== d.person &&
         html`<div class="actions">
-        ${d.state === 'draft' && act('Offer to recipient', 'review', { record: d.id, decision: 'offer' }, 'primary', 'Offer this role to ' + d.name + '?')}
+        ${d.state === 'draft' && act('Assign to profile', 'review', { record: d.id, decision: 'offer' }, 'primary', 'Assign ' + roles[d.role] + ' for ' + a.title + ' to ' + d.name + '? This will appear privately in My TMM. No email will be sent.')}
         ${d.state !== 'revoked' && act('Revoke', 'review', { record: d.id, decision: 'revoke' }, 'danger', 'Revoke this record and disable verification?')}
       </div>`
       }

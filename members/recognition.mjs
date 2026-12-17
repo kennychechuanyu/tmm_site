@@ -241,7 +241,9 @@ export const recognitionActions = {
       d.name,
       row.id,
     )
-    await notify(c, row.person, 'review')
+    // New assignments appear in My TMM. Only changes to an issued certificate
+    // can trigger the recipient’s optional certificate email.
+    if (row.issued_at) await notify(c, row.person, 'review')
     await c.one(
       `UPDATE request SET resolved_at=now() WHERE kind='record correction' AND target=$1 AND resolved_at IS NULL`,
       row.id,
@@ -275,9 +277,11 @@ export const recognitionActions = {
         d.record,
       )
     }
-    if (r.state !== 'draft' || d.decision === 'offer') await notify(c, r.person, 'review')
+    if (d.decision === 'revoke' && r.state === 'issued') await notify(c, r.person, 'review')
     await c.audit(d.decision, d.record)
-    return {}
+    return d.decision === 'offer'
+      ? { note: 'Assigned to the profile. The recipient can review it in Certificates. No email sent.' }
+      : {}
   }),
   respond: action({ record: id, accept: z.boolean() }, async (c, d) => {
     check(c.me && c.me.status !== 'suspended')

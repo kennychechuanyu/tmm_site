@@ -38,7 +38,7 @@ test('An organizer can manage one assigned event but cannot approve their own co
   await page.getByRole('navigation', { name: 'Member area' }).getByText('My activities', { exact: true }).click()
   await page.getByText('Manage activity').click()
   await page.getByText('Recognition review').waitFor()
-  assert.equal(await page.getByText('Offer to recipient').count(), 0)
+  assert.equal(await page.getByText('Assign to profile').count(), 0)
   assert.equal(await page.getByText('Correct and reissue').count(), 0)
   assert.equal(await page.getByText('Grant event access').count(), 0)
   assert.equal(await page.locator('article.row').count(), 28)
