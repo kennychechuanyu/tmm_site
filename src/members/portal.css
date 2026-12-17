@@ -391,14 +391,14 @@
   text-align: center;
 }
 .portal .certificate {
-  background: #fffaf0;
+  background: #fff;
   color: #142e51;
   padding: 1rem;
-  border: 1px solid #b28c48;
+  border: 1px solid #cbd4df;
   margin-block: 2rem;
 }
 .portal .cert-inner {
-  border: 4px double #b28c48;
+  border-block: 1px solid #142e51;
   text-align: center;
   padding: clamp(1rem, 4vw, 3rem);
 }

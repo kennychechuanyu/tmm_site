@@ -66,18 +66,15 @@ export function loadArt(root = document) {
   return Promise.all([next(), next()])
 }
 const saveBadge = (r, format) =>
-  btn('Save ' + format, async () => {
+  btn(format === 'seal' ? 'Save square badge' : 'Save horizontal badge', async () => {
     const { image } = await api('artwork', { record: r.id, format })
     download('TMM-' + r.role + '-' + year(r) + '-' + format + '.svg', image)
   })
 const roleLabel = (role) => ({ reading: 'Reading Club', challenge: 'Challenge' })[role] || roles[role]
-const roleMark = (role) => {
-  const shape = ['lead', 'co'].includes(role) ? 'organizer' : role
-  return html`<span class="role-mark" data-kind=${participation(role) ? 'participation' : 'service'}>
-    <svg aria-hidden="true" width="32" height="32"><use href=${'#role-' + shape}></use></svg>
-    ${roleLabel(role)}
-  </span>`
-}
+const roleFigure = (role) => html`<svg aria-hidden="true" width="30" height="24">
+  <use href=${'#role-' + role}></use>
+</svg>`
+const roleMark = (role) => html`<span class="role-mark">${roleFigure(role)}${roleLabel(role)}</span>`
 // Match only the original programme key. A later account with the same display name cannot inherit a role.
 async function inauguralProgramme() {
   try {

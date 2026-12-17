@@ -2,16 +2,13 @@
 import "../members/portal.css";
 import designs from "../../members/art/motifs.cjs";
 
-const motifs = ["organizer", "speaker", "panelist", "moderator", "discussant", "contributor", "reading", "challenge"];
-const inks = { ink: "currentColor", paper: "var(--surface)", gilt: "var(--ochre)", shade: "var(--rule)" };
 const { directory = false } = Astro.props;
 ---
 <svg width="0" height="0" class="absolute" aria-hidden="true">
   <defs>
-    {motifs.map((role) => (
-      <symbol id={`role-${role}`} viewBox="-126 -126 252 252">
-        <circle r="121" fill="none" stroke="currentColor" stroke-width="6" />
-        <g set:html={designs.motif(role, inks)} />
+    {designs.roles.map((role) => (
+      <symbol id={`role-${role}`} viewBox="0 0 40 32">
+        <g set:html={designs.motif(role, "currentColor", "var(--brass)")} />
       </symbol>
     ))}
   </defs>
