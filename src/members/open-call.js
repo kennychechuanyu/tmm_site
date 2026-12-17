@@ -1,4 +1,13 @@
-import { activities, callFor, interestKind, roles, teams, volunteerKind } from '../../members/open-call.mjs'
+import {
+  activities,
+  callFor,
+  ideaKind,
+  interestKind,
+  involvement,
+  roles,
+  teams,
+  volunteerKind,
+} from '../../members/open-call.mjs'
 import { act, agree, app, area, change, date, fold, form, heading, html, select, text } from './ui.js'
 
 const route = (activity, kind) => (kind === volunteerKind ? 'organize/' : 'interest/') + activity.slug
@@ -14,14 +23,40 @@ const withdraw = (r) =>
       : 'Cancel this registration notice?',
   )
 
+export function proposeActivity() {
+  return html`<section class="narrow">
+    <a href="/activities/">← TMM activities</a>
+    ${heading('Propose an activity', 'A few sentences are enough. You can suggest an idea before you have a team or a date.')}
+    ${form(
+      'Send proposal',
+      html`
+      ${text('title', 'Working title', '', { max: 120, hint: 'For example, a workshop on model recovery' })}
+      ${area('description', 'What would members do together, and what question would they explore?', '', 1200)}
+      ${select('role', 'How would you like to be involved?', { '': 'Choose an option', ...involvement })}
+      <p>The coordinating team will review your idea and follow up before sharing it or recruiting organizers.</p>
+      ${agree('TMM coordinators may review my name, affiliation and proposal and contact me at my sign-in email about this idea.')}
+    `,
+      (d) => change('suggestActivity', d, 'activities'),
+    )}
+    <p>Already have a date and capacity? <a href="#activities/schedule">Submit a session for review →</a></p>
+  </section>`
+}
+
 export function myResponses() {
   const requests = app.state.requests.filter(pending)
+  const ideas = app.state.requests.filter((r) => r.kind === ideaKind && !r.resolved_at)
   return html`<section class="panel">
-    <h2>Activities seeking organizers</h2>
-    <p>
-      <a href="/activities/">Explore five activities →</a> Volunteer to lead or co-lead, or ask for a
-      registration notice.
-    </p>
+    <div class="actions">
+      <a href="/activities/">Explore open calls</a>
+      <a href="#activities/propose">Propose an activity or research project</a>
+      <a href="#activities/schedule">Submit a scheduled session</a>
+    </div>
+    ${ideas.map(
+      (r) => html`<div class="row">
+      <strong>${r.idea_title}</strong> · Proposal pending ·
+      ${act('Withdraw proposal', 'withdrawCall', { ticket: r.id }, 'link', 'Withdraw this activity proposal?')}
+    </div>`,
+    )}
     ${requests.map(
       (r) =>
         html`<div class="row">
@@ -109,6 +144,23 @@ function responsePage(slug, kind) {
 
 export const organize = (slug) => responsePage(slug, volunteerKind)
 export const interest = (slug) => responsePage(slug, interestKind)
+
+export function reviewIdeas(requests) {
+  const ideas = requests.filter((r) => r.kind === ideaKind)
+  if (!ideas.length) return false
+  return html`<h2>Activity proposals</h2>
+    <p>Check how each idea fits TMM. Agree on the next step privately with the member before publishing a call or approaching organizers.</p>
+    ${ideas.map((r) => {
+      const [title, role, ...description] = r.detail.split('\n')
+      return html`<article class="row">
+        <h3>${title}</h3>
+        <p>${[r.applicant, r.institution, r.email, date(r.created_at)].filter(Boolean).join(' · ')}</p>
+        <p><strong>${role}</strong></p>
+        <p class="prose-text">${description.join('\n')}</p>
+        ${act('Close proposal', 'resolve', { ticket: r.id }, 'line', 'Finished following up? Closing this proposal does not publish an activity.')}
+      </article>`
+    })}`
+}
 
 export function reviewCalls(requests) {
   const responses = requests.filter(callFor)

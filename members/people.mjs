@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import { z } from 'zod'
 import {
@@ -18,7 +19,7 @@ import {
 } from './core.mjs'
 import { cancelUpcoming } from './activities.mjs'
 import { records } from './recognition.mjs'
-import { activities, interestKind, roles, teams, volunteerKind } from './open-call.mjs'
+import { activities, ideaKind, interestKind, involvement, roles, teams, volunteerKind } from './open-call.mjs'
 
 const visibility = z.enum(['private', 'members', 'public'])
 const web = z.union([
@@ -167,10 +168,11 @@ async function withdraw(c, person, status) {
   await c.one('DELETE FROM notification WHERE person=$1', person)
   await c.one('UPDATE person SET updates=false WHERE id=$1', person)
   await c.one(
-    "UPDATE request SET resolved_at=now() WHERE kind IN ('organizer application',$2,$3) AND person=$1 AND resolved_at IS NULL",
+    "UPDATE request SET resolved_at=now() WHERE kind IN ('organizer application',$2,$3,$4) AND person=$1 AND resolved_at IS NULL",
     person,
     volunteerKind,
     interestKind,
+    ideaKind,
   )
   await c.one('DELETE FROM staff WHERE person=$1', person)
   await c.one('DELETE FROM organizer WHERE person=$1', person)
@@ -212,8 +214,11 @@ export const peopleActions = {
       recovery: c.recovery,
       organizer: roles.length > 0,
       requests: await c.all(
-        'SELECT id,kind,target,created_at,resolved_at FROM request WHERE account=$1 ORDER BY created_at DESC',
+        `SELECT id,kind,target,created_at,resolved_at,
+          CASE WHEN kind=$2 THEN split_part(detail,chr(10),1) END AS idea_title
+          FROM request WHERE account=$1 ORDER BY created_at DESC`,
         c.user.id,
+        ideaKind,
       ),
     }
   }),
@@ -323,6 +328,32 @@ export const peopleActions = {
     },
     (c, data) => request(c, data.kind, data.detail),
   ),
+  suggestActivity: action(
+    {
+      title: name,
+      description: required(1200),
+      role: z.enum(Object.keys(involvement)),
+      agree: z.literal(true),
+    },
+    async (c, data) => {
+      requireMember(c)
+      await limit(c.db, c.secret, 'activity-ideas', c.me.id, 5, 86400)
+      // The member row is locked for this transaction. Keep separate ideas open, even on the same day.
+      const duplicate = await c.one(
+        `SELECT 1 FROM request WHERE person=$1 AND kind=$2 AND resolved_at IS NULL
+          AND lower(split_part(detail,chr(10),1))=lower($3)`,
+        c.me.id,
+        ideaKind,
+        data.title,
+      )
+      check(!duplicate, 'You have a pending proposal with this title. Check My activities.', 409)
+      const detail = [data.title, involvement[data.role], data.description].join('\n')
+      await request(c, ideaKind, detail, randomUUID())
+      return {
+        note: 'Proposal received. The coordinating team will review it privately and follow up with you.',
+      }
+    },
+  ),
   respondToCall: action(
     {
       opportunity: z.enum(activities.map((a) => a.slug)),
@@ -368,12 +399,13 @@ export const peopleActions = {
     missing(
       await c.one(
         `UPDATE request SET resolved_at=now() WHERE id=$1 AND account=$2 AND person=$3
-          AND kind IN ($4,$5) AND resolved_at IS NULL RETURNING id`,
+          AND kind IN ($4,$5,$6) AND resolved_at IS NULL RETURNING id`,
         ticket,
         c.user.id,
         c.me.id,
         volunteerKind,
         interestKind,
+        ideaKind,
       ),
     )
     await c.audit('call.withdraw', ticket)
@@ -550,7 +582,7 @@ export const peopleActions = {
           CASE WHEN a.id IS NOT NULL THEN u."twoFactorEnabled" AND p.status='member' AND a.starts>now() AND a.state='open' END AS eligible
         FROM request r LEFT JOIN "user" u ON u.id=r.account
         LEFT JOIN activity a ON a.id=r.target AND r.kind='organizer application'
-        LEFT JOIN person p ON p.id=r.person AND (a.id IS NOT NULL OR r.kind IN ($3,$4))
+        LEFT JOIN person p ON p.id=r.person AND (a.id IS NOT NULL OR r.kind IN ($3,$4,$5))
         LEFT JOIN recognition x ON x.id=r.target AND r.kind='record correction'
         WHERE r.resolved_at IS NULL AND r.account IS DISTINCT FROM $1
         AND r.person IS DISTINCT FROM $2
@@ -560,6 +592,7 @@ export const peopleActions = {
         c.me.id,
         volunteerKind,
         interestKind,
+        ideaKind,
       ),
       log: await c.all('SELECT action,actor,target,at FROM audit ORDER BY id DESC LIMIT 50'),
     }

@@ -186,7 +186,9 @@ function afterJoin() {
   const target = location.hash.slice(1)
   if (activities.some((a) => target === 'organize/' + a.slug || target === 'interest/' + a.slug))
     return target
-  return /^(?:activities(?:\/(?:propose|[0-9a-f-]{36}))?|board(?:\/post)?|directory|records)$/.test(target)
+  return /^(?:activities(?:\/(?:propose|schedule|[0-9a-f-]{36}))?|board(?:\/post)?|directory|records)$/.test(
+    target,
+  )
     ? target
     : 'profile'
 }
@@ -203,7 +205,7 @@ const joinForm = (me) =>
 export async function connect() {
   if (app.state.me) {
     return html`<section class="narrow">
-      ${heading('Join TMM', 'Membership is free. Join to respond to the activity call.')}
+      ${heading('Join TMM', 'Membership is free. Join to propose an activity or respond to an open call.')}
       ${joinForm(app.state.me)}
     </section>`
   }
@@ -351,9 +353,16 @@ export function settings() {
           ${area('detail', 'How can we help?')}`,
           (d) => change('help', d),
         )}
-        ${requests.map((r) => html`<p class="row">${dateLabel(r)} · ${r.kind} · ${callFor(r)
-          ? html`${callFor(r).name} · ${r.resolved_at ? 'Closed' : html`<a href="#activities">Manage response</a>`}`
-          : r.resolved_at ? 'Reviewed' : 'Pending review'}</p>`)}
+        ${requests.map(
+          (r) =>
+            html`<p class="row">${dateLabel(r)} · ${r.kind} · ${
+              r.idea_title || callFor(r)
+                ? html`${r.idea_title || callFor(r).name} · ${r.resolved_at ? 'Closed' : html`<a href="#activities">Manage response</a>`}`
+                : r.resolved_at
+                  ? 'Reviewed'
+                  : 'Pending review'
+            }</p>`,
+        )}
         <p><a href="/contact/">Contact the coordinating team</a></p>
       </section>
     </div>`
@@ -368,7 +377,7 @@ export function privacy() {
     <p>Signing in, joining TMM and subscribing to the mailing list are separate choices. We use your sign-in address to verify access, send account messages and handle requests. Your sign-in address stays out of the directory unless you add it as a contact address.</p>
     <p>New member profiles are public by default. You can limit your profile to signed-in members or keep it private before joining and at any time in Profile. When you connect an existing entry, its current audience is preselected. Your choice covers your name, affiliation, portrait and other profile details. Published event programmes and news are separate.</p>
     <h2>Activities and collaboration</h2>
-    <p>Only the coordinating team reviews volunteer applications and registration notice requests. You can withdraw a pending response in My activities. A notice request covers one activity and is separate from the mailing list.</p>
+    <p>Only the coordinating team reviews activity ideas, volunteer applications and registration notice requests. You can withdraw a pending response in My activities. A notice request covers one activity and is separate from the mailing list.</p>
     <p>The team managing your activity can see your name, affiliation, registration and attendance. Coordinators review proposals, organizer applications, reports and requests. They can see the sign-in address linked to a request. Approved activity descriptions are public.</p>
     <p>Members can read published board posts even if your directory entry is private. When you request an introduction, the author sees your name and message. Only after acceptance can you see each other's supplied contact addresses. Never put private information in a post.</p>
     <h2>Recognition and verification</h2>

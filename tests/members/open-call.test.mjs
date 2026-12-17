@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { chromium } from 'playwright'
 import { serve } from '../../scripts/members/http.mjs'
-import { activities, interestKind, volunteerKind } from '../../members/open-call.mjs'
+import { activities, ideaKind, interestKind, volunteerKind } from '../../members/open-call.mjs'
 import { account, client, password, totp } from './client.mjs'
 
 const application = {
@@ -107,12 +107,14 @@ test('Visitors can pick a role, sign in, join, respond and withdraw from My acti
   const items = page.locator('.opportunities article')
   assert.equal(await items.count(), 5)
   assert.deepEqual(
-    await items.locator('h2').allTextContents(),
+    await items.locator('summary h3').allTextContents(),
     activities.map((a) => a.name),
   )
   assert.equal(await page.locator('.opportunities [href*="#interest/"]').count(), 5)
   assert.equal(await page.locator('.opportunities [href*="#organize/"]').count(), 5)
-  assert.equal(await page.locator('.opportunities [href*="#activities/"]').count(), 0)
+  assert.equal(await page.locator('.proposal [href="/my-tmm/#activities/propose"]').count(), 1)
+  assert.equal(await items.locator('[href*="#activities/"]').count(), 0)
+  assert.equal(await items.locator('details[open]').count(), 0)
   const example = page.locator('#measurement-challenge')
   await example.locator('summary').click()
   assert.ok(await example.locator('dl').isVisible())
@@ -138,6 +140,10 @@ test('Visitors can pick a role, sign in, join, respond and withdraw from My acti
   assert.equal(await input('support').evaluate((el) => el.required), false)
   await button('Submit application').click()
   await frame.getByText('Application received').waitFor()
+  await frame.getByText('← Activity details').click()
+  await example.locator('dl').waitFor()
+  await example.locator('[href*="#organize/"]').click()
+  await frame.getByText('Application received').waitFor()
   await frame.locator('a[href^="#interest/"]').click()
   await input('agree').check()
   await button('Request a notice').click()
@@ -147,6 +153,74 @@ test('Visitors can pick a role, sign in, join, respond and withdraw from My acti
   await button('Cancel notice').waitFor({ state: 'detached' })
   await button('Withdraw application').click()
   await button('Withdraw application').waitFor({ state: 'detached' })
+  await page.goto(c.origin + '/activities/')
+  await page.locator('.proposal a').click()
+  await button('Send proposal').waitFor()
+  assert.equal(await frame.locator('[name=starts], [name=capacity]').count(), 0)
+  await input('title').fill('Learning models workshop')
+  await input('description').fill('Compare simulations of learning curves.')
+  await input('role').selectOption('suggest')
+  await input('agree').check()
+  await button('Send proposal').click()
+  await frame.getByText('Learning models workshop').waitFor()
+  await button('Withdraw proposal').click()
+  await button('Withdraw proposal').waitFor({ state: 'detached' })
+  await frame.getByText('Submit a scheduled session').click()
+  await input('capacity').waitFor()
+  assert.ok(await input('starts').isVisible())
   assert.equal((await c.pool.query('SELECT * FROM request WHERE resolved_at IS NULL')).rowCount, 0)
   assert.deepEqual(errors, [])
+})
+
+test('Undated proposals stay private, allow separate ideas and never create sessions or assign roles', async (t) => {
+  const c = await serve({ debug: true })
+  t.after(() => c.stop())
+  const coordinator = await account(c, 'idea-reviewer@example.test')
+  await coordinator('join', { name: 'Test Coordinator', institution: '', agree: true })
+  const setup = await coordinator('enroll', { password })
+  await coordinator('challenge', { code: totp(setup.key), recovery: false })
+  await c.pool.query('INSERT INTO staff(person) VALUES ($1)', [(await coordinator('state')).me.id])
+  const member = await account(c, 'ideas@example.test')
+  const idea = {
+    title: 'What makes a useful measure?',
+    description: 'Read two studies together and compare their assumptions.',
+    role: 'suggest',
+    agree: true,
+  }
+  await client(c)('suggestActivity', idea, 401)
+  await member('suggestActivity', idea, 403)
+  await member('join', { name: 'Test Proposer', institution: 'Test Lab', agree: true })
+  const mail = c.inbox.length
+  await member('suggestActivity', { ...idea, agree: false }, 400)
+  await member('suggestActivity', { ...idea, role: 'staff' }, 400)
+  await member('suggestActivity', { ...idea, title: 'Multi\nline' }, 400)
+  await member('suggestActivity', { ...idea, description: ' ' }, 400)
+  await member('suggestActivity', idea)
+  await member('suggestActivity', { ...idea, title: idea.title.toLowerCase() }, 409)
+  await member('suggestActivity', { ...idea, title: 'Workshop on learning', role: 'lead' })
+  const { requests } = await coordinator('queue')
+  assert.equal(requests.length, 2)
+  const ticket = requests.find((r) => r.detail.startsWith(idea.title))
+  assert.equal(ticket.kind, ideaKind)
+  assert.equal(ticket.applicant, 'Test Proposer')
+  assert.match(ticket.detail, /suggest the idea only/)
+  const state = await member('state')
+  assert.equal(state.organizer, false)
+  assert.ok(state.requests.some((r) => r.idea_title === idea.title))
+  assert.ok(!(await coordinator('state')).requests.length)
+  assert.ok((await member('export')).requests.some((r) => r.detail.includes(idea.description)))
+  await member('queue', {}, 403)
+  await coordinator('withdrawCall', { ticket: ticket.id }, 404)
+  await member('withdrawCall', { ticket: ticket.id })
+  await coordinator('resolve', { ticket: ticket.id }, 404)
+  const remaining = (await coordinator('queue')).requests[0]
+  await coordinator('resolve', { ticket: remaining.id })
+  await member('withdrawCall', { ticket: remaining.id }, 404)
+  await member('suggestActivity', idea)
+  await member('leave', { confirm: 'LEAVE' })
+  assert.equal((await coordinator('queue')).requests.length, 0)
+  assert.equal((await client(c)('programme')).events.length, 0)
+  assert.equal((await c.pool.query('SELECT 1 FROM activity WHERE NOT inaugural')).rowCount, 0)
+  assert.equal((await c.pool.query('SELECT 1 FROM registration')).rowCount, 0)
+  assert.equal(c.inbox.length, mail)
 })

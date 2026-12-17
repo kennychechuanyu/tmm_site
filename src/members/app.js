@@ -239,7 +239,11 @@ app.load = async () => {
     else if (!state.me) {
       tab = 'claim'
       content = await connect()
-    } else if (['organize', 'interest'].includes(tab) && ['guest', 'left'].includes(state.me.status))
+    } else if (
+      ['guest', 'left'].includes(state.me.status) &&
+      (['organize', 'interest'].includes(tab) ||
+        (tab === 'activities' && ['propose', 'schedule'].includes(id)))
+    )
       content = await connect()
     else if (tab === 'statement') content = await statement()
     else if (tab === 'certificate') content = await certificate(id, false)

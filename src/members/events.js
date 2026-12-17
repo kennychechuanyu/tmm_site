@@ -16,7 +16,7 @@ import {
 } from './ui.js'
 import { roles } from './records.js'
 import { eventCalendar } from './calendar.js'
-import { myResponses } from './open-call.js'
+import { myResponses, proposeActivity } from './open-call.js'
 
 const local = (iso) => {
   if (!iso) return ''
@@ -41,7 +41,7 @@ export const peopleList = (rows) =>
   Object.fromEntries([['', 'Choose a person'], ...rows.map((p) => [p.id, p.name + ' · ' + p.institution])])
 const eventForm = (a = {}) =>
   form(
-    a.id ? 'Update activity' : 'Send proposal',
+    a.id ? 'Update activity' : 'Submit session',
     html`
   <p>Times use ${zone}. The description appears on the public activity page after approval. Keep meeting links and personal contact information private.</p>
   ${select('kind', 'Activity type', kinds, a.kind)}
@@ -50,13 +50,17 @@ const eventForm = (a = {}) =>
   ${text('ends', 'Ends', local(a.ends), { type: 'datetime-local' })}
   ${text('capacity', 'Capacity (1 to 10,000)', a.capacity || 30, { type: 'number' })}`,
     (d) =>
-      change(a.id ? 'editEvent' : 'propose', {
-        ...d,
-        starts: iso(d.starts),
-        ends: iso(d.ends),
-        capacity: Number(d.capacity),
-        ...(a.id ? { activity: a.id } : {}),
-      }),
+      change(
+        a.id ? 'editEvent' : 'propose',
+        {
+          ...d,
+          starts: iso(d.starts),
+          ends: iso(d.ends),
+          capacity: Number(d.capacity),
+          ...(a.id ? { activity: a.id } : {}),
+        },
+        a.id ? undefined : 'activities',
+      ),
   )
 const eventSummary = (a) => html`<p class="eyebrow">${kinds[a.kind]} · ${a.state}</p>
   <h2>${a.title}</h2><p>${stamp(a.starts)} – ${stamp(a.ends)} · ${zone}</p>
@@ -123,12 +127,20 @@ function application(activity) {
       )
 }
 export async function activities(selected) {
+  if (selected === 'propose') return proposeActivity()
+  if (selected === 'schedule') {
+    return html`<section class="narrow">
+      <a href="#activities">← My activities</a>
+      ${heading('Submit a scheduled session', 'Use this form when your group has agreed on a date and capacity.')}
+      <p>Still developing the idea? <a href="#activities/propose">Propose an activity →</a></p>
+      ${eventForm()}
+    </section>`
+  }
   const { events } = await api('calendar')
-  const visible = selected && selected !== 'propose' && events.find((e) => e.id === selected)
+  const visible = selected && events.find((e) => e.id === selected)
   if (visible) events.splice(0, 0, ...events.splice(events.indexOf(visible), 1))
   return html`${heading('My activities', 'Times are shown in ' + zone + '. Check here for schedule changes and waitlist promotions.')}
     ${!selected && myResponses()}
-    ${fold('Propose an activity or research project', eventForm(), selected === 'propose')}
     ${events.map((a) => {
       const upcoming = a.state === 'open' && new Date(a.starts) > new Date()
       const enrolled = ['registered', 'waitlist'].includes(a.booking)

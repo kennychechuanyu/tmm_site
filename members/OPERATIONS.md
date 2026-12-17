@@ -48,6 +48,8 @@ This local procedure sends no invitations. It requires the schema owner, the ina
 
 The public overview at `/activities/` explains the process. Each entry in `members/open-call.mjs` has a stable request ID. Keep it separate from every scheduled meeting or round.
 
+Members can submit an idea at `/my-tmm/#activities/propose` without dates, an organizing commitment or a capacity. Review it under **Coordination → Activity proposals** and agree with the member on what may be shared. A proposal may wait for a willing Lead. Closing the request does not publish it, grant access or reserve a place. For a dated meeting use `/my-tmm/#activities/schedule`.
+
 1. In **Coordination → Activity responses**, review the volunteer's preferred role, idea and support needs. Agree privately on a Lead, who will do what and when to review the arrangement. Get permission from both parties before making introductions. An application or a notice request gives no access, place or credit.
 2. When a Lead has agreed and the team is ready, change that entry's stage from `recruiting` to `preparing` in the site release. This closes new applications for that activity. Follow up with pending applicants before closing their requests. If the team steps down, reopen recruitment by restoring `recruiting`.
 3. Use a separate dated proposal for each session with agreed timing, capacity and participation criteria. A coordinator other than the proposer approves it. Grant any event access separately to eligible organizers for that event only.
