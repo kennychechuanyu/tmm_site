@@ -44,12 +44,12 @@ const home = Astro.url.pathname === "/";
       Skip to main content
     </a>
 
-    <Header home={home} />
+    <Header />
 
     <main id="main-content" tabindex="-1" class="flex-1" data-pagefind-body>
       <slot />
     </main>
 
-    <Footer home={home} />
+    <Footer />
   </body>
 </html>

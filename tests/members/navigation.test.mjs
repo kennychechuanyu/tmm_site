@@ -36,6 +36,14 @@ test('Visitors can find people and return to an activity after joining on mobile
   const button = (name) => page.getByRole('button', { name, exact: true }).first()
   const frame = page.locator('#member-frame')
   const field = (name) => frame.locator('input[name="' + name + '"]').first()
+  const navigation = () =>
+    page.evaluate(() =>
+      ['.mast-pages', '.mast-tools > .member-entry', '.mobile-menu', '.site-footer'].map((selector) => {
+        const area = document.querySelector(selector)
+        const links = area.matches('a') ? [area] : [...area.querySelectorAll('a')]
+        return links.map((a) => [a.textContent.trim(), a.getAttribute('href')])
+      }),
+    )
   const fit = async (label) => {
     await page.evaluate(() => document.fonts.ready)
     assert.equal(
@@ -45,12 +53,14 @@ test('Visitors can find people and return to an activity after joining on mobile
     )
   }
   await open('/')
+  const homeNavigation = await navigation()
   const item = page.locator('[data-schedule] a')
   await item.waitFor()
   assert.equal(await item.getAttribute('href'), '/my-tmm/#activity/' + activity.id)
   for (const width of [320, 768, 900, 1024, 1160, 1440, 390]) {
     await page.setViewportSize({ width, height: 844 })
     await fit('Home at ' + width)
+    assert.ok(await page.locator('.mast-tools > .member-entry[href="/my-tmm/"]').isVisible())
     for (const region of ['.site-header', '.site-footer']) {
       const link = page.locator(region).getByRole('link', { name: 'TMM, home', exact: true })
       assert.equal(await link.getAttribute('href'), '/')
@@ -79,9 +89,10 @@ test('Visitors can find people and return to an activity after joining on mobile
   assert.equal(await page.evaluate(() => document.activeElement.id), 'mobile-menu-button')
   await button('Toggle menu').click()
   const menu = page.locator('#mobile-menu-dropdown')
-  await menu.getByRole('link', { name: 'My TMM', exact: true }).waitFor()
+  assert.equal(await menu.getByRole('link', { name: 'My TMM', exact: true }).count(), 0)
   await menu.getByRole('link', { name: 'People', exact: true }).click()
   await page.locator('#directory-team').check()
+  assert.deepEqual(await navigation(), homeNavigation)
   const query = page.locator('.directory-query input')
   await query.fill('Kenny Yu')
   await page.locator('#kenny-yu h3 a').click()
@@ -96,11 +107,13 @@ test('Visitors can find people and return to an activity after joining on mobile
   assert.ok(!(await page.locator('#directory-team').isChecked()))
   await fit('Mobile directory')
   await open('/events/')
+  assert.deepEqual(await navigation(), homeNavigation)
   await item.click()
   await frame.getByText(activity.title, { exact: true }).waitFor()
   await frame.getByRole('link', { name: /Sign in to register/ }).click()
   await field('password').waitFor()
   await fit('Mobile sign in')
+  assert.deepEqual(await navigation(), homeNavigation)
   const area = await button('Sign in').boundingBox()
   assert.ok(area.y + area.height < 844)
   assert.equal(await button('Toggle dark mode').getAttribute('aria-pressed'), 'true')
