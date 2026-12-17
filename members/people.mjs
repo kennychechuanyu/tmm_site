@@ -52,7 +52,7 @@ const profile = z.strictObject({
   interests: short(360),
   methods: short(360),
   looking: short(360),
-  languages: short(100),
+  languages: short(100).optional(),
   timezone: short(80),
 })
 async function preparePhoto(image) {
@@ -78,6 +78,16 @@ async function preparePhoto(image) {
     photo = 'data:image/webp;base64,' + data.toString('base64')
   }
   return photo
+}
+
+function validTimeZone(value) {
+  if (!value) return true
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: value })
+    return true
+  } catch {
+    return false
+  }
 }
 
 const inviteCode = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
@@ -120,7 +130,7 @@ async function invitation(c, code) {
   check(!c.me)
   return missing(
     await c.one(
-      `SELECT p.id,p.name,p.institution,p.status,i.digest
+      `SELECT p.id,p.name,p.institution,p.status,p.visibility,i.digest
     FROM invitation i JOIN person p ON p.id=i.person
     WHERE i.digest=$1 AND i.recipient=$2 AND i.expires>now() AND i.used IS NULL
     AND p.account IS NULL AND p.status<>'suspended' FOR UPDATE OF p,i`,
@@ -223,7 +233,7 @@ export const peopleActions = {
         people: await c.all(
           `SELECT id,legacy_key,name,institution,profile->>'position' AS position,
       profile->>'group' AS "group",profile->'team' AS team,profile->>'interests' AS interests,profile->>'methods' AS methods,
-      profile->>'looking' AS looking,profile->>'languages' AS languages,profile->>'timezone' AS timezone,
+      profile->>'looking' AS looking,profile->>'timezone' AS timezone,
       CASE WHEN photo LIKE '/images/people/%' THEN photo END AS photo,
       coalesce(photo LIKE 'data:image/webp;base64,%',false) AS uploaded,
       profile->>'credit' AS credit,profile->>'creditUrl' AS "creditUrl",
@@ -241,52 +251,66 @@ export const peopleActions = {
   person: action({ person: id, publicOnly: z.boolean() }, async (c, input) => {
     const person = missing(
       await c.one(
-        `SELECT id,name,institution,profile,photo FROM person WHERE ${listed} AND id=$2`,
+        `SELECT id,legacy_key,name,institution,profile - 'languages' AS profile,photo FROM person WHERE ${listed} AND id=$2`,
         includeMembers(c, input.publicOnly),
         input.person,
       ),
     )
     return { person, records: await records(c, person.id, true) }
   }),
-  join: action({ name, institution: short(180), agree: z.literal(true) }, async (c, data) => {
-    check(!c.me || ['left', 'guest'].includes(c.me.status))
-    await c.one('SELECT pg_advisory_xact_lock(930052)')
-    if (!c.me && (await duplicate(c, data.name))) {
-      return request(c, 'possible duplicate', data.name + ' · ' + data.institution)
-    }
-    const row = c.me
-      ? await c.one(`UPDATE person SET status='member',agreed_at=now() WHERE id=$1 RETURNING id`, c.me.id)
-      : await c.one(
-          `INSERT INTO person(name,institution,account,status,agreed_at)
-          VALUES ($1,$2,$3,'member',now()) RETURNING id`,
-          data.name,
-          data.institution,
-          c.user.id,
-        )
-    await c.one('INSERT INTO membership(person) VALUES ($1)', row.id)
-    await c.audit('join', row.id)
-    return { note: 'Welcome to TMM. Your profile is private until you choose to share it.' }
-  }),
+  join: action(
+    { name, institution: short(180), agree: z.literal(true), visibility: visibility.optional() },
+    async (c, data) => {
+      check(!c.me || ['left', 'guest'].includes(c.me.status))
+      await c.one('SELECT pg_advisory_xact_lock(930052)')
+      if (!c.me && (await duplicate(c, data.name))) {
+        return request(c, 'possible duplicate', data.name + ' · ' + data.institution)
+      }
+      // Older pages promised privacy and submitted no audience. New forms send the visible choice.
+      const audience = data.visibility ?? 'private'
+      const row = c.me
+        ? await c.one(
+            `UPDATE person SET status='member',visibility=$2,agreed_at=now() WHERE id=$1 RETURNING id`,
+            c.me.id,
+            audience,
+          )
+        : await c.one(
+            `INSERT INTO person(name,institution,account,status,agreed_at,visibility)
+          VALUES ($1,$2,$3,'member',now(),$4) RETURNING id`,
+            data.name,
+            data.institution,
+            c.user.id,
+            audience,
+          )
+      await c.one('INSERT INTO membership(person) VALUES ($1)', row.id)
+      await c.audit('join', row.id)
+      return { note: 'Welcome to TMM. You can change your directory visibility in Profile.' }
+    },
+  ),
   previewInvite: action({ code: inviteCode }, async (c, { code }) => {
-    const { name, institution, status } = await invitation(c, code)
-    return { name, institution, status }
+    const { name, institution, status, visibility } = await invitation(c, code)
+    return { name, institution, status, visibility }
   }),
-  claim: action({ code: inviteCode, agree: z.literal(true) }, async (c, { code }) => {
-    requireRecent(c)
-    const row = await invitation(c, code)
-    await c.one('UPDATE invitation SET used=now() WHERE digest=$1', row.digest)
-    await c.one(
-      `UPDATE person SET account=$1,visibility='private',agreed_at=now() WHERE id=$2`,
-      c.user.id,
-      row.id,
-    )
-    await c.one(
-      `UPDATE request SET resolved_at=now() WHERE account=$1 AND kind IN ('claim','possible duplicate')`,
-      c.user.id,
-    )
-    await c.audit('claim', row.id)
-    return { note: 'Record connected. Review your profile before making it visible.' }
-  }),
+  claim: action(
+    { code: inviteCode, agree: z.literal(true), visibility: visibility.optional() },
+    async (c, { code, visibility }) => {
+      requireRecent(c)
+      const row = await invitation(c, code)
+      await c.one('UPDATE invitation SET used=now() WHERE digest=$1', row.digest)
+      await c.one(
+        `UPDATE person SET account=$1,visibility=$3,agreed_at=now() WHERE id=$2`,
+        c.user.id,
+        row.id,
+        row.status === 'member' ? (visibility ?? 'private') : 'private',
+      )
+      await c.one(
+        `UPDATE request SET resolved_at=now() WHERE account=$1 AND kind IN ('claim','possible duplicate')`,
+        c.user.id,
+      )
+      await c.audit('claim', row.id)
+      return { note: 'Record connected. Certificate sharing is managed separately.' }
+    },
+  ),
   help: action(
     {
       kind: z.enum(['claim', 'correction', 'deletion', 'appeal', 'report', 'recovery']),
@@ -368,6 +392,13 @@ export const peopleActions = {
         'This profile changed in another window. Copy your edits and reload to see the latest version.',
         409,
       )
+      check(
+        data.profile.timezone === c.me.profile.timezone || validTimeZone(data.profile.timezone),
+        'Choose a time zone from the list.',
+        400,
+      )
+      // Older profile forms can still submit this retired field.
+      delete data.profile.languages
       const photo = data.image === undefined ? c.me.photo : await preparePhoto(data.image)
       if (data.name !== c.me.name) {
         await c.one('SELECT pg_advisory_xact_lock(930052)')

@@ -26,7 +26,7 @@ export const profileDetails = ({ name, institution, photo, profile: p }) => html
     }
     <div><h2>${name}</h2><p class="lead">${[p.position, p.group, institution].filter(Boolean).join(' · ')}</p>
       <p class="prose-text">${p.bio}</p>
-      ${Object.entries({ interests: 'Research interests', methods: 'Methods', looking: 'Open to', languages: 'Languages', timezone: 'Time zone' }).map(([k, label]) => (p[k] ? html`<p><b>${label}</b> · ${p[k]}</p>` : null))}
+      ${Object.entries({ interests: 'Research interests', methods: 'Methods', looking: 'Open to', timezone: 'Time zone' }).map(([k, label]) => (p[k] ? html`<p><b>${label}</b> · ${k === 'timezone' ? p[k].replaceAll('_', ' ') : p[k]}</p>` : null))}
       <div class="actions">
         ${external(p.website, 'Website')}${external(p.website2, 'Other work')}${p.links?.map((l) => external(l.url, l.label))}
         ${p.orcid && external('https://orcid.org/' + encodeURIComponent(p.orcid), 'ORCID')}
@@ -35,7 +35,29 @@ export const profileDetails = ({ name, institution, photo, profile: p }) => html
     </div>
   </article>`
 
-const audiences = { private: 'Only me', members: 'Signed-in members', public: 'Everyone on the web' }
+const audiences = { public: 'Everyone on the web', members: 'Signed-in members', private: 'Only me' }
+export const audienceSelect = (value = 'public') =>
+  select('visibility', 'Who can find this profile?', audiences, value)
+
+function timeZoneSelect(value = '') {
+  const zones = document.querySelector('#member-frame').dataset.timeZones.split(' ')
+  const groups = new Map()
+  for (const zone of zones) {
+    const region = zone.split('/')[0]
+    if (!groups.has(region)) groups.set(region, [])
+    groups.get(region).push(zone)
+  }
+  const option = (zone) =>
+    html`<option value=${zone} ?selected=${zone === value}>${zone.replaceAll('_', ' ')}</option>`
+  return html`<label><span>Time zone (optional)</span>
+    <select name="timezone">
+      <option value="" ?selected=${!value}>Not displayed</option>
+      ${option('UTC')}
+      ${value && value !== 'UTC' && !zones.includes(value) && option(value)}
+      ${[...groups].map(([region, names]) => html`<optgroup label=${region}>${names.map(option)}</optgroup>`)}
+    </select>
+  </label>`
+}
 const labels = { self: 'Me', members: 'Member', public: 'Visitor' }
 const orcidPattern = '[0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X]'
 function validOrcid(id) {
@@ -191,7 +213,7 @@ export async function profile() {
           'Save profile',
           html`
           <div class="save-bar"><span data-draft aria-live="polite"></span><button type="submit" class="primary">Save profile</button></div>
-          ${select('visibility', 'Who can find this profile?', audiences, me.visibility)}
+          ${audienceSelect(me.visibility)}
           <h2>Academic details</h2>
           ${text('name', 'Full name', me.name, { max: 120 })}
           ${text('institution', 'Institution', me.institution, { optional: true })}
@@ -203,7 +225,7 @@ export async function profile() {
           <h2>Research & collaboration</h2>
           ${area('bio', 'About my research', p.bio, 2400, true)}
           ${optional('interests', 'Research interests')}${optional('methods', 'Methods I use')}
-          ${optional('looking', 'What I am looking for')}${optional('languages', 'Languages', 100)}${optional('timezone', 'Time zone', 80)}
+          ${optional('looking', 'What I am looking for')}${timeZoneSelect(p.timezone)}
           <h2>Links & contact</h2>
           ${text('orcid', 'ORCID iD', p.orcid, { optional: true, max: 19, pattern: orcidPattern, hint: '0000-0000-0000-0000' })}
           ${optional('website', 'Personal website', 400, 'url')}${optional('website2', 'Additional link', 400, 'url')}

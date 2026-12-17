@@ -112,6 +112,7 @@ test('Only opted-in recipients can receive updates and they can cancel undeliver
       timezone: '',
     },
   }
+  await post('saveProfile', { ...save, profile: { ...save.profile, timezone: 'Not/A_City' } }, 400)
   await post('saveProfile', { ...save, image: bad }, 400)
   assert.equal((await post('state')).me.visibility, 'private')
   const source = await readFile('public/images/people/yu-kenny.jpg')

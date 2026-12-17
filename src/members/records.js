@@ -113,8 +113,7 @@ export async function directory(person) {
         p.interests,
         p.methods,
         p.looking,
-        p.languages,
-        p.timezone,
+        p.timezone?.replaceAll('_', ' '),
         ...(p.roles || []).map((role) => roles[role]),
       ]
         .filter(Boolean)
@@ -144,7 +143,7 @@ export async function directory(person) {
   }
   return html`${!publicOnly && heading('Find members', 'Search public and members-only profiles.')}
     <div class="directory-tools">
-      <label class="directory-query">Search by name, institution, role, interests, methods, language or time zone
+      <label class="directory-query">Search by name, institution, role, interests, methods or time zone
         <input type="search" autocomplete="off" .value=${search.value} placeholder="e.g. measurement, modelling, psychometrics"
          @input=${(e) => {
            search.value = e.currentTarget.value

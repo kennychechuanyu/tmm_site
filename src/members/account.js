@@ -1,3 +1,4 @@
+import { audienceSelect } from './profile.js'
 import {
   html,
   app,
@@ -188,20 +189,26 @@ const joinForm = (me) =>
     'Join TMM',
     html`
   ${me ? html`<p>Join as ${me.name}. Your existing records will stay connected.</p>` : html`${text('name', 'Full name', '', { max: 120 })}${text('institution', 'Institution (optional)', '', { optional: true })}`}
+  ${audienceSelect(me?.status === 'left' ? me.visibility : 'public')}
+  <p>Your selection applies to your name, affiliation and profile in People. You can change it at any time.</p>
   ${agree(rules)}`,
-    (d) => change('join', me ? { name: me.name, institution: me.institution, agree: true } : d, afterJoin()),
+    (d) => change('join', me ? { ...d, name: me.name, institution: me.institution } : d, afterJoin()),
   )
 export async function connect() {
   if (app.invitation) {
     const row = await api('previewInvite', { code: app.invitation })
     return html`${heading('Connect your record', 'Check the name and affiliation before confirming.')}
       <section class="panel narrow"><h2>${row.name}</h2><p>${row.institution} · ${row.status}</p>
-        <p>Your profile will be private after connecting. Historic event programmes remain unchanged.</p>
-        ${form('Connect this record', agree(rules), async () => {
-          await api('claim', { code: app.invitation, agree: true })
-          app.invitation = ''
-          await go('records')
-        })}
+        <p>Historic event programmes remain unchanged. You control certificate sharing separately.</p>
+        ${form(
+          'Connect this record',
+          html`${row.status === 'member' && audienceSelect(row.visibility)}${agree(rules)}`,
+          async (data) => {
+            await api('claim', { code: app.invitation, ...data })
+            app.invitation = ''
+            await go('records')
+          },
+        )}
         ${btn(
           'This is not my record',
           () => {
@@ -217,7 +224,7 @@ export async function connect() {
       <section class="panel"><h2>Connect an existing profile</h2><p>Use this option if you are in People, or if you contributed as a guest. TMM will check your request against existing records.</p>
         ${form('Request an invitation', area('detail', 'Your name, affiliation and activity'), (d) => change('help', { kind: 'claim', ...d }, 'settings'))}
       </section>
-      <section class="panel"><h2>New to the network?</h2><p>Membership is free. Your profile starts private. Joining does not add you to any mailing list.</p>${joinForm()}</section>
+      <section class="panel"><h2>New to the network?</h2><p>Membership is free. Your profile is public by default. Choose a different audience below if you prefer. Joining does not subscribe you to emails.</p>${joinForm()}</section>
     </div>`
 }
 const saveExport = async () => {
@@ -345,7 +352,7 @@ export function privacy() {
     ${local && html`<p class="aside">Local trial. Use a disposable address and password. Codes appear in the terminal. Anyone with access to that terminal can see local messages. A persistent pilot keeps data and backups on this computer.</p>`}
     <h2>Account and directory</h2>
     <p>Signing in, joining TMM and subscribing to the mailing list are separate choices. We use your sign-in address to verify access, send account messages and handle requests. Your sign-in address stays out of the directory unless you add it as a contact address.</p>
-    <p>A new profile starts private. In Profile, choose who can see your academic details, portrait and contact information. Claiming an existing entry makes it private until you choose to list it again. Past public programmes and news pages are maintained separately.</p>
+    <p>New member profiles are public by default. You can limit your profile to signed-in members or keep it private before joining and at any time in Profile. When you connect an existing entry, its current audience is preselected. Your choice covers your name, affiliation, portrait and other profile details. Published event programmes and news are separate.</p>
     <h2>Activities and collaboration</h2>
     <p>The team managing your activity can see your name, affiliation, registration and attendance. Coordinators review proposals, organizer applications, reports and requests. They can see the sign-in address linked to a request. Approved activity descriptions are public.</p>
     <p>Members can read published board posts even if your directory entry is private. When you request an introduction, the author sees your name and message. Only after acceptance can you see each other's supplied contact addresses. Never put private information in a post.</p>
