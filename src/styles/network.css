@@ -67,6 +67,10 @@
   width: 37px;
   height: 37px;
 }
+.home .network-mark {
+  margin-right: 0.45rem;
+  color: var(--navy);
+}
 .mast-pages .nav-link {
   padding: 0.75rem clamp(0.54rem, 0.88vw, 1.05rem);
   font-size: 1.04rem;

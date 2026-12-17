@@ -33,8 +33,9 @@ const columns = [
   <div class="container-wide py-14 md:py-16">
     <div class="grid gap-10 md:grid-cols-12">
       <div class="md:col-span-5">
-        <a href="/" class={home ? "wordmark" : "identity"} aria-label="TMM, home">
-          {home ? "TMM" : <><NetworkMark /><span class="wordmark">TMM</span></>}
+        <a href="/" class={home ? "inline-flex items-center" : "identity"} aria-label="TMM, home">
+          <NetworkMark />
+          <span class="wordmark">TMM</span>
         </a>
         <p class="footer-text mt-4 max-w-sm">
           Bridging theory and measurement in psychological science.

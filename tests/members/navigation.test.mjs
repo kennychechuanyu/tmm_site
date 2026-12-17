@@ -48,9 +48,14 @@ test('Visitors can find people and return to an activity after joining on mobile
   const item = page.locator('[data-schedule] a')
   await item.waitFor()
   assert.equal(await item.getAttribute('href'), '/my-tmm/#activity/' + activity.id)
-  for (const width of [320, 768, 1024, 1440, 390]) {
+  for (const width of [320, 768, 900, 1024, 1160, 1440, 390]) {
     await page.setViewportSize({ width, height: 844 })
     await fit('Home at ' + width)
+    for (const region of ['.site-header', '.site-footer']) {
+      const link = page.locator(region).getByRole('link', { name: 'TMM, home', exact: true })
+      assert.equal(await link.getAttribute('href'), '/')
+      assert.ok(await link.locator('svg.network-mark').isVisible())
+    }
     assert.ok(await page.locator('.hero-title').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
   }
   assert.deepEqual(await page.locator('.hero-title span').allTextContents(), [

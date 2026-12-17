@@ -30,8 +30,8 @@ const navItems = home ? [
 ---
 <header class="site-header sticky top-0 z-50">
   <nav class:list={["container-wide", home ? "flex h-16 items-center" : "mast"]} aria-label="Main">
-    <a class={home ? "mr-auto flex items-center" : "identity"} href="/" aria-label="TMM, home">
-      {!home && <NetworkMark />}
+    <a class={home ? "mr-auto flex shrink-0 items-center" : "identity"} href="/" aria-label="TMM, home">
+      <NetworkMark />
       <span class="wordmark">TMM</span>
       {home && <span class="wordmark-sub hidden min-[1160px]:inline">Theory, Model, Measurement</span>}
     </a>
