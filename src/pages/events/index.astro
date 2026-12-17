@@ -1,4 +1,5 @@
 ---
+import Programme from "../../components/Programme.astro";
 import PageLayout from "../../layouts/PageLayout.astro";
 import Section from "../../components/Section.astro";
 import ChapterHeader from "../../components/ChapterHeader.astro";
@@ -6,6 +7,7 @@ import Button from "../../components/Button.astro";
 import { toInstants, hasEnded } from "../../utils/eventTime";
 import { getCollection } from "astro:content";
 
+const enabled = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
 const allEvents = await getCollection("events");
 const now = new Date();
 
@@ -29,7 +31,11 @@ const pastEvents = allEvents
   image="/images/share/events.png"
 >
   <Section background="white" compactTop>
-    <ChapterHeader title="Upcoming" class="mt-4" />
+    <div class="network-heading mt-4">
+      <h2>Upcoming activities</h2>
+      {enabled && <a class="network-arrow" href="/my-tmm/#activities">My registrations →</a>}
+    </div>
+    {enabled && <Programme otherEvents={upcomingEvents.length>0} />}
 
     {upcomingEvents.length > 0 ? (
       <ol class="mt-8 divide-y divide-slate-900/15 border-y border-slate-900/15 dark:divide-slate-100/15 dark:border-slate-100/15">
@@ -80,7 +86,7 @@ const pastEvents = allEvents
           );
         })}
       </ol>
-    ) : (
+    ) : !enabled && (
       <div class="mt-8 border-y border-slate-900/15 py-12 dark:border-slate-100/15">
         <p class="font-serif text-xl italic text-slate-600 dark:text-slate-400">
           No events currently scheduled. Check back soon.
@@ -142,7 +148,7 @@ const pastEvents = allEvents
       <p class="text-slate-700 dark:text-slate-300">
         Have an idea for a workshop, webinar, or reading group? We welcome proposals from network members.
       </p>
-      <Button href="/contact">Submit a Proposal</Button>
+      <Button href={enabled?"/my-tmm/#activities/propose":"/contact/"}>Propose an activity</Button>
     </div>
   </Section>
 </PageLayout>

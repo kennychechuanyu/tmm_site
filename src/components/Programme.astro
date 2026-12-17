@@ -1,0 +1,76 @@
+---
+interface Props { compact?: boolean; otherEvents?: boolean }
+const {compact=false,otherEvents=false}=Astro.props
+---
+<div data-programme data-take={compact ? 3 : 200} data-pagefind-ignore>
+  <div data-schedule></div>
+  <div data-event-note class="event-note" hidden={otherEvents}>
+    <p>Follow the programme with <a href="/community/#updates">email updates →</a></p>
+  </div>
+</div>
+<script>
+  const types: Record<string,string> = {
+    reading:"Reading group",challenge:"Challenge",project:"Research project",event:"Event"
+  }
+  type Listing = { id:string; title:string; kind:string; starts:string; ends:string }
+  async function loadProgramme(root:HTMLElement) {
+    const target=root.querySelector<HTMLElement>('[data-schedule]')!
+    const note=root.querySelector<HTMLElement>('[data-event-note]')!
+    const link=(href:string,label:string)=>{
+      const a=document.createElement('a')
+      a.href=href
+      a.textContent=label
+      return a
+    }
+    const say=(copy:string,href:string,label:string)=>{
+      note.hidden=false
+      note.replaceChildren(document.createTextNode(copy+" "),link(href,label))
+    }
+    try{
+      const response=await fetch('/api/members',{
+        method:'POST', credentials:'omit',cache:'no-store',redirect:'error',
+        signal:AbortSignal.timeout(12000),
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'programme'}),
+      })
+      if(!response.ok)throw Error('Programme unavailable.')
+      const {events}:{events:Listing[]}=await response.json()
+      if(!events.length){
+        if(!note.hidden)say('No upcoming activities are listed.', '/community/#updates','Get email updates →')
+        return
+      }
+      const when=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
+      const items=events.slice(0,Number(root.dataset.take))
+      const list=document.createElement('ul')
+      for(const row of items){
+        const li=document.createElement('li')
+        const a=link('/my-tmm/#activity/'+encodeURIComponent(row.id),'')
+        const date=document.createElement('time')
+        date.dateTime=row.starts
+        date.textContent=when.format(new Date(row.starts))
+        const type=document.createElement('span')
+        type.textContent=types[row.kind] || 'Activity'
+        const title=document.createElement('strong')
+        title.textContent=row.title
+        a.append(date,title,type)
+        li.append(a)
+        list.append(li)
+      }
+      target.replaceChildren(list)
+      note.hidden=true
+    }catch{
+      say('The live programme is unavailable.', '/my-tmm/#activities', 'Check My TMM →')
+    }
+  }
+  document.querySelectorAll<HTMLElement>('[data-programme]').forEach(loadProgramme)
+</script>
+<style is:global>
+  [data-programme]{font:400 1.08rem/1.48 var(--humanist);color:var(--text)}
+  [data-programme] li a{display:grid;grid-template-columns: minmax(210px,1fr) 2.7fr auto;align-items:center;gap:1.6rem;border-top:1px solid var(--rule);padding-block:1.3rem}
+  [data-programme] li:last-child a{border-bottom:1px solid var(--rule)}
+  [data-programme] strong{font:400 1.55rem/1.24 var(--display);color:var(--navy);overflow-wrap:anywhere}
+  [data-programme] a:hover strong{text-decoration:underline;text-decoration-thickness:1px}
+  [data-programme] li span{color:var(--rust)}
+  .event-note{border-left:2px solid var(--ochre);padding:.38rem 1rem;margin-block:1.35rem}
+  .event-note a{font-weight:600;color:var(--ink-blue);text-decoration:underline;text-underline-offset:3px}
+  @media(max-width:780px){[data-programme] li a{grid-template-columns:1fr;gap:.45rem}}
+</style>

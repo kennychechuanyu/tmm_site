@@ -62,8 +62,17 @@ const eventSummary = (a) => html`<p class="eyebrow">${kinds[a.kind]} · ${a.stat
   <p class="prose-text">${a.notes}</p>`
 export async function activity(activity) {
   const { event } = await api('activity', { activity })
-  return html`<article class="panel narrow">${eventSummary(event)}
-    <a href="/my-tmm/#activities">My activities →</a></article>`
+  const open = event.state === 'open' && new Date(event.starts) > new Date()
+  const ongoing = event.state === 'open' && !open && new Date(event.ends) > new Date()
+  const member = app.state.me?.status === 'member'
+  return html`<article class="panel narrow"><a href="/events/">← All events</a>
+    ${eventSummary(event)}
+    <div class="actions">
+      ${open && html`<a class="primary" href=${'#activities/' + event.id}>${member ? 'Registration & meeting access' : app.state.email ? 'Join TMM to register' : 'Sign in to register'} →</a>`}
+      ${open && calendarButton(event)}
+      ${ongoing && html`<a class="primary" href=${'#activities/' + event.id}>${member ? 'Meeting access' : 'Sign in for meeting access'} →</a>`}
+      ${!open && html`<a href="/events/">Explore other events →</a>`}
+    </div></article>`
 }
 export const approveOrganizer = (r) =>
   form(
@@ -112,14 +121,16 @@ function application(activity) {
         ),
       )
 }
-export async function activities() {
+export async function activities(selected) {
   const { events } = await api('calendar')
+  const visible = selected && selected !== 'propose' && events.find((e) => e.id === selected)
+  if (visible) events.splice(0, 0, ...events.splice(events.indexOf(visible), 1))
   return html`${heading('My activities', 'Times are shown in ' + zone + '. Check here for schedule changes and waitlist promotions.')}
-    ${fold('Propose an activity or research project', eventForm())}
+    ${fold('Propose an activity or research project', eventForm(), selected === 'propose')}
     ${events.map((a) => {
       const upcoming = a.state === 'open' && new Date(a.starts) > new Date()
       const enrolled = ['registered', 'waitlist'].includes(a.booking)
-      return html`<article class="row">
+      return html`<article class=${visible === a ? 'row current-activity' : 'row'}>
         ${eventSummary(a)}
         <p>${a.mine ? 'Your proposal · ' : ''}${a.assigned ? 'Organizer · ' : ''}${a.booking}${a.attended ? ' · Attendance confirmed' : ''}
         ${upcoming && html` · ${a.seats} of ${a.capacity} places taken`}</p>

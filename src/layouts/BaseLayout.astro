@@ -1,5 +1,11 @@
 ---
+import "@fontsource/brygada-1918/latin-400.css";
+import "@fontsource/brygada-1918/latin-400-italic.css";
+import "@fontsource/brygada-1918/latin-600.css";
+import "@fontsource/source-sans-3/latin-400.css";
+import "@fontsource/source-sans-3/latin-600.css";
 import "../styles/global.css";
+import "../styles/network.css";
 import SEO from "../components/SEO.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
@@ -23,21 +29,10 @@ const { title, description, image, noindex } = Astro.props;
 
     <SEO title={title} description={description} image={image} noindex={noindex} />
 
-    {!(import.meta.env.PUBLIC_TMM_MEMBERS === "1" && /^\/(my-tmm|people)\/?$/.test(Astro.url.pathname)) && <>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Brygada+1918:ital,wght@0,400..700;1,400..700&family=Source+Sans+3:ital,wght@0,400..700;1,400..700&display=swap"
-      rel="stylesheet"
-    />
-
-    </>}
-
     <script is:inline>
-      const theme = localStorage.getItem("theme");
-      if (theme === "dark") {
-        document.documentElement.classList.add("dark");
-      }
+      try {
+        if (localStorage.getItem("theme") === "dark") document.documentElement.classList.add("dark");
+      } catch { /* The theme can still be changed for this visit. */ }
     </script>
   </head>
   <body class="flex min-h-screen flex-col">
@@ -50,7 +45,7 @@ const { title, description, image, noindex } = Astro.props;
 
     <Header />
 
-    <main id="main-content" class="flex-1" data-pagefind-body>
+    <main id="main-content" tabindex="-1" class="flex-1" data-pagefind-body>
       <slot />
     </main>
 

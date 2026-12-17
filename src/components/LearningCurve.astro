@@ -1,0 +1,97 @@
+---
+// Simulated, seeded observations for the explanatory figure. No tracking or research data.
+const layers = [
+  ["Theory", "Practice could make a task faster, with the largest gains early on."],
+  ["Model", "An exponential curve predicts how quickly response times approach a lower limit."],
+  ["Measurement", "Time each response. Individual trials vary, even at the same stage of practice."],
+];
+let seed = 1207;
+const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const x = (n: number) => 64 + n * 21;
+const y = (t: number) => 244 - (t - 200) * .32;
+const f = (n: number) => 316 + 399 * Math.exp(-.205 * n);
+const path = (scale: number) => Array.from({length: 121}, (_, i) => {
+  const n = i / 6;
+  return (i ? "L" : "M") + x(n).toFixed(2) + " " + y(f(n) + scale * (74 + 80 * Math.exp(-.14 * n))).toFixed(2);
+}).join(" ");
+const trials = Array.from({length: 21}, (_, n) => n);
+const data = trials.flatMap(n => Array.from({length: 12}, () => ({
+  x: x(n) + (random() - .5) * 13, y: y(f(n) + (random()+random()+random()-1.5)*(94+91*Math.exp(-n*.18))),
+  r: 1.65 + random()*1.45, opacity: .33 + random()*.52,
+})));
+---
+<figure class="practice" data-step="1" aria-labelledby="figure-name">
+  <figcaption id="figure-name">
+    <span>Practice and response time</span><small>Simulated data</small>
+  </figcaption>
+  <svg class="practice-plot" viewBox="0 0 506 296" role="img" aria-labelledby="curve-title curve-desc">
+    <title id="curve-title">An example learning curve</title>
+    <desc id="curve-desc">With repeated practice, simulated responses get faster. Variation between individual trials remains. The line shows the predictions of an exponential model.</desc>
+    <defs><clipPath id="plot-range"><path d="M56 19H495V244H56Z"/></clipPath></defs>
+    {[200,400,600,800].map(v=><g><path d={`M54 ${y(v)}H493`} stroke="var(--rule)" stroke-dasharray={v===200?"none":"3 5"}/><text x="44" y={y(v)+4} text-anchor="end">{v}</text></g>)}
+    <text x="15" y="19" font-style="italic">ms</text>
+    {trials.map(n=><g>
+      <path d={`M${x(n)} 244v${n%5===0?6:3}`} stroke="var(--text)" />
+      {n%5===0&&<text x={x(n)} y="266" text-anchor="middle">{n}</text>}
+    </g>)}
+    <text x="275" y="290" text-anchor="middle">Practice block</text>
+    <g clip-path="url(#plot-range)">
+      <g class="bands" fill="none" stroke="var(--ink-blue)">
+        {Array.from({length:39},(_,i)=><path d={path((i-19)/19)} opacity={.07+.22*(1-Math.abs(i-19)/19)} stroke-width=".92"/>)}
+      </g>
+      <g class="observations" fill="var(--ink-blue)">
+        {data.map(p=><circle cx={p.x.toFixed(1)} cy={p.y.toFixed(1)} r={p.r.toFixed(1)} opacity={p.opacity.toFixed(2)}/>)}
+      </g>
+      <g class="prediction">
+        <path d={path(0)} fill="none" stroke="var(--sheet)" stroke-width="6" />
+        <path d={path(0)} fill="none" stroke="var(--navy)" stroke-width="3.1" />
+        {[0,3,7,12,20].map(n=><circle cx={x(n)} cy={y(f(n))} r="5.1" fill="var(--ochre)" stroke="var(--sheet)" stroke-width="2"/>)}
+      </g>
+    </g>
+    <g class="annotation">
+      <path d="M211 174 L258 85 H305" fill="none" stroke="var(--ochre)" stroke-width="1.25"/>
+      <text x="313" y="90">Predicted time</text>
+    </g>
+    <g class="raw-label">
+      <path d="M283 155 L308 85 H331" fill="none" stroke="var(--ochre)" stroke-width="1.25"/>
+      <text x="339" y="90">Single trials</text>
+    </g>
+  </svg>
+  <div class="practice-steps" role="group" aria-label="Explore the learning curve">
+    {layers.map(([title],index)=><button type="button" aria-pressed={index===1?"true":"false"} data-curve={index}>{title}</button>)}
+  </div>
+  <div class="practice-note" aria-live="polite">
+    {layers.map(([,text],i)=><p hidden={i!==1}>{text}</p>)}
+  </div>
+</figure>
+<script>
+  document.querySelectorAll<HTMLElement>(".practice").forEach(figure => {
+    const buttons = Array.from(figure.querySelectorAll<HTMLButtonElement>("[data-curve]"));
+    const notes = figure.querySelectorAll<HTMLElement>(".practice-note p");
+    const show = (step:number) => {
+      figure.dataset.step = String(step);
+      buttons.forEach((b,index) => b.setAttribute("aria-pressed", String(index === step)));
+      notes.forEach((note,index) => {note.hidden = index !== step});
+    };
+    buttons.forEach((button,index) => button.addEventListener("click", () => show(index)));
+  });
+</script>
+<style>
+  .practice{width:100%;min-width:0;color:var(--navy);font:400 1rem/1.35 var(--humanist);padding-top:.6rem}
+  figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:.45rem;flex-wrap:wrap;border-top:1px solid var(--navy);padding:.74rem 0 .1rem;font-weight:600}
+  small{color:var(--text);font-size:.77rem;letter-spacing:.1em;text-transform:uppercase;font-weight:400}
+  .practice-plot{width:100%;display:block;overflow:visible;margin:0 auto .92rem}
+  text{fill:var(--text);font:400 13px var(--humanist);font-variant-numeric:tabular-nums}
+  :is(.annotation,.raw-label) text{fill:var(--rust);font:italic 16px var(--display)}
+  .bands,.observations,.prediction,.annotation,.raw-label{transition:opacity .32s ease}
+  .observations{opacity:.64}
+  .raw-label,[data-step="0"] .observations,[data-step="0"] .annotation,[data-step="2"] :is(.bands,.annotation){opacity:0}
+  [data-step="2"] :is(.observations,.raw-label){opacity:1}
+  [data-step="2"] .prediction{opacity:.17}
+  .practice-steps{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--rule)}
+  button{font:600 1rem/1.4 var(--humanist);padding:.55rem .1rem;min-height:44px;color:var(--text);border-bottom:3px solid transparent;margin-bottom:-1px}
+  button[aria-pressed=true]{color:var(--navy);border-color:var(--ochre)}
+  button:hover{background:var(--tint)}
+  .practice-note{min-height:3.6em;padding-top:.85rem;color:var(--text);font-size:1.04rem}
+  @media(max-width:520px){text{font-size:17px} .practice-note{font-size:1rem} small{font-size:.68rem}button{font-size:.95rem}}
+</style>

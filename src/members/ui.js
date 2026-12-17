@@ -97,7 +97,8 @@ export const form = (submit, fields, handler, style = 'primary') => html`
     if (data.agree) data.agree = true
     run(() => handler(data))
   }}>${fields}<button type="submit" class=${style}>${submit}</button></form>`
-export const fold = (label, content) => html`<details><summary>${label}</summary>${content}</details>`
+export const fold = (label, content, expanded = false) =>
+  html`<details ?open=${expanded}><summary>${label}</summary>${content}</details>`
 export const heading = (title, subtitle = '', tag = 'My TMM') => html`
   <div class="portal-head"><p class="eyebrow">${tag}</p><h1>${title}</h1>${subtitle && html`<p>${subtitle}</p>`}</div>`
 export const date = (value) =>

@@ -1,8 +1,10 @@
 ---
+import NetworkMark from "./NetworkMark.astro";
 import SubscribeForm from "./SubscribeForm.astro";
 import { subscribeHref } from "../utils/newsletter";
 const currentYear = new Date().getFullYear();
 
+const members = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
 const columns = [
   {
     heading: "Network",
@@ -16,6 +18,7 @@ const columns = [
   {
     heading: "Participate",
     links: [
+      ...(members ? [{label:"My TMM", href:"/my-tmm/"},{label:"Account privacy", href:"/my-tmm/#privacy"}] : []),
       { label: "Resources", href: "/resources" },
       { label: "Community", href: "/community" },
       { label: "Contact", href: "/contact" },
@@ -28,12 +31,12 @@ const columns = [
   <div class="container-wide py-14 md:py-16">
     <div class="grid gap-10 md:grid-cols-12">
       <div class="md:col-span-5">
-        <a href="/" class="wordmark" aria-label="TMM, home">TMM</a>
+        <a href="/" class="identity" aria-label="TMM, home"><NetworkMark /><span class="wordmark">TMM</span></a>
         <p class="footer-text mt-4 max-w-sm">
           Bridging theory and measurement in psychological science.
         </p>
-        <a href="/community" class="mt-4 inline-block font-sans text-[0.9375rem] font-semibold text-slate-900 underline underline-offset-[3px] dark:text-slate-100">
-          Join the Network
+        <a href={members ? "/my-tmm/#join" : "/community/"} class="mt-4 inline-block font-sans text-[0.9375rem] font-semibold text-slate-900 underline underline-offset-[3px] dark:text-slate-100">
+          Join the network →
         </a>
       </div>
 

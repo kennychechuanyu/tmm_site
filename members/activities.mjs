@@ -73,6 +73,10 @@ function dates(d) {
   )
 }
 export const activityActions = {
+  programme: action({}, async (c) => ({
+    events: await c.all(`SELECT id,title,kind,starts,ends FROM activity
+      WHERE state='open' AND ends>now() AND NOT inaugural ORDER BY starts,id LIMIT 200`),
+  })),
   activity: action({ activity: id }, async (c, { activity }) => ({
     event: missing(
       await c.one(`SELECT ${calendar} FROM activity WHERE id=$1 AND state IN ('open','closed')`, activity),

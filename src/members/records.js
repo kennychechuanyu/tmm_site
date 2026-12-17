@@ -87,20 +87,56 @@ export async function directory(person) {
   const { people } = await api('directory', { publicOnly })
   const normalize = (value) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
   const results = (count) => (count === 1 ? '1 result' : count + ' results')
-  const filtered = (e) => {
-    const words = normalize(e.target.value).trim().split(/\s+/)
+  const search = (app.peopleSearch ||= { value: '', team: false })
+  const index = (p) =>
+    normalize(
+      [p.name, p.institution, p.position, p.group, p.interests, p.methods, p.looking, p.languages, p.timezone]
+        .filter(Boolean)
+        .join(' '),
+    )
+  const terms = () => normalize(search.value).trim().split(/\s+/)
+  const match = (key, team, words) => (!search.team || team) && words.every((word) => key.includes(word))
+  const initial = people.filter((p) => match(index(p), p.team, terms())).length
+  const filter = () => {
+    const words = terms()
     let count = 0
-    for (const card of document.querySelectorAll('[data-find]')) {
-      card.hidden = !words.every((word) => card.dataset.find.includes(word))
+    for (const card of document.querySelectorAll('.people-grid [data-find]')) {
+      card.hidden = !match(card.dataset.find, card.dataset.team === 'yes', words)
       if (!card.hidden) count++
     }
     document.querySelector('#member-count').textContent = results(count)
+    document.querySelector('#directory-empty').hidden = !!count
+  }
+  const clear = () => {
+    search.value = ''
+    search.team = false
+    const input = document.querySelector('.directory-query input')
+    input.value = ''
+    document.querySelector('#directory-team').checked = false
+    filter()
+    input.focus()
   }
   return html`${!publicOnly && heading('Find members', 'Search public and members-only profiles.')}
-    <label class="directory-query">Search by name, institution, interests, methods, language or time zone
-      <input type="search" placeholder="e.g. measurement, modelling, psychometrics" @input=${filtered} />
-    </label>
-    <p id="member-count" aria-live="polite">${results(people.length)}</p>
+    <div class="directory-tools">
+      <label class="directory-query">Search by name, institution, interests, methods, language or time zone
+        <input type="search" autocomplete="off" .value=${search.value} placeholder="e.g. measurement, modelling, psychometrics"
+         @input=${(e) => {
+           search.value = e.currentTarget.value
+           filter()
+         }} />
+      </label>
+      <label class="agree"><input id="directory-team" type="checkbox" .checked=${search.team} @change=${(
+        e,
+      ) => {
+        search.team = e.currentTarget.checked
+        filter()
+      }} /> Coordinating team only</label>
+    </div>
+    <div class="directory-summary"><p id="member-count" aria-live="polite">${results(initial)}</p>
+      <button type="button" class="link" @click=${clear}>Clear filters</button>
+      ${publicOnly && html`<a href="/my-tmm/#claim">Connect your profile →</a>`}
+    </div>
+    <p id="directory-empty" class="aside" ?hidden=${initial > 0}>No matching profiles. Try a surname or a single research term, or clear the filters.</p>
     <div class="people-grid">${people
       .sort(
         (a, b) =>
@@ -110,7 +146,7 @@ export async function directory(person) {
       )
       .map(
         (p) => html`
-      <article id=${p.legacy_key || p.id} data-find=${normalize([p.name, p.institution, p.position, p.group, p.interests, p.methods, p.looking, p.languages, p.timezone].filter(Boolean).join(' '))}>
+      <article id=${p.legacy_key || p.id} data-find=${index(p)} data-team=${p.team ? 'yes' : 'no'} ?hidden=${!match(index(p), p.team, terms())}>
         ${p.team && html`<p class="eyebrow">Coordinating team</p>`}
         <h3><a href=${'#person/' + p.id}>${p.name}</a></h3>
         <p>${[p.position, p.institution].filter(Boolean).join(', ')}</p>

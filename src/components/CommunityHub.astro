@@ -1,0 +1,76 @@
+---
+import ParticipationLinks from "./ParticipationLinks.astro";
+import SubscribeForm from "./SubscribeForm.astro";
+---
+<div class="container-wide">
+  <section class="join-options" aria-label="Membership">
+    <article>
+      <p class="network-tag">New to TMM</p>
+      <h2>Join the network</h2>
+      <p>Membership is free. Create an account with an email you expect to keep. After verification, choose <strong>Join TMM</strong> to add your profile. You decide when to make it visible.</p>
+      <div class="network-actions">
+        <a class="network-action" href="/my-tmm/#join">Create an account →</a>
+        <a class="network-arrow" href="/my-tmm/#privacy">Account privacy</a>
+      </div>
+    </article>
+    <article>
+      <p class="network-tag">Already listed or invited?</p>
+      <h2>Connect your existing record</h2>
+      <p>Sign in or create an account. Follow your personal link, or choose <strong>Request an invitation</strong> and tell us how you took part. Guests can receive recognition without joining.</p>
+      <div class="network-actions">
+        <a class="network-link" href="/my-tmm/">Open My TMM →</a>
+        <a class="network-arrow" href="/people/">Check the directory</a>
+      </div>
+    </article>
+  </section>
+  <section aria-label="Community activities" class="options">
+    <ParticipationLinks />
+  </section>
+</div>
+<section class="recognition">
+  <div class="container-wide">
+    <div>
+      <p class="network-tag">Academic service</p>
+      <h2>Contributions to TMM</h2>
+      <p>Keep a record of your roles and completed activities. Review each offer, ask for a correction or accept it privately. Share a certificate or print a service record when you choose.</p>
+      <a href="/my-tmm/#records" class="network-arrow">My contributions →</a>
+    </div>
+    <dl>
+      <div>
+        <dt>Contribution</dt>
+        <dd>Organizing, speaking, moderating, serving on a panel, or giving substantive research feedback.</dd>
+      </div>
+      <div>
+        <dt>Participation</dt>
+        <dd>Completing the stated criteria for a reading group or a modeling or measurement challenge. Registration alone does not earn a badge.</dd>
+      </div>
+    </dl>
+  </div>
+</section>
+<section class="container-wide subscribe" id="updates">
+  <div>
+    <h2>Follow the network by email</h2>
+    <p>Get occasional announcements about events and discussion topics. The Google Group is optional and separate from your TMM account.</p>
+  </div>
+  <SubscribeForm note="Google will email you to confirm your subscription." />
+</section>
+<style>
+  :is(.join-options,.recognition .container-wide,.subscribe){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(2rem,7vw,7.5rem);padding-block:clamp(2.6rem,5vw,4.7rem)}
+  article{display:flex;flex-direction:column;align-items:flex-start}
+  h2{color:var(--navy);font:400 clamp(1.75rem,2.65vw,2.25rem)/1.16 var(--display);letter-spacing:-.03em;margin:1.06rem 0 .65rem}
+  p:not(.network-tag),dd{color:var(--text);font:400 1.12rem/1.53 var(--humanist);max-width:54ch}
+  .network-actions{margin-top:auto;padding-top:1.5rem}
+  .options,dl div{border-top:1px solid var(--rule)}
+  .recognition{background:var(--tint)}
+  .recognition a{margin-top:1rem}
+  dl div{padding:1rem 0}
+  dl div:first-child{border-top:1px solid var(--navy)}
+  dt{font:400 1.4rem/1.32 var(--display);color:var(--navy);margin-bottom:.28rem}
+  .subscribe{align-items:center}
+  .subscribe h2{margin-top:0}
+  @media(max-width:750px){
+    :is(.join-options,.recognition .container-wide,.subscribe){grid-template-columns:1fr;gap:1.8rem}
+    article + article{padding-top:2rem;border-top:1px solid var(--rule)}
+    p:not(.network-tag),dd{font-size:1.05rem}
+  }
+</style>

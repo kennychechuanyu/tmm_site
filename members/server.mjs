@@ -13,7 +13,16 @@ const actions = {
   ...recognitionActions,
   ...communityActions,
 }
-const publicReads = new Set(['state', 'directory', 'person', 'activity', 'artwork', 'verify', 'verifyLink'])
+const publicReads = new Set([
+  'state',
+  'directory',
+  'person',
+  'programme',
+  'activity',
+  'artwork',
+  'verify',
+  'verifyLink',
+])
 const maxBytes = 810000
 
 async function payload(req) {

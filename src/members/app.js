@@ -66,6 +66,16 @@ async function overview() {
   }
   <div class="home-columns">
     <section>
+      ${
+        !issued.length &&
+        !offers.length &&
+        html`<section class="next-links">
+        <h2>Take part in TMM</h2>
+        <a href="#directory">Find researchers by interest or method <span>→</span></a>
+        <a href="#board/post">Share a question or find a collaborator <span>→</span></a>
+        <a href="#activities/propose">Propose an activity <span>→</span></a>
+      </section>`
+      }
       <div class="section-top"><h2>Contributions to TMM</h2><a href="#records">View all →</a></div>
       ${
         issued.length
@@ -114,9 +124,9 @@ async function overview() {
               .slice(0, 3)
               .map(
                 (e) =>
-                  html`<article class="row"><p class="eyebrow">${date(e.starts)} · ${e.assigned ? 'Organizer' : e.booking || 'Open'}</p><a href="#activities">${e.title}</a></article>`,
+                  html`<article class="row"><p class="eyebrow">${date(e.starts)} · ${e.assigned ? 'Organizer' : e.booking || 'Open'}</p><a href=${'#activities/' + e.id}>${e.title}</a></article>`,
               )
-          : html`<p>No upcoming activities yet. Propose a reading group or find a co-organizer on the board.</p>`
+          : html`<p>No upcoming activities yet. <a href="#activities/propose">Propose a reading group</a> or <a href="#board/post">find a co-organizer</a>.</p>`
       }
       <div class="actions"><a href="#activities">My activities →</a><a href="#board">Community board →</a></div>
     </section>
@@ -160,6 +170,7 @@ app.expire = () => {
   resetView()
   app.dirty = false
   app.state = {}
+  app.peopleSearch = null
   app.auth = app.enroll = app.newAddress = null
   app.invitation = reviewKey = ''
   note()
@@ -234,7 +245,7 @@ app.load = async () => {
     } else if (tab === 'person') content = await directory(id)
     else {
       if (!Object.hasOwn(views, tab)) tab = 'overview'
-      content = await views[tab](tab === 'manage' ? id : undefined, selected)
+      content = await views[tab](['manage', 'activities', 'board'].includes(tab) ? id : undefined, selected)
     }
     if (current !== revision) return
     render(nothing, frame)
@@ -264,6 +275,7 @@ app.load = async () => {
 }
 if (frame) {
   frame.replaceChildren()
+  render(html`<p role="status">${app.directory ? 'Loading the directory…' : 'Loading My TMM…'}</p>`, frame)
   if (!app.directory && location.protocol !== 'file:' && 'BroadcastChannel' in window) {
     app.channel = new BroadcastChannel('tmm-account')
     app.channel.onmessage = ({ data }) => {

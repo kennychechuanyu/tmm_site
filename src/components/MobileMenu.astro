@@ -18,6 +18,7 @@ const currentPath = Astro.url.pathname;
     type="button"
     class="icon-btn"
     aria-expanded="false"
+    aria-controls="mobile-menu-dropdown"
     aria-label="Toggle menu"
   >
     <svg
@@ -77,6 +78,10 @@ const currentPath = Astro.url.pathname;
       button.setAttribute("aria-expanded", "false");
     }
 
+    dropdown.addEventListener("click", closeMenu);
+    document.addEventListener("focusin", (event) => {
+      if (isOpen && !button.parentElement?.contains(event.target as Node)) closeMenu();
+    });
     button.addEventListener("click", (e) => {
       e.stopPropagation();
       toggleMenu();
@@ -90,8 +95,9 @@ const currentPath = Astro.url.pathname;
     });
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && isOpen) {
         closeMenu();
+        button.focus();
       }
     });
   }

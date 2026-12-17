@@ -5,6 +5,7 @@ import ChapterHeader from "../components/ChapterHeader.astro";
 import ContactForm from "../components/ContactForm.astro";
 import FormHandler from "../components/FormHandler.astro";
 
+const enabled = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
 const FORMSPREE_ID = "mdaaobwz";
 ---
 
@@ -65,8 +66,8 @@ const FORMSPREE_ID = "mdaaobwz";
             How can I propose an event or workshop?
           </h3>
           <p class="mt-1.5 text-slate-700 dark:text-slate-300">
-            Use the contact form above and select "Events" as the subject. Include
-            details about your proposed event, target audience, and preferred timing.
+            {enabled ? <>Sign in to <a href="/my-tmm/#activities/propose" class="link">propose an activity</a>. Include the programme, timing, capacity and participation criteria. The coordination team will review it.</> : <>Use the contact form above and select "Events" as the subject. Include
+            details about your proposed event, target audience, and preferred timing.</>}
           </p>
         </div>
         <div class="py-5">
@@ -74,9 +75,9 @@ const FORMSPREE_ID = "mdaaobwz";
             How do I join a working group?
           </h3>
           <p class="mt-1.5 text-slate-700 dark:text-slate-300">
-            No working groups have formed yet. The fastest way to start one is to propose
+            {enabled ? <>Browse the <a href="/my-tmm/#board" class="link">member board</a> for current projects or open the <a href="/events/" class="link">events calendar</a> to find a reading group.</> : <>No working groups have formed yet. The fastest way to start one is to propose
             a project idea on our <a href="/community" class="link">Community page</a> and see who
-            else is interested.
+            else is interested.</>}
           </p>
         </div>
         <div class="py-5">
@@ -91,12 +92,12 @@ const FORMSPREE_ID = "mdaaobwz";
         </div>
         <div class="py-5">
           <h3 class="font-serif text-xl text-slate-900 dark:text-white">
-            How can I propose a collaborating project?
+            How can I find collaborators?
           </h3>
           <p class="mt-1.5 text-slate-700 dark:text-slate-300">
-            Visit our <a href="/community" class="link">Community page</a> and use the
+            {enabled ? <>Choose <a href="/my-tmm/#board/post" class="link">Share a call</a> to find collaborators. Describe the research question, the work involved and how contributions will be credited.</> : <>Visit our <a href="/community" class="link">Community page</a> and use the
             "Propose an Idea" form. If others are interested, your idea can grow into
-            a working group.
+            a working group.</>}
           </p>
         </div>
         <div class="py-5">
@@ -104,9 +105,9 @@ const FORMSPREE_ID = "mdaaobwz";
             How can I propose a discussion topic?
           </h3>
           <p class="mt-1.5 text-slate-700 dark:text-slate-300">
-            On our <a href="/community" class="link">Community page</a>, use the
+            {enabled ? <>Use the <a href="/my-tmm/#board/post" class="link">member board</a> to share a methods question or a paper for discussion.</> : <>On our <a href="/community" class="link">Community page</a>, use the
             "Propose a Topic" form to suggest questions or issues that deserve
-            attention from the community.
+            attention from the community.</>}
           </p>
         </div>
         <div class="py-5">

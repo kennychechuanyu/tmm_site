@@ -1,0 +1,112 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+import { serve } from '../../scripts/members/http.mjs'
+import { account, client, password } from './client.mjs'
+
+test('Visitors can find people and return to an activity after joining on mobile', async (t) => {
+  const c = await serve({ dist: '.members-dist' })
+  t.after(() => c.stop())
+  const {
+    rows: [activity],
+  } = await c.pool.query(`INSERT INTO activity (title,notes,starts,ends,capacity,kind,state)
+    SELECT 'Reading group ('||stage||')', 'Description with <em>text</em>',now()+interval '2 days',now()+interval '2 days 1 hour',10,'reading',stage
+    FROM unnest(ARRAY['open','closed','cancelled','proposed']) AS stage RETURNING id,title`)
+  await c.pool.query(`INSERT INTO activity(title,notes,starts,ends,capacity,kind,state)
+     VALUES ('Over','Completed',now()-interval '2 hours',now()-interval '1 hour',2,'event','open')`)
+  const { events } = await client(c)('programme')
+  assert.deepEqual(
+    events.map((e) => e.id),
+    [activity.id],
+  )
+  assert.deepEqual(Object.keys(events[0]).sort(), ['ends', 'id', 'kind', 'starts', 'title'])
+
+  const address = 'reader@example.test'
+  await account(c, address)
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+  const errors = []
+  page.setDefaultTimeout(7500)
+  page.on('pageerror', (err) => errors.push(err.message))
+  await page.route('**/*', (route) =>
+    new URL(route.request().url()).origin === c.origin ? route.continue() : route.abort(),
+  )
+  const open = (path) => page.goto(c.origin + path)
+  const button = (name) => page.getByRole('button', { name, exact: true }).first()
+  const frame = page.locator('#member-frame')
+  const field = (name) => frame.locator('input[name="' + name + '"]').first()
+  const fit = async (label) => {
+    await page.evaluate(() => document.fonts.ready)
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1),
+      false,
+      label,
+    )
+  }
+  await open('/')
+  const item = page.locator('[data-schedule] a')
+  await item.waitFor()
+  assert.equal(await item.getAttribute('href'), '/my-tmm/#activity/' + activity.id)
+  for (const width of [320, 768, 1024, 1440, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await fit('Home at ' + width)
+  }
+  await page.locator('[data-curve="2"]').click()
+  assert.equal(await page.locator('[data-curve="2"]').getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.locator('[data-curve][aria-pressed="true"]').count(), 1)
+  await button('Toggle dark mode').click()
+  await button('Toggle menu').click()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
+  assert.equal(await button('Toggle menu').getAttribute('aria-expanded'), 'false')
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'mobile-menu-button')
+  await page.locator('.paths a[href="/people/"]').click()
+  await page.locator('#directory-team').check()
+  const query = page.locator('.directory-query input')
+  await query.fill('Kenny Yu')
+  await page.locator('#kenny-yu h3 a').click()
+  await page.getByText('← All people', { exact: true }).click()
+  await page.getByText('1 result', { exact: true }).waitFor()
+  assert.equal(await query.inputValue(), 'Kenny Yu')
+  assert.ok(await page.locator('#directory-team').isChecked())
+  await query.fill('no-such-profile')
+  await page.locator('#directory-empty').waitFor()
+  await button('Clear filters').click()
+  assert.equal(await query.inputValue(), '')
+  assert.ok(!(await page.locator('#directory-team').isChecked()))
+  await fit('Mobile directory')
+  await open('/events/')
+  await item.click()
+  await frame.getByText(activity.title, { exact: true }).waitFor()
+  await frame.getByRole('link', { name: /Sign in to register/ }).click()
+  await field('password').waitFor()
+  await fit('Mobile sign in')
+  const area = await button('Sign in').boundingBox()
+  assert.ok(area.y + area.height < 844)
+  assert.equal(await button('Toggle dark mode').getAttribute('aria-pressed'), 'true')
+  await field('email').fill(address)
+  await button('Create account').click()
+  await button('Send verification code').waitFor()
+  assert.equal(await field('email').inputValue(), address)
+  await button('Sign in').click()
+  await field('password').fill(password)
+  await button('Show password').click()
+  assert.equal(await field('password').getAttribute('type'), 'text')
+  await button('Hide password').click()
+  assert.equal(await field('password').getAttribute('type'), 'password')
+  await button('Sign in').click()
+  await field('name').fill('Example Reader')
+  await field('agree').check()
+  await button('Join TMM').click()
+  await frame.locator('.current-activity').getByText(activity.title, { exact: true }).waitFor()
+  await button('Register').waitFor()
+  await fit('Selected activity')
+  await open('/community/')
+  await page.locator('.paths [href="/my-tmm/#activities/propose"]').click()
+  await button('Send proposal').waitFor()
+  await open('/my-tmm/#board/post')
+  await button('Send for review').waitFor()
+  await fit('Community board')
+  assert.deepEqual(errors, [])
+})

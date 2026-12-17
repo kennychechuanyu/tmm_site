@@ -18,13 +18,25 @@ import {
   download,
 } from './ui.js'
 
-const password = (key = 'password', label = 'Password', fresh = false) =>
-  text(key, label, '', {
-    type: 'password',
-    min: fresh ? 15 : 1,
-    max: 128,
-    auto: fresh ? 'new-password' : 'current-password',
-  })
+function password(key = 'password', label = 'Password', fresh = false) {
+  function toggle(event) {
+    const button = event.currentTarget
+    const input = button.parentElement.querySelector('input')
+    const visible = input.type === 'password'
+    input.type = visible ? 'text' : 'password'
+    button.textContent = visible ? 'Hide' : 'Show'
+    button.setAttribute('aria-label', visible ? 'Hide password' : 'Show password')
+  }
+  return html`<div class="secret-field">
+    ${text(key, label, '', {
+      type: 'password',
+      min: fresh ? 15 : 1,
+      max: 128,
+      auto: fresh ? 'new-password' : 'current-password',
+    })}
+    <button type="button" class="link" aria-label="Show password" @click=${toggle}>Show</button>
+  </div>`
+}
 const deliveryHelp = html`<p class="mail-help">Look for <strong>Your TMM verification code</strong> in your inbox or <strong>Junk or Spam</strong>. The code expires in 10 minutes. Enter it only here.</p>`
 const otp = () =>
   text('otp', 'Eight-digit email code', '', {
@@ -74,6 +86,17 @@ const challenge = (enrollment = false) => html`
 export function login() {
   const { step = app.invitation || app.next === 'join' ? 'create' : 'login', address = '' } = app.auth || {}
   const choices = { login: 'Sign in', create: 'Create account', code: 'Email code', reset: 'Reset password' }
+  const destination = app.next?.split('/')[0]
+  const guidance = {
+    board: 'Sign in to find collaborators and share a call.',
+    activities:
+      app.next === 'activities/propose'
+        ? 'Sign in to propose an activity.'
+        : 'Sign in to manage your registrations.',
+    records: 'Sign in to review your contributions and certificates.',
+    claim: 'Sign in to connect your existing directory profile.',
+  }
+  const intent = Object.hasOwn(guidance, destination) ? guidance[destination] : ''
   let content
   if (step === 'totp') content = challenge()
   else if (step === 'set')
@@ -110,7 +133,7 @@ export function login() {
     content = form(
       'Send verification code',
       html`
-      <p>${step === 'code' ? 'For an existing, verified account without an authenticator.' : step === 'reset' ? 'Set a new password with your verified email.' : 'Choose an address you expect to keep. Your sign-in email stays private. Creating an account does not subscribe you or join the network.'}</p>
+      <p>${step === 'code' ? 'For an existing, verified account without an authenticator.' : step === 'reset' ? 'Set a new password with your verified email.' : 'Use an email you expect to keep. We’ll send you a code to set your password. After signing in, join for free or connect an existing record.'}</p>
       ${email('email', 'Sign-in email', address)}
     `,
       async ({ email }) => {
@@ -124,34 +147,49 @@ export function login() {
     )
   return html`
     <div class="columns welcome">
-      <div>
+      <div class="welcome-title">
         ${heading('My TMM', '', 'Theory, Model, Measurement')}
-        <p class="lead">Keep your research profile up to date, find collaborators and document your service to the network.</p>
-        <div class="aside">
-          <h2>Already in the directory?</h2>
-          <p>${app.invitation ? 'Your invitation is ready. Sign in or create an account with the address that received it.' : 'Create an account, then request access to your existing record. A coordinator will verify your connection.'}</p>
-          <p>Invited speakers and guests can receive certificates without joining TMM.</p>
-        </div>
-        <div class="actions"><a href="/people/">Explore the public directory →</a>
-          <a href="#privacy" target="_blank" rel="noopener">How My TMM uses your data ↗</a></div>
+        <p class="lead">${intent || 'Your research profile, activities and contributions to the network.'}</p>
       </div>
       <section class="panel">
         <h2>${choices[step] || { totp: 'Second verification', set: 'Set your password', enter: 'Verify your address' }[step]}</h2>
         ${content}
         <div class="actions separated">${Object.entries(choices)
           .filter(([k]) => k !== step)
-          .map(([k, label]) => btn(label, () => switchAuth(k, address), 'link'))}</div>
+          .map(([k, label]) =>
+            btn(
+              label,
+              () =>
+                switchAuth(k, document.querySelector('.welcome input[name=email]')?.value.trim() ?? address),
+              'link',
+            ),
+          )}</div>
       </section>
+      <div class="welcome-help">
+        <div class="aside">
+          <h2>Already in the directory?</h2>
+          <p>${app.invitation ? 'Your invitation is ready. Sign in or create an account with the address that received it.' : 'Create an account, then request access to your existing record. A coordinator will verify your connection.'}</p>
+          <p>Invited guests can receive certificates without joining TMM.</p>
+        </div>
+        <div class="actions"><a href="/people/">Explore the public directory →</a>
+          <a href="#privacy" target="_blank" rel="noopener">How My TMM uses your data ↗</a></div>
+      </div>
     </div>`
 }
 const rules = html`I agree to respectful academic exchange. I will share only material I have permission to share, protect other members’ details and avoid unsolicited advertising. <a href="#privacy" target="_blank" rel="noopener">Read about data and visibility ↗</a>`
+function afterJoin() {
+  const target = location.hash.slice(1)
+  return /^(?:activities(?:\/(?:propose|[0-9a-f-]{36}))?|board(?:\/post)?|directory|records)$/.test(target)
+    ? target
+    : 'profile'
+}
 const joinForm = (me) =>
   form(
     'Join TMM',
     html`
   ${me ? html`<p>Join as ${me.name}. Your existing records will stay connected.</p>` : html`${text('name', 'Full name', '', { max: 120 })}${text('institution', 'Institution (optional)', '', { optional: true })}`}
   ${agree(rules)}`,
-    (d) => change('join', me ? { name: me.name, institution: me.institution, agree: true } : d, 'profile'),
+    (d) => change('join', me ? { name: me.name, institution: me.institution, agree: true } : d, afterJoin()),
   )
 export async function connect() {
   if (app.invitation) {

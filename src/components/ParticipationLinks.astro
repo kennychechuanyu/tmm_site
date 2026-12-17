@@ -1,0 +1,36 @@
+---
+const enabled = import.meta.env.PUBLIC_TMM_MEMBERS==="1";
+const paths = [
+  ["Find researchers", "Search the directory by research interests, methods or institution.", "/people/", "M4 20a7 7 0 0 1 14 0 M18 6a5 5 0 0 1 0 9 M21 16l4 4 M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0"],
+  ["Find collaborators", "Post a research question or ask for an introduction on the member board.", enabled?"/my-tmm/#board":"/community/", "M4 4h15v11h-8l-5 4v-4H3V4z M20 9h5v11h-2v4l-5-4h-7v-4 M7 9h7"],
+  ["Organize an activity", "Propose a reading group, workshop or challenge for the network.", enabled?"/my-tmm/#activities/propose":"/community/","M3 6h21v18H3z M3 11h21 M8 3v5 M19 3v5 M10 17h7 M13.5 13.5v7"],
+];
+---
+<nav class="paths" aria-label="Take part">
+  {paths.map(([title,intro,href,path])=>
+    <a class="path" href={href}>
+      <svg width="30" height="30" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={path}/></svg>
+      <span class="path-title">{title}<span aria-hidden="true">↗</span></span>
+      <span class="path-sub">{intro}</span>
+    </a>
+  )}
+</nav>
+<style>
+  .paths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding-block:2.65rem}
+  .path{color:var(--navy);display:grid;grid-template-rows:auto auto 1fr;padding:0 clamp(1.3rem,3.8vw,3.4rem);text-decoration:none}
+  .path:first-child{padding-left:0}
+  .path:last-child{padding-right:0}
+  .path+.path{border-left:1px solid var(--rule)}
+  svg{color:var(--rust)}
+  .path-title{font:400 clamp(1.23rem,2.1vw,1.66rem)/1.2 var(--display);display:flex;justify-content:space-between;align-items:center;margin:.93rem 0 .45rem;letter-spacing:-.025em}
+  .path-title span{font:400 1.26rem/1.3 var(--humanist);padding-left:.5rem;color:var(--ink-blue)}
+  .path-sub{font:400 1.06rem/1.42 var(--humanist);color:var(--text);max-width:34ch}
+  .path:hover .path-title{color:var(--ink-blue);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em}
+  @media(max-width:820px){
+    .paths{grid-template-columns:1fr;padding-block:1rem}
+    .path{padding:1.55rem 0;grid-template: auto auto / 35px minmax(0,1fr);column-gap:.8rem}
+    .path+.path{border-left:0;border-top:1px solid var(--rule)}
+    .path-title{font-size:1.35rem;margin:0 0 .32rem}
+    .path-sub{grid-column:2;max-width:48ch;font-size:1rem}
+  }
+</style>

@@ -22,7 +22,7 @@ const categories = {
   discussion: 'Paper discussion',
   'co-organizer': 'Co-organizer wanted',
 }
-export async function board() {
+export async function board(selected) {
   const { posts, introductions, blocked } = await api('board')
   const { me, staff } = app.state
   return html`${heading('Community board', 'Calls are visible to signed-in members for up to 30 days. Check back here for replies.')}
@@ -39,6 +39,7 @@ export async function board() {
     `,
         (d) => change('post', d),
       ),
+      selected === 'post',
     )}
     ${fold(
       'Introductions (' + introductions.length + ')',

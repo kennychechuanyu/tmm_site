@@ -41,9 +41,11 @@
     const toggles = document.querySelectorAll(".theme-toggle");
 
     toggles.forEach((toggle) => {
+      toggle.setAttribute("aria-pressed", String(document.documentElement.classList.contains("dark")));
       toggle.addEventListener("click", () => {
         const isDark = document.documentElement.classList.toggle("dark");
-        localStorage.setItem("theme", isDark ? "dark" : "light");
+        toggle.setAttribute("aria-pressed", String(isDark));
+        try { localStorage.setItem("theme", isDark ? "dark" : "light"); } catch { /* Session-only theme. */ }
       });
     });
   }

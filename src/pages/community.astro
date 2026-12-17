@@ -1,4 +1,5 @@
 ---
+import CommunityHub from "../components/CommunityHub.astro";
 import SubscribeForm from "../components/SubscribeForm.astro";
 import FormHandler from "../components/FormHandler.astro";
 import { formAction } from "../utils/forms";
@@ -27,20 +28,11 @@ const academicRoles = [
 <PageLayout
   title="Community"
   description="Join the TMM community of researchers bridging psychological theory and measurement."
-  subtitle="Connect with researchers working on the theory-measurement gap"
+  subtitle="Membership, collaboration and recognition for researchers at every career stage."
   image="/images/share/community.png"
 >
   {import.meta.env.PUBLIC_TMM_MEMBERS === "1" ? (
-    <Section background="white">
-      <div class="max-w-3xl">
-        <ChapterHeader title="Join the network" />
-        <p class="mt-6">TMM welcomes researchers across disciplines and career stages. Membership is free. If you already appear in the directory, sign in and request an invitation to connect your record.</p>
-        <p class="mt-6"><a class="underline" href="/my-tmm/#join">Join TMM or sign in</a> · <a class="underline" href="/my-tmm/#board">Find collaborators</a> · <a class="underline" href="/my-tmm/#activities">Propose an activity</a></p>
-        <h2 class="mt-12 text-2xl">Just the news?</h2>
-        <p class="my-4">The Google Group is a separate, optional mailing list. Subscribing does not create an account.</p>
-        <SubscribeForm />
-      </div>
-    </Section>
+    <CommunityHub />
   ) : <>
   <Section background="white">
     <div class="max-w-4xl">
