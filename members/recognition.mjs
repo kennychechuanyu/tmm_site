@@ -41,25 +41,15 @@ export const records = (c, person, sharedOnly = false) =>
     sharedOnly,
   )
 
-async function accessible(c, record) {
-  return missing(
-    await c.one(
-      `SELECT ${columns} ${source}
-    WHERE r.id=$1 AND r.state='issued' AND (r.visible OR r.person=$2)`,
-      record,
-      c.me?.id,
-    ),
-  )
-}
 const cache = new Map()
 const completion = (role) => ['challenge', 'reading'].includes(role)
-function artwork(row, format) {
-  const series = row.inaugural ? 'first' : completion(row.role) ? 'completion' : 'service'
+function artwork(row, format, keys = [row.role]) {
+  const series = row.inaugural ? 'first' : keys.every(completion) ? 'completion' : keys.some(completion) ? 'mixed' : 'service'
   const year = row.starts.getUTCFullYear()
-  const key = JSON.stringify([row.activity, row.title, series, row.role, year, format])
+  const key = JSON.stringify([row.activity, row.title, series, keys, year, format])
   if (!cache.has(key)) {
     if (cache.size >= 80) cache.clear()
-    cache.set(key, Buffer.from(makeBadge(series, row.role, year, format, row.title)).toString('base64'))
+    cache.set(key, Buffer.from(makeBadge(series, keys, year, format, row.title)).toString('base64'))
   }
   return { image: 'data:image/svg+xml;base64,' + cache.get(key) }
 }
@@ -181,10 +171,22 @@ export const recognitionActions = {
       }
     },
   ),
-  artwork: action({ record: id, format: z.enum(['seal', 'plate']) }, async (c, { record, format }) => {
-    const row = await accessible(c, record)
-    return artwork(row, format)
-  }),
+  artwork: action(
+    { record: id, additional: z.array(id).max(10).optional(), format: z.enum(['seal', 'plate']) },
+    async (c, { record, additional = [], format }) => {
+      // Include only the selected records. A public badge must never reveal a private role.
+      const ids = [record, ...additional]
+      const rows = await c.all(
+        `SELECT r.person,r.role,a.id AS activity,a.inaugural,a.title,a.starts ${source}
+          WHERE r.id=ANY($1::uuid[]) AND r.state='issued' AND (r.visible OR r.person=$2)
+          ORDER BY r.role`,
+        ids, c.me?.id,
+      )
+      const first = missing(rows[0])
+      missing(rows.length === ids.length && rows.every((r) => r.person === first.person && r.activity === first.activity))
+      return artwork(first, format, rows.map((r) => r.role))
+    },
+  ),
   draft: action({ activity: id, person: id, role: roles, detail: required(600) }, async (c, d) => {
     const a = await managed(c, d.activity)
     check(

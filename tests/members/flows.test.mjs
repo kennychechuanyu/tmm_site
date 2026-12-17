@@ -162,10 +162,19 @@ test('The inaugural programme, verified claims, guests, opt-in records and withd
   await anon('artwork', { record, format: 'seal' }, 404)
   await kenny('share', { record, visible: true })
   assert.equal((await anon('verify', { record })).record.issued_name, 'Kenny Yu')
+  const both = { record, additional: [rows[1].id], format: 'plate' }
+  await kenny('artwork', both, 404)
+  await kenny('respond', { record: rows[1].id, accept: true })
+  const combined = await kenny('artwork', both)
+  assert.match(Buffer.from(combined.image.split(',')[1], 'base64').toString(), /Lead Organizer &amp; Moderator/)
+  await anon('artwork', both, 404)
+  await staff('artwork', both, 404)
+  await kenny('artwork', { ...both, additional: [record] }, 404)
   for (const format of ['seal', 'plate']) {
     const { image } = await anon('artwork', { record, format })
     const svg = Buffer.from(image.split(',')[1], 'base64').toString()
     assert.match(svg, /Inaugural Event 2026 — Lead Organizer/)
+    assert.doesNotMatch(svg, /Moderator/)
   }
   await kenny('saveProfile', save, 409)
   await kenny('saveProfile', {
@@ -180,6 +189,7 @@ test('The inaugural programme, verified claims, guests, opt-in records and withd
   await anon('verify', { record }, 404)
   await kenny('share', { record, visible: true })
   await staff('review', { record, decision: 'revoke' })
+  await kenny('artwork', both, 404)
   assert.equal((await all("SELECT kind FROM notification WHERE person=$1 AND kind='review'", person)).length, 1)
   await kenny('updates', { enabled: false })
   await anon('verify', { record }, 404)
@@ -210,6 +220,8 @@ test('The inaugural programme, verified claims, guests, opt-in records and withd
   const service = (await one('SELECT id FROM recognition WHERE person=$1', visitor.id)).id
   await staff('review', { record: service, decision: 'offer' })
   await guest('respond', { record: service, accept: true })
+  await guest('share', { record: service, visible: true })
+  await anon('artwork', { record: next.id, additional: [service], format: 'seal' }, 404)
   assert.equal((await guest('records')).records[0].state, 'issued')
   await guest('board', {}, 403)
   await kenny('leave', { confirm: 'LEAVE' })

@@ -6,6 +6,7 @@ import PersonCard from "../../components/PersonCard.astro";
 import { toInstants, hasEnded } from "../../utils/eventTime";
 import { smallPhoto } from "../../utils/photos";
 import { getCollection, render } from "astro:content";
+import roles from "../../../members/roles.json";
 
 export async function getStaticPaths() {
   const events = await getCollection("events");
@@ -474,7 +475,7 @@ const groupedPanels = talks.some((t) => (t.panel?.length ?? 0) > 0);
                     class="font-serif text-base text-slate-900 decoration-1 underline-offset-4 hover:underline dark:text-slate-100"
                   >{m.name}</a>
                   <span class="font-sans text-sm text-slate-600 dark:text-slate-400">{m.institution}</span>
-                  <span class="mt-1 font-sans text-sm">{m.organizerRole === "lead" ? "Lead Organizer" : "Co-lead Organizer"}</span>
+                  <span class="mt-1 font-sans text-sm">{roles[m.organizerRole]}</span>
                 </span>
               </li>
             ))}

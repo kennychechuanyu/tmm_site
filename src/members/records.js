@@ -1,4 +1,5 @@
 import { ref } from 'lit-html/directives/ref.js'
+import { keyed } from 'lit-html/directives/keyed.js'
 import { directoryPhoto, watchPortraits } from './portraits.js'
 import { profileDetails, profileFields } from './profile.js'
 import { reviewStatus } from './verification.js'
@@ -29,13 +30,28 @@ export { roles }
 const participation = (role) => ['reading', 'challenge', 'attendance'].includes(role)
 const year = (r) => new Date(r.starts).getUTCFullYear()
 const url = (r) => location.origin + '/verify/#' + r.id
-export const series = (r) =>
-  r.inaugural ? 'Inaugural Event' : participation(r.role) ? 'Participation' : 'Academic Service'
+export function series(group) {
+  if (group[0].inaugural) return 'Inaugural Event'
+  if (group.every((r) => participation(r.role))) return 'Participation'
+  return group.some((r) => participation(r.role)) ? 'Service & Participation' : 'Academic Service'
+}
 const bibliography = (r) =>
   `${r.issued_name} (${year(r)}). ${roles[r.role]}, ${r.title}. Theory, Model, Measurement Network.${r.self_approved ? ' Self-approved by the TMM network owner.' : ''}${r.visible ? ' ' + url(r) : ''}`
 const approvalNote = (r) => r.self_approved && html`<p><strong>Self-approved by the TMM network owner</strong></p>`
-export const badge = (r, format = 'seal') =>
-  html`<img class=${format} data-art=${r.id} data-format=${format} alt=${'TMM ' + series(r) + ' ' + year(r) + ' · ' + roles[r.role] + ' · ' + r.title} />`
+const orderedRoles = (keys) => Object.keys(roles).filter((key) => keys.includes(key))
+const roleList = new Intl.ListFormat('en', { style: 'short' })
+const roleNames = (keys) => roleList.format(orderedRoles(keys).map((role) => roles[role]))
+const artRequest = (ids, format) => {
+  const [record, ...additional] = ids
+  return api('artwork', { record, format, ...(additional.length ? { additional } : {}) })
+}
+export function badge(records, format = 'seal') {
+  const group = Array.isArray(records) ? records : [records]
+  const r = group[0]
+  const names = roleNames(group.map((item) => item.role))
+  return html`<img class=${format} data-art=${group.map((item) => item.id).join(',')} data-format=${format}
+    alt=${'TMM ' + series(group) + ' ' + year(r) + ' · ' + names + ' · ' + r.title} />`
+}
 export function loadArt(root = document) {
   const images = [...root.querySelectorAll('[data-art]:not([src])')].filter(
     (img) => !img.closest('details:not([open])'),
@@ -47,7 +63,7 @@ export function loadArt(root = document) {
     try {
       const key = img.dataset.art + img.dataset.format
       if (!assets.has(key))
-        assets.set(key, api('artwork', { record: img.dataset.art, format: img.dataset.format }))
+        assets.set(key, artRequest(img.dataset.art.split(','), img.dataset.format))
       const { image } = await assets.get(key)
       img.src = image
       await img.decode()
@@ -58,14 +74,15 @@ export function loadArt(root = document) {
   }
   return Promise.all([next(), next()])
 }
-const saveBadge = (r, format) =>
+const saveBadge = (group, format) =>
   btn(format === 'seal' ? 'Save square badge' : 'Save horizontal badge', async () => {
-    const { image } = await api('artwork', { record: r.id, format })
+    const r = group[0]
+    const { image } = await artRequest(group.map((item) => item.id), format)
     const title = r.title
       .replace(/[^\p{L}\p{N}]+/gu, '-')
       .slice(0, 48)
       .replace(/^-|-$/g, '')
-    download(['TMM', r.role, year(r), title, format].filter(Boolean).join('-') + '.svg', image)
+    download(['TMM', ...orderedRoles(group.map((item) => item.role)), year(r), title, format].join('-') + '.svg', image)
   })
 const roleLabel = (role) => ({ reading: 'Reading Club', challenge: 'Challenge' })[role] || roles[role]
 const roleFigure = (role) => html`<svg aria-hidden="true" width="30" height="24">
@@ -93,24 +110,66 @@ function programmeFor(person, programme) {
     href: programme.url,
   }
 }
-const inauguralMark = (role) => html`<img class="inaugural-mark" width="810" height="244" loading="lazy"
-  decoding="async" alt="" src=${'/images/inaugural/' + role + '.svg'}>`
-function programmeHistory(event, items) {
-  return html`<section class="service-year programme-history">
-    <h2 class="year">${year(event)}</h2>
-    <div><div class="event-heading">
-      <p class="eyebrow">${date(event.starts)}</p>
-      <h3><a href=${event.href}>${event.title} ↗</a></h3>
+// Programme roles are public independently of each certificate's visibility.
+function publicEvents(records, programme) {
+  const groups = events(records).map((rows) => ({
+    ...rows[0], records: rows, roles: orderedRoles(rows.map((r) => r.role)),
+  }))
+  if (programme) {
+    let first = groups.find((event) => event.inaugural)
+    if (!first) {
+      first = { ...programme, inaugural: true, records: [] }
+      groups.push(first)
+    }
+    first.programme = programme
+    first.href = programme.href
+    first.roles = orderedRoles([...first.roles, ...programme.roles])
+  }
+  return groups.sort((a, b) => Date.parse(b.starts) - Date.parse(a.starts))
+}
+function publicEntry(event) {
+  const { programme, records } = event
+  const links = records.map((r) => html`<div class="public-role">
+    <strong>${roles[r.role]}</strong>
+    <p>${r.issued_name}${r.affiliation ? ' · ' + r.affiliation : ''}</p>
+    <p class="detail">${r.detail}</p>
+    ${approvalNote(r)}
+    <div class="actions">
+      <a href=${eventUrl(r)}>${r.session_no ? 'View session' : 'View activity'} ↗</a>
+      <a href=${url(r)}>Verify record →</a>
     </div>
-    <div class="programme-badges">
-      ${items.map(
-        (role) => html`<a class="programme-badge" href=${event.link(role)}>
-         ${inauguralMark(role)}
-         <span class="sr-only">${roles[role]} · ${event.title} · View programme</span>
-      </a>`,
-      )}
-    </div></div>
-  </section>`
+  </div>`)
+  if (programme) {
+    const keys = programme.roles
+    const names = roleNames(event.roles)
+    const href = keys.length === 1 ? programme.link(keys[0]) : programme.href
+    return html`<div class="programme-history">
+      ${event.roles.length === keys.length
+        ? html`<a class="programme-badge" href=${href}>
+            <img class="inaugural-mark" width="810" height=${keys.length > 1 ? 256 : 244} loading="lazy"
+              decoding="async" alt=${names + ' · ' + event.title + ' · ' + year(event)}
+              src=${'/images/inaugural/' + keys.join('-') + '.svg'}>
+          </a>`
+        : directoryBadge(event)}
+      ${links}
+    </div>`
+  }
+  return html`<div class="record">
+    <div class="record-art">${badge(records)}</div>
+    <div>${links}</div>
+  </div>`
+}
+function publicYears(groups) {
+  return displayYear(groups).map((y) => html`<section class="service-year">
+    <h2 class="year">${y}</h2>
+    <div>${groups.filter((event) => year(event) === y).map((event) => html`
+      ${!event.programme && html`<div class="event-heading">
+        <p class="eyebrow">${date(event.starts)}</p>
+        <h3><a href=${eventUrl({ ...event, session_no: null })}>${event.title} ↗</a></h3>
+      </div>`}
+      ${publicEntry(event)}`)}
+    </div>
+  </section>`)
 }
 const normalize = (value) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
 function personEvents(person, programme) {
@@ -134,24 +193,23 @@ function personEvents(person, programme) {
   }
   return events.sort((a, b) => Date.parse(b.starts) - Date.parse(a.starts))
 }
-function directoryBadge(role, event) {
+function directoryBadge(event, selected) {
+  const [primary] = orderedRoles(event.roles)
+  const role = event.roles.includes(selected) ? selected : primary
   const href = event.programme?.roles.includes(role) ? event.programme.link(role) : event.href
   return html`<a class="directory-badge" href=${href}>
-    ${roleFigure(role)}
+    ${roleFigure(primary)}
     <span class="badge-text">
-      <span><strong>${roles[role]}</strong> <span class="badge-year">· ${year(event)}</span></span>
+      <span><strong>${roleNames(event.roles)}</strong> <span class="badge-year">· ${year(event)}</span></span>
       <span class="badge-event">${event.title}</span>
     </span>
   </a>`
 }
 function roleSummary(person, event, selected) {
   if (!event) return null
-  const items = selected && selected !== 'any' ? [selected] : event.roles
-  const preview = items.slice(0, 2)
   const more = person.events.length - 1
   return html`
-    ${preview.map((role) => directoryBadge(role, event))}
-    ${items.length > 2 && html`<small>${items.length - 2} more ${items.length === 3 ? 'role' : 'roles'}</small>`}
+    ${directoryBadge(event, selected)}
     ${more > 0 && html`<small>${more} more ${more === 1 ? 'event' : 'events'}</small>`}
   `
 }
@@ -174,14 +232,12 @@ export async function directory(person) {
       api('person', { person, publicOnly }),
       inauguralProgramme(),
     ])
-    const event = programmeFor(profile, programme)
-    const listed = (event?.roles || []).filter((role) => !records.some((r) => r.inaugural && r.role === role))
+    const groups = publicEvents(records, programmeFor(profile, programme))
     return html`<div class="profile-actions"><a href="#directory">← All people</a>
       ${publicOnly && html`<a href=${'/my-tmm/#claim/' + profile.id}>Claim this profile →</a>`}</div>
       ${profileDetails(profile)}
-      ${(records.length > 0 || listed.length > 0) && html`<h2>Contributions to TMM</h2>`}
-      ${records.length > 0 && (records.length > 3 ? publicHistory(records) : years(records, false))}
-      ${listed.length > 0 && programmeHistory(event, listed)}`
+      ${groups.length > 0 && html`<h2>Contributions to TMM</h2>
+        ${groups.length > 3 ? publicHistory(groups) : publicYears(groups)}`}`
   }
   const [{ people }, programme] = await Promise.all([api('directory', { publicOnly }), inauguralProgramme()])
   const catalog = new Map()
@@ -403,12 +459,14 @@ function publicHistory(rows) {
   const pageSize = 6
   const years = displayYear(rows)
   const counts = new Map()
-  for (const { role } of rows) counts.set(role, (counts.get(role) || 0) + 1)
+  for (const event of rows) {
+    for (const role of event.roles) counts.set(role, (counts.get(role) || 0) + 1)
+  }
   const grouped = [...counts.keys()]
   const countText = (shown, total) =>
     total === 0
-      ? 'No public records match these filters.'
-      : (shown < total ? shown + ' of ' : '') + total + (total === 1 ? ' public record' : ' public records')
+      ? 'No events match these filters.'
+      : (shown < total ? shown + ' of ' : '') + total + (total === 1 ? ' event' : ' events')
   let selected = ''
   let limit = pageSize
   const update = (event, more = false) => {
@@ -421,7 +479,7 @@ function publicHistory(rows) {
     let next
     for (const entry of entries) {
       const match =
-        (!selected || entry.dataset.role === selected) && (!period || entry.dataset.year === period)
+        (!selected || entry.dataset.role.split(' ').includes(selected)) && (!period || entry.dataset.year === period)
       if (match) count++
       const hide = !match || count > limit
       if (more && entry.hidden && !hide && !next) next = entry.querySelector('summary')
@@ -449,7 +507,7 @@ function publicHistory(rows) {
       )}
     </div>`
   return html`<section class="public-history" aria-label="Public contribution history">
-    <p>Role totals cover all years. Choose a role or year to filter the records below.</p>
+    <p>Choose a role or year to filter events. Each event shows all public roles.</p>
     ${roleGroup(
       grouped.filter((role) => !participation(role)),
       'Academic service',
@@ -466,31 +524,19 @@ function publicHistory(rows) {
       <output>${countText(pageSize, rows.length)}</output>
     </div>
     ${rows.map(
-      (r, i) => html`<details class="history-line" data-year=${year(r)} data-role=${r.role}
+      (r, i) => html`<details class="history-line" data-year=${year(r)} data-role=${r.roles.join(' ')}
       ?hidden=${i >= pageSize} @toggle=${(event) => {
         if (event.currentTarget.open) loadArt(event.currentTarget)
       }}>
       <summary>
         <time datetime=${new Date(r.starts).toISOString()}>${date(r.starts)}</time>
-        <span>${r.title}</span>${roleMark(r.role)}
+        <span>${r.title}</span><span class="role-mark">${roleFigure(r.roles[0])}${roleNames(r.roles)}</span>
       </summary>
-      <div class="record" data-record=${r.id}>
-        <div class="record-art">${badge(r)}</div>
-        <div>
-          <p>${series(r)} · ${roles[r.role]}</p>
-          <p>${r.issued_name}${r.affiliation ? ' · ' + r.affiliation : ''}</p>
-          <p class="detail">${r.detail}</p>
-          ${approvalNote(r)}
-          <div class="actions">
-            <a href=${eventUrl(r)}>${r.session_no ? 'View session' : 'View activity'} ↗</a>
-            <a href=${url(r)}>Verify record →</a>
-          </div>
-        </div>
-      </div>
+      ${publicEntry(r)}
     </details>`,
     )}
     <button type="button" class="more-records link" ?hidden=${rows.length <= pageSize}
-      @click=${(event) => update(event, true)}>Show more records</button>
+      @click=${(event) => update(event, true)}>Show more events</button>
   </section>`
 }
 const timestamp = (value) =>
@@ -503,8 +549,14 @@ export const status = (r) =>
     revoked: 'Revoked',
   })[r.state]
 const displayYear = (rows) => [...new Set(rows.map(year))]
-const events = (rows) =>
-  [...new Set(rows.map((r) => r.activity))].map((id) => rows.filter((r) => r.activity === id))
+export function events(rows) {
+  const grouped = new Map()
+  for (const row of rows) {
+    if (!grouped.has(row.activity)) grouped.set(row.activity, [])
+    grouped.get(row.activity).push(row)
+  }
+  return [...grouped.values()]
+}
 function linkDialog(r, result) {
   const dialog = document.createElement('dialog')
   dialog.className = 'review-link'
@@ -625,14 +677,7 @@ function tools(r) {
         )}
       </div>
       ${sharing(r)}
-      <details @toggle=${(e) => {
-        if (e.currentTarget.open) loadArt(e.currentTarget)
-      }}>
-        <summary>Badge downloads and CV entry</summary>
-        ${badge(r, 'plate')}
-        <div class="actions">${saveBadge(r, 'seal')}${saveBadge(r, 'plate')}</div>
-        <p>${bibliography(r)}</p>
-      </details>`
+      ${fold('CV entry', html`<p>${bibliography(r)}</p>`)}`
     }
     ${
       ['offered', 'issued'].includes(r.state) &&
@@ -650,35 +695,46 @@ function tools(r) {
     }
   `
 }
-function years(rows, mine) {
-  return displayYear(rows).map(
-    (y) => html`<section class="service-year">
+function certificateGroup(group) {
+  const first = group[0]
+  const issued = group.filter((r) => r.state === 'issued')
+  return html`<div class="event-heading">
+      <p class="eyebrow">${first.inaugural ? 'TMM Inaugural Event' : 'TMM'} · ${date(first.starts)}</p>
+      <h3><a href=${eventUrl({ ...first, session_no: null })}>${first.title} ↗</a></h3>
+    </div>
+    <div class="record">
+      <div class="record-art">
+        ${issued.length
+          ? badge(issued)
+          : html`<div class="unissued">${first.state === 'offered' ? 'For review' : status(first)}</div>`}
+      </div>
+      <div>
+        ${group.map((r) => html`<article class="record-role" data-record=${r.id}>
+          <div class="record-heading">
+            <h3>${roles[r.role]}</h3>
+            <span class=${'scope-label ' + (r.visible ? 'published' : '')}>${status(r)}</span>
+          </div>
+          <p>${r.issued_name}${r.affiliation ? ' · ' + r.affiliation : ''}</p>
+          <p class="detail">${r.session_no ? html`<a href=${eventUrl(r)}>${r.detail} ↗</a>` : r.detail}</p>
+          ${approvalNote(r)}
+          ${tools(r)}
+        </article>`)}
+        ${issued.length > 0 && html`<details class="event-downloads" @toggle=${(e) => {
+          if (e.currentTarget.open) loadArt(e.currentTarget)
+        }}>
+          <summary>Badge downloads</summary>
+          ${issued.length > 1 && html`<p>This badge includes all your issued roles for this event, including any you’ve kept private.</p>`}
+          ${badge(issued, 'plate')}
+          <div class="actions">${saveBadge(issued, 'seal')}${saveBadge(issued, 'plate')}</div>
+        </details>`}
+      </div>
+    </div>`
+}
+function years(rows) {
+  return displayYear(rows).map((y) => html`<section class="service-year">
     <h2 class="year">${y}</h2>
-    <div>${events(rows.filter((r) => year(r) === y)).map(
-      (group) => html`
-      <div class="event-heading"><p class="eyebrow">${group[0].inaugural ? 'TMM Inaugural Event' : 'TMM'} · ${date(group[0].starts)}</p>
-        <h3><a href=${eventUrl({ ...group[0], session_no: null })}>${group[0].title} ↗</a></h3></div>
-      ${group.map(
-        (r) => html`
-        <article class="record" data-record=${r.id}>
-          <div class="record-art">
-            ${r.state === 'issued' ? badge(r) : html`<div class="unissued">${r.state === 'offered' ? 'For review' : status(r)}</div>`}
-          </div>
-          <div>
-            <div class="record-heading">
-              <h3>${roles[r.role]}</h3>
-              <span class=${'scope-label ' + (r.visible ? 'published' : '')}>${status(r)}</span>
-            </div>
-            <p>${r.issued_name}${r.affiliation ? ' · ' + r.affiliation : ''}</p>
-            <p class="detail">${r.session_no ? html`<a href=${eventUrl(r)}>${r.detail} ↗</a>` : r.detail}</p>
-            ${approvalNote(r)}
-            ${mine ? tools(r) : html`<a href=${url(r)}>Verify record →</a>`}
-          </div>
-        </article>`,
-      )}
-    `,
-    )}</div></section>`,
-  )
+    <div>${events(rows.filter((r) => year(r) === y)).map(certificateGroup)}</div>
+  </section>`)
 }
 export function awaitingReview({ pending, needsReviewer, ownerReady }, showActions = false) {
   if (!pending?.length) return null
@@ -737,7 +793,7 @@ export async function records() {
     ${awaitingReview(recognition, true)}
     ${
       active.length
-        ? years(active, true)
+        ? years(active)
         : !recognition.pending?.length &&
           html`<section class="aside">
             <h2>No certificates ready yet</h2>
@@ -748,7 +804,7 @@ export async function records() {
             <a href="/contact/">Ask about a missing contribution →</a>
           </section>`
     }
-    ${history.length > 0 && fold('Declined and revoked records', years(history, true))}
+    ${history.length > 0 && fold('Declined and revoked records', years(history))}
     ${!rows.some((r) => r.inaugural) && ['member', 'guest'].includes(app.state.me.status) && attendanceHelp()}
     ${app.state.me.status === 'guest' && html`<p>You can keep these records as a guest. To take part in member activities, <a href="#join">join TMM for free</a>.</p>`}
     <p class="separated">
@@ -768,21 +824,34 @@ export async function statement() {
   if (!issued.length) throw Error('You have no issued records yet.')
   const selected = new Set(issued.map((r) => r.id))
   const rows = () => issued.filter((r) => selected.has(r.id))
-  const entry = (r) => html`<section class="entry" data-entry=${r.id}>
-    ${badge(r)}<div>
-      <p class="eyebrow">${series(r)} · ${date(r.starts)}</p>
-      <h3>${roles[r.role]}</h3>
-      <a href=${eventUrl(r)}>${r.title}</a>
-      <p>${r.detail}</p>
-      <p>${r.issued_name}${r.affiliation ? ' · ' + r.affiliation : ''} · Issued ${date(r.issued_at)}</p>
-      ${approvalNote(r)}
-      ${r.visible && html`<a class="reference" href=${url(r)}>${url(r)}</a>`}
-    </div>
-  </section>`
+  let entries
+  const entry = (group) => {
+    const first = group[0]
+    return html`<section class="entry">
+      ${badge(group)}
+      <div>
+        <p class="eyebrow">${series(group)} · ${date(first.starts)}</p>
+        <h3><a href=${eventUrl({ ...first, session_no: null })}>${first.title}</a></h3>
+        ${group.map((r) => html`<div data-entry=${r.id}>
+          <strong>${roles[r.role]}</strong>
+          <p>${r.detail}</p>
+          <p>${r.issued_name}${r.affiliation ? ' · ' + r.affiliation : ''} · Issued ${date(r.issued_at)}</p>
+          ${approvalNote(r)}
+          ${r.visible && html`<a class="reference" href=${url(r)}>${url(r)}</a>`}
+        </div>`)}
+      </div>
+    </section>`
+  }
+  // A changed selection needs new artwork, including in the printed copy.
+  const drawEntries = () => render(
+    events(rows()).map((group) => keyed(group.map((r) => r.id).join(','), entry(group))),
+    entries,
+  )
   function update(e, r) {
     if (e.target.checked) selected.add(r.id)
     else selected.delete(r.id)
-    document.querySelector('[data-entry="' + r.id + '"]').hidden = !e.target.checked
+    drawEntries()
+    loadArt(entries)
     document
       .querySelectorAll('.statement-tools button')
       .forEach((button) => (button.disabled = !selected.size))
@@ -810,7 +879,7 @@ export async function statement() {
       <h2>Service and participation record</h2>
       <p>Selected by the recipient. Check each public entry online or ask for a temporary link for a private entry.</p>
       <p class="statement-empty" hidden>Select at least one role to continue.</p>
-      ${issued.map(entry)}
+      <div ${ref((el) => { if (el) { entries = el; drawEntries() } })}></div>
     </article>`
 }
 export async function certificate(id, publicOnly, access, proof) {

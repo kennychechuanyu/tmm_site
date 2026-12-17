@@ -611,8 +611,12 @@
 .portal .brief p {
   line-height: 1.3;
 }
-.portal .brief .scope-label {
-  margin-top: 0.35rem;
+.portal .brief-role {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  margin-top: 0.55rem;
+  align-items: baseline;
 }
 .portal .highlights {
   margin-bottom: 1rem;
@@ -718,6 +722,16 @@
 }
 .portal .record .detail {
   font-style: italic;
+}
+.portal .record-role + .record-role,
+.portal .public-role + .public-role,
+.portal .entry [data-entry] + [data-entry] {
+  border-top: 1px solid var(--line);
+  margin-top: 1rem;
+  padding-top: 1rem;
+}
+.portal .record .event-downloads {
+  margin-top: 0.65rem;
 }
 .portal .record summary {
   font-size: 1.02rem;
@@ -1524,13 +1538,14 @@ main:has(.profile-view) .directory-title {
   color: var(--ink);
   flex: none;
 }
-.portal .programme-badges {
-  display: flex;
-  gap: 1.2rem 2rem;
-  flex-wrap: wrap;
+.portal .programme-history {
+  margin-block: 0.5rem 1.25rem;
+}
+.portal .programme-history .public-role {
+  margin-top: 1rem;
 }
 .portal .programme-history .programme-badge {
-  width: min(100%, 22rem);
+  width: min(100%, 26rem);
 }
 .portal .programme-history .programme-badge:hover {
   outline: 1px solid var(--line);

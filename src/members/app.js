@@ -9,6 +9,7 @@ import {
   roles,
   statement,
   badge,
+  events as groupEvents,
   series,
   status,
   awaitingReview,
@@ -70,24 +71,18 @@ async function overview() {
       ${
         issued.length
           ? html`<div class="highlights">
-                ${issued.slice(0, 4).map(
-                  (r) =>
-                    html`<article class="brief">
-                      <a
-                        class="stamp"
-                        href=${'#certificate/' + r.id}
-                        aria-label=${'View certificate for ' + roles[r.role]}
-                        >${badge(r)}</a
-                      >
-                      <div>
-                        <p class="eyebrow">${series(r)} · ${date(r.starts)}</p>
-                        <h3>${roles[r.role]}</h3>
-                        <p>${r.title}</p>
-                        <span class=${'scope-label ' + (r.visible ? 'published' : '')}>${status(r)}</span>
-                        <a class="open-certificate" href=${'#certificate/' + r.id}>View certificate →</a>
-                      </div>
-                    </article>`,
-                )}
+                ${groupEvents(issued).slice(0, 4).map((group) => html`<article class="brief">
+                  <a class="stamp" href=${group.length > 1 ? '#records' : '#certificate/' + group[0].id}
+                    aria-label=${'View certificates for ' + group[0].title}>${badge(group)}</a>
+                  <div>
+                    <p class="eyebrow">${series(group)} · ${date(group[0].starts)}</p>
+                    <h3>${group[0].title}</h3>
+                    ${group.map((r) => html`<div class="brief-role">
+                      <a href=${'#certificate/' + r.id}>${roles[r.role]} →</a>
+                      <span class=${'scope-label ' + (r.visible ? 'published' : '')}>${status(r)}</span>
+                    </div>`)}
+                  </div>
+                </article>`)}
               </div>
               <a class="line" href="#statement">Prepare service record →</a>`
           : !offers.length &&

@@ -50,6 +50,25 @@ test('Each role has a distinct figure and fits both downloadable badge layouts',
   assert.throws(() => makeBadge('completion', 'speaker', 2026, 'seal'), /Invalid badge/)
 })
 
+test('One event badge shows both roles in a stable order and names the event once', async () => {
+  const title = 'Interpretability in Psychological Models'
+  for (const [role, label] of [['lead', 'Lead Organizer'], ['co', 'Co-organizer']]) {
+    for (const format of ['plate', 'seal']) {
+      const svg = makeBadge('first', [role, 'moderator'], 2026, format, title)
+      assert.equal(svg, makeBadge('first', ['moderator', role], 2026, format, title))
+      assert.ok(svg.includes(label + ' &amp; Moderator · ' + title))
+      assert.equal(svg.split(title).length, 2)
+      assert.doesNotMatch(svg, /NaN|Infinity|Co-lead Organizer/)
+      const image = sharp(Buffer.from(svg))
+      const { width, height } = await image.metadata()
+      const { info } = await image.trim({ background: 'white' }).toBuffer({ resolveWithObject: true })
+      assert.ok(Math.min(-info.trimOffsetLeft, -info.trimOffsetTop,
+        width + info.trimOffsetLeft - info.width, height + info.trimOffsetTop - info.height) > 10)
+    }
+  }
+  assert.throws(() => makeBadge('first', ['lead', 'unknown'], 2026, 'seal', title), /Invalid badge/)
+})
+
 test('Badge titles wrap long words and treat markup and non-Latin text as plain text', async () => {
   for (const format of ['plate', 'seal']) {
     const svg = makeBadge('service', 'speaker', 2026, format, '測量研究 <script> & "models"')

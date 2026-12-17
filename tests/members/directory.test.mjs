@@ -107,6 +107,9 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
     twins.rows.map((row) => row.title),
     ['Models of decision making', 'A second contribution'],
   )
+  await client(c)('artwork', {
+    record: twins.rows[0].id, additional: [twins.rows[1].id], format: 'seal',
+  }, 404)
   for (const row of twins.rows) {
     const { image } = await client(c)('artwork', { record: row.id, format: 'plate' })
     const svg = Buffer.from(image.split(',')[1], 'base64').toString()
@@ -229,13 +232,13 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
   await history.waitFor()
   const visible = history.locator('.history-line:visible')
   assert.equal(await visible.count(), 6)
-  assert.equal(await history.locator('output').innerText(), '6 of 30 public records')
+  assert.equal(await history.locator('output').innerText(), '6 of 31 events')
   assert.equal(await history.locator('[data-role=discussant]').count(), 0)
-  assert.equal(await history.locator('.history-roles button').count(), 4)
+  assert.equal(await history.locator('.history-roles button').count(), 6)
   assert.equal(artworks, 0)
   await capture('history-30', '.public-history')
   await history.locator('button[data-role=speaker]').click()
-  assert.equal(await history.locator('output').innerText(), '6 of 12 public records')
+  assert.equal(await history.locator('output').innerText(), '6 of 12 events')
   await history.locator('.more-records').click()
   assert.equal(await visible.count(), 12)
   await history.locator('select').selectOption('2030')
@@ -251,6 +254,11 @@ test('People shows portraits and distinct public roles, with a searchable 30-rec
   await capture('history-speaker', '.public-history')
   await history.locator('button[data-role=""]').click()
   await history.locator('select').selectOption('')
+  await history.locator('button[data-role=moderator]').click()
+  assert.equal(await visible.count(), 1)
+  assert.equal(await visible.locator('.inaugural-mark').count(), 1)
+  assert.match(await visible.locator('summary').innerText(), /Lead Organizer & Moderator/)
+  await history.locator('button[data-role=""]').click()
   for (const width of [320, 390, 768, 1024, 1360]) {
     await page.setViewportSize({ width, height: 844 })
     assert.ok(

@@ -13,8 +13,9 @@ const series = {
   first: ['speaker', 'panelist', 'moderator', 'lead', 'co', 'attendance'],
   service: ['speaker', 'panelist', 'moderator', 'organizer', 'discussant', 'contributor'],
   completion: ['reading', 'challenge'],
+  mixed: ['speaker', 'panelist', 'moderator', 'organizer', 'discussant', 'contributor', 'reading', 'challenge'],
 }
-const labels = { first: 'Inaugural Event', service: 'Academic Service', completion: 'Participation' }
+const labels = { first: 'Inaugural Event', service: 'Academic Service', completion: 'Participation', mixed: 'Service & Participation' }
 const ink = 'currentColor'
 const brass = '#ac702a'
 
@@ -74,7 +75,7 @@ function eventLine(text, size, x, y, width, align) {
   return `<text x="${x}" y="${y}" fill="${ink}" font-family="sans-serif" font-size="${size}" text-anchor="${anchor}">${xml(text)}</text>`
 }
 
-function square(figure, role, label, year, title) {
+function square(figure, role, label, year, title, names) {
   let size = 31
   let lines = titleLines(title, 416, size)
   while (lines.length * (size + 5) > 160 && size > 12) {
@@ -88,18 +89,37 @@ function square(figure, role, label, year, title) {
   }
   const step = size + 5
   const baseline = 380 - step * lines.length
-  const scale = Math.min(4.7, (baseline - 168) / 32)
+  const multi = names.length > 1
+  const rows = names.length === 2 ? [names[0], '& ' + names[1]] : names
+  const rowHeight = Math.min(41, (baseline - 139) / rows.length)
+  const top = multi ? baseline - (rows.length - 1) * rowHeight : baseline
+  const scale = Math.min(4.7, (top - 168) / 32)
+  const mark = multi && scale < 1.3 ? '' :
+    `<g transform="translate(240 ${(top + 30) / 2}) scale(${scale}) translate(-20 -16)">${figure}</g>`
   return `
     ${lettering(serif, 'TMM', 49, 32, 63, { align: 'left' })}
     ${lettering(sans, year, 43, 448, 63, { align: 'right', track: 1 })}
     <path d="M32 86H448" stroke="${ink}" stroke-width="2"/>
-    <g transform="translate(240 ${(baseline + 30) / 2}) scale(${scale}) translate(-20 -16)">${figure}</g>
-    ${lettering(serif, role, 54, 240, baseline, { max: 426, track: -1 })}
+    ${mark}
+    ${rows.map((name, i) => lettering(serif, name, multi ? rowHeight - 2 : 54, 240, top + i * rowHeight, { max: 426, track: -1 })).join('')}
     ${lines.map((line, i) => eventLine(line, size, 240, baseline + 10 + (i + 1) * step, 424, 'center')).join('')}
-    ${lettering(sans, label.toUpperCase(), 25, 240, 448, { track: 3 })}`
+    ${lettering(sans, label.toUpperCase(), 25, 240, 448, { track: 3, max: 418 })}`
 }
 
-function horizontal(figure, role, label, year, title) {
+function horizontal(figure, role, label, year, title, names) {
+  if (names.length > 1) {
+    const lines = titleLines(title, 576, 33)
+    const rows = names.length === 2 ? [role] : names
+    const height = 204 + rows.length * 52 + (lines.length - 1) * 40
+    const art = `
+      <g transform="translate(15 ${height / 2 - 60}) scale(3.75)">${figure}</g>
+      <path d="M183 32V${height - 32}" stroke="${ink}" stroke-width="2"/>
+      ${lettering(serif, 'TMM', 37, 210, 65, { align: 'left' })}
+      ${lettering(sans, label.toUpperCase() + '  ·  ' + year, 28, 778, 64, { align: 'right', max: 435, track: 1.65 })}
+      ${rows.map((line, i) => lettering(serif, line, 44, 209, 137 + i * 52, { align: 'left', max: 574, track: -0.75 })).join('')}
+      ${lines.map((line, i) => eventLine(line, 33, 210, 154 + rows.length * 52 + i * 40, 574, 'left')).join('')}`
+    return { width: 810, height, art }
+  }
   const lines = titleLines(title, 506, 30)
   const height = 244 + (lines.length - 1) * 36
   const art = `
@@ -113,20 +133,24 @@ function horizontal(figure, role, label, year, title) {
 }
 
 module.exports = (edition, role, year, format, title, source = 'record') => {
-  if (!Object.hasOwn(series, edition) || !series[edition].includes(role) || !Number.isInteger(year))
+  const keys = Array.isArray(role) ? role : [role]
+  if (!Object.hasOwn(series, edition) || !keys.length || keys.some((key) => !series[edition].includes(key)) || !Number.isInteger(year))
     throw new Error('Invalid badge')
   if (typeof title !== 'string' || !title.trim()) throw new Error('Missing activity title')
   const event = title.trim().replace(/\s+/gu, ' ').normalize('NFC')
   const label = labels[edition]
-  const args = [motif(role, ink, brass), roles[role], label, String(year), event]
+  const ordered = Object.keys(roles).filter((key) => keys.includes(key))
+  const names = ordered.map((key) => roles[key])
+  const combined = new Intl.ListFormat('en', { style: 'short' }).format(names)
+  const args = [motif(ordered[0], ink, brass), combined, label, String(year), event, names]
   const { width, height, art } =
     format === 'plate' ? horizontal(...args) : { width: 480, height: 480, art: square(...args) }
   const programme = source === 'programme'
   const description = programme
-    ? `Role listed in the ${year} inaugural programme.`
-    : 'Verify the associated record at TMM.'
+    ? `${names.length > 1 ? 'Roles' : 'Role'} listed in the ${year} inaugural programme.`
+    : names.length > 1 ? 'Verify each associated record at TMM.' : 'Verify the associated record at TMM.'
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" color="#132e50" role="img" aria-labelledby="name">
-    <title id="name">TMM ${label} ${year} — ${roles[role]} · ${xml(event)}</title>
+    <title id="name">TMM ${xml(label)} ${year} — ${xml(combined)} · ${xml(event)}</title>
     <desc>Theory, Model, Measurement Network. ${description}</desc>
     <rect width="100%" height="100%" fill="white"/>
     ${art}

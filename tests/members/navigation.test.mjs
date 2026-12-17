@@ -151,20 +151,21 @@ test('Visitors can find people and return to an activity after joining on mobile
   const first = page.locator('.people-grid article').first()
   assert.equal(await first.getAttribute('id'), 'kenny-yu')
   const badges = first.locator('.directory-badge')
-  assert.equal(await badges.count(), 2)
-  assert.match(await badges.first().textContent(), /Lead Organizer/)
-  assert.match(await badges.last().textContent(), /Moderator/)
-  assert.equal(await badges.first().getAttribute('href'), '/events/interpretability-panel/#organizers')
-  assert.equal(await badges.last().getAttribute('href'), '/events/interpretability-panel/#moderators')
+  assert.equal(await badges.count(), 1)
+  assert.equal(await badges.locator('strong').innerText(), 'Lead Organizer & Moderator')
+  assert.equal(await badges.getAttribute('href'), '/events/interpretability-panel/#organizers')
+  const niels = page.locator('#niels-vanhasbroeck .directory-badge')
+  assert.equal(await niels.count(), 1)
+  assert.equal(await niels.locator('strong').innerText(), 'Co-organizer & Moderator')
   const title = 'Interpretability in Psychological Models'
   const allBadges = page.locator('.directory-badge:visible')
-  assert.equal(await allBadges.count(), 26)
-  assert.deepEqual(await allBadges.locator('.badge-event:visible').allTextContents(), Array(26).fill(title))
-  assert.deepEqual(await badges.locator('.badge-year').allTextContents(), ['· 2026', '· 2026'])
-  assert.deepEqual(await badges.locator('.badge-event').allTextContents(), [title, title])
+  assert.equal(await allBadges.count(), 24)
+  assert.deepEqual(await allBadges.locator('.badge-event:visible').allTextContents(), Array(24).fill(title))
+  assert.deepEqual(await badges.locator('.badge-year').allTextContents(), ['· 2026'])
+  assert.deepEqual(await badges.locator('.badge-event').allTextContents(), [title])
   const maria = page.locator('#maria-robinson .directory-badge')
   assert.equal(await maria.count(), 1)
-  assert.match(await maria.textContent(), /Co-lead Organizer/)
+  assert.equal(await maria.locator('strong').innerText(), 'Co-organizer')
   assert.equal(await maria.getAttribute('href'), '/events/interpretability-panel/#organizers')
   assert.deepEqual(await page.locator('.directory-group h2').allTextContents(), [
     'Coordinating team',
@@ -172,7 +173,7 @@ test('Visitors can find people and return to an activity after joining on mobile
   ])
   assert.deepEqual(
     await badges.locator('use').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('href'))),
-    ['#role-lead', '#role-moderator'],
+    ['#role-lead'],
   )
   assert.ok(
     await badges
@@ -206,7 +207,8 @@ test('Visitors can find people and return to an activity after joining on mobile
   assert.equal(await badges.locator('.badge-event:visible').innerText(), title)
   await page.locator('#kenny-yu h3 a').click()
   await page.locator('.programme-history').waitFor()
-  assert.equal(await page.locator('.programme-history .inaugural-mark').count(), 2)
+  assert.equal(await page.locator('.programme-history .inaugural-mark').count(), 1)
+  assert.equal(await page.locator('.inaugural-mark').getAttribute('src'), '/images/inaugural/lead-moderator.svg')
   await page
     .locator('.programme-history .inaugural-mark')
     .first()
@@ -221,6 +223,11 @@ test('Visitors can find people and return to an activity after joining on mobile
   await query.fill('no-such-profile')
   await page.locator('#directory-empty').waitFor()
   await button('Clear filters').click()
+  await page.locator('#niels-vanhasbroeck h3 a').click()
+  await page.locator('.programme-history .inaugural-mark').waitFor()
+  assert.equal(await page.locator('.inaugural-mark').getAttribute('src'), '/images/inaugural/co-moderator.svg')
+  await page.locator('.inaugural-mark').evaluate((img) => img.decode())
+  await page.getByText('← All people', { exact: true }).click()
   assert.equal(await query.inputValue(), '')
   assert.ok(!(await page.locator('#directory-team').isChecked()))
   assert.equal(await page.locator('.directory-group h2:visible').count(), 2)
