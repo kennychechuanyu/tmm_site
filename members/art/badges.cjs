@@ -8,18 +8,7 @@ const sans = ot.loadSync(
   require.resolve('@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff'),
 )
 
-const roles = {
-  lead: 'Lead Organizer',
-  co: 'Co-lead Organizer',
-  speaker: 'Speaker',
-  panelist: 'Panelist',
-  moderator: 'Moderator',
-  organizer: 'Organizer',
-  discussant: 'Discussant',
-  contributor: 'Contributor',
-  challenge: 'Challenge Participant',
-  reading: 'Reading Club Completion',
-}
+const roles = require('../roles.json')
 const series = {
   first: ['speaker', 'panelist', 'moderator', 'lead', 'co'],
   service: ['speaker', 'panelist', 'moderator', 'organizer', 'discussant', 'contributor'],

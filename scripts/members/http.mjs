@@ -14,8 +14,8 @@ export async function serve(options) {
     res.setHeader('Referrer-Policy', 'no-referrer')
     res.setHeader('X-Frame-Options', 'DENY')
     res.setHeader('Content-Security-Policy', "form-action 'self'; connect-src 'self'")
-    if (req.url.startsWith('/my-tmm')) {
-      for (const header of vercel.headers.find((row) => row.source === '/my-tmm(.*)').headers) {
+    if (/^\/(my-tmm|verify)(\/|\?|$)/.test(req.url)) {
+      for (const header of vercel.headers.find((row) => row.source === '/(my-tmm|verify)(.*)').headers) {
         res.setHeader(header.key, header.value)
       }
     }

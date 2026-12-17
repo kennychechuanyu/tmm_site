@@ -22,7 +22,11 @@ const columns = [
       { label: "Activities", href: "/activities/" },
       { label: "Events", href: "/events/" },
       { label: "Community", href: "/community" },
-      ...(members ? [{label:"My TMM", href:"/my-tmm/"},{label:"Account privacy", href:"/my-tmm/#privacy"}] : []),
+      ...(members ? [
+        { label: "My TMM", href: "/my-tmm/" },
+        { label: "Verify a certificate", href: "/verify/" },
+        { label: "Account privacy", href: "/my-tmm/#privacy" },
+      ] : []),
     ],
   },
 ];

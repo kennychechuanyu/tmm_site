@@ -3,9 +3,16 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import MemberPortal from "../components/MemberPortal.astro";
 
 export function getStaticPaths() {
-  return import.meta.env.PUBLIC_TMM_MEMBERS === "1" ? [{ params: { portal: "my-tmm" } }] : [];
+  return import.meta.env.PUBLIC_TMM_MEMBERS === "1"
+    ? ["my-tmm", "verify"].map(portal => ({ params: { portal } }))
+    : [];
 }
+const verifier = Astro.params.portal === "verify";
 ---
-<BaseLayout title="My TMM" description="Your TMM profile, activities and contributions." noindex>
-  <MemberPortal />
+<BaseLayout
+  title={verifier ? "Verify a certificate" : "My TMM"}
+  description={verifier ? "Check a certificate against TMM’s current records." : "Your TMM profile, activities and contributions."}
+  noindex
+>
+  <MemberPortal verifier={verifier} />
 </BaseLayout>

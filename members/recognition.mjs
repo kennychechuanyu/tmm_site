@@ -1,5 +1,5 @@
 import { notify } from './mail.mjs'
-import QRCode from 'qrcode'
+import { checked, fileProof, originalPdf, verificationQr } from './certificate.mjs'
 import { z } from 'zod'
 import {
   action,
@@ -66,19 +66,37 @@ function artwork(row, format) {
 export const recognitionActions = {
   records: action({}, async (c) => {
     check(c.me)
-    return { records: await records(c, c.me.id) }
+    const result = { records: await records(c, c.me.id) }
+    // Staff already see these drafts on the event dashboard. Never expose unreviewed
+    // drafts to other recipients, directory visitors or public certificate lookups.
+    if (c.staff) {
+      result.pending = await c.all(
+        `SELECT r.role,a.id AS activity,a.inaugural,a.title,a.starts ${source}
+          WHERE r.person=$1 AND r.state='draft' ORDER BY a.starts DESC,r.role`,
+        c.me.id,
+      )
+      if (result.pending.length)
+        result.needsReviewer = !(await c.one('SELECT 1 FROM staff WHERE person<>$1', c.me.id))
+    }
+    return result
   }),
-  verify: action({ record: id }, async (c, { record }) => {
+  certificatePdf: action({ record: id }, async (c, { record }) => {
+    check(c.me)
+    const row = missing(
+      await c.one(
+        `SELECT ${columns} ${source} WHERE r.id=$1 AND r.person=$2 AND r.state='issued'`,
+        record,
+        c.me.id,
+      ),
+    )
+    return { pdf: await originalPdf(c, row) }
+  }),
+  verify: action({ record: id, proof: fileProof }, async (c, { record, proof }) => {
     const row = missing(
       await c.one(`SELECT ${columns} ${source} WHERE r.id=$1 AND r.state='issued' AND r.visible`, record),
     )
-    const qr = await QRCode.toDataURL(c.origin + '/my-tmm/#verify/' + record, {
-      margin: 4,
-      width: 280,
-      errorCorrectionLevel: 'M',
-      color: { dark: '#142e51' },
-    })
-    return { record: row, local: c.local, qr }
+    const qr = await verificationQr(c.origin, row.id)
+    return { record: row, local: c.local, qr, ...checked(c, row, proof) }
   }),
   issueLink: action(
     { record: id, days: z.union([z.literal(1), z.literal(7), z.literal(30)]) },
@@ -114,25 +132,29 @@ export const recognitionActions = {
     await c.audit('link.end', record)
     return { note: 'The review link is no longer active.' }
   }),
-  verifyLink: action({ key: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }, async (c, { key }) => {
-    const row = missing(
-      await c.one(
-        `SELECT ${columns},r.link_expires,
+  verifyLink: action(
+    { key: z.string().regex(/^[A-Za-z0-9_-]{43}$/), proof: fileProof },
+    async (c, { key, proof }) => {
+      const row = missing(
+        await c.one(
+          `SELECT ${columns},r.link_expires,
       EXTRACT(epoch FROM r.link_expires-clock_timestamp())*1000 AS remaining
       ${source} WHERE r.link_digest=$1 AND NOT r.visible AND r.state='issued'
       AND r.link_expires>clock_timestamp()`,
-        digest(c.secret, 'review', key),
-      ),
-    )
-    const { id: recordId, remaining, link_expires, ...record } = row
-    return {
-      record,
-      expires: link_expires,
-      remaining: Number(remaining),
-      ...artwork(row, 'seal'),
-      local: c.local,
-    }
-  }),
+          digest(c.secret, 'review', key),
+        ),
+      )
+      const { id: recordId, remaining, link_expires, ...record } = row
+      return {
+        record,
+        expires: link_expires,
+        remaining: Number(remaining),
+        ...checked(c, row, proof),
+        ...artwork(row, 'seal'),
+        local: c.local,
+      }
+    },
+  ),
   artwork: action({ record: id, format: z.enum(['seal', 'plate']) }, async (c, { record, format }) => {
     const row = await accessible(c, record)
     return artwork(row, format)

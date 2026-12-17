@@ -8,7 +8,7 @@ import { privatePages } from "./scripts/members/pages.mjs";
 export default defineConfig({
   site: "https://tmmpsych.vercel.app",
   vite: { css: { postcss: { plugins: [tailwind(), autoprefixer()] } } },
-  integrations: [privatePages(), sitemap({ filter: (page) => !page.includes("/thanks") && !page.includes("/my-tmm") })],
+  integrations: [privatePages(), sitemap({ filter: (page) => !/\/(thanks|my-tmm|verify)\/?$/.test(page) })],
   redirects: {
     "/news/2025-10-14-founding-discussion": "/news/2025-11-14-founding-discussion",
   },

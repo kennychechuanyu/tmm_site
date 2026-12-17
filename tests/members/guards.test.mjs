@@ -17,7 +17,9 @@ test('No public function without activation, no member data in the static build'
   const portal = await readFile('.members-dist/my-tmm/index.html', 'utf8')
   const directory = await readFile('.members-dist/people/index.html', 'utf8')
   const community = await readFile('.members-dist/community/index.html', 'utf8')
-  for (const shell of [portal, directory]) {
+  const verifier = await readFile('.members-dist/verify/index.html', 'utf8')
+  assert.match(verifier, /noindex/)
+  for (const shell of [portal, directory, verifier]) {
     assert.match(shell, /http-equiv="Content-Security-Policy"/)
     assert.match(shell, /script-src 'self' 'wasm-unsafe-eval' 'sha256-/)
     assert.doesNotMatch(shell, /script-src[^;]*'unsafe-inline'/)
@@ -25,7 +27,7 @@ test('No public function without activation, no member data in the static build'
   assert.match(portal, /noindex/)
   assert.match(portal, /data-pagefind-ignore/)
   assert.doesNotMatch(
-    portal + directory,
+    portal + directory + verifier,
     /kenny@example\.test|#claim=|Kenny Yu|@kuleuven|TMM_SECRET|fonts\.googleapis/i,
   )
   assert.doesNotMatch(community, /membership-form|data-site-form="project"/)

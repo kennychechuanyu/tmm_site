@@ -174,7 +174,7 @@ export function login() {
         <div class="aside">
           <h2>Already in the directory?</h2>
           <p>${app.invitation ? 'Your invitation is ready. Sign in or create an account with the address that received it.' : 'Create an account, then request access to your existing record. A coordinator will verify your connection.'}</p>
-          <p>Invited guests can receive certificates without joining TMM.</p>
+          <p>Invited guests can receive <a href="/community/recognition/">badges and certificates</a> without joining TMM.</p>
         </div>
         <div class="actions"><a href="/people/">Explore the public directory →</a>
           <a href="#privacy" target="_blank" rel="noopener">How My TMM uses your data ↗</a></div>
@@ -382,7 +382,7 @@ export function privacy() {
     <p>Members can read published board posts even if your directory entry is private. When you request an introduction, the author sees your name and message. Only after acceptance can you see each other's supplied contact addresses. Never put private information in a post.</p>
     <h2>Recognition and verification</h2>
     <p>Invited guests may accept recognition without joining. An accepted record starts private. A public certificate shows your name, affiliation, role and activity separately from your profile. Anyone holding a temporary link can view that one record until expiry or withdrawal.</p>
-    <p>Use Contributions to end sharing and request a correction. Withdrawing access prevents new checks. People may still hold copies of files, meeting links or addresses they saved earlier.</p>
+    <p>Use Certificates to end sharing and request a correction. Withdrawing access prevents new checks. People may still hold copies of files, meeting links or addresses they saved earlier.</p>
     ${
       !local &&
       html`<h2>Where your information goes</h2>

@@ -32,7 +32,8 @@ export function checkProductionBuild(env) {
   }
 }
 
-// The two static shells contain only trusted, build-time markup. Member content is loaded after this policy.
+// Only trusted, build-time markup is present before this policy is applied.
+export const protectedPages = ['my-tmm', 'people', 'verify']
 export function privatePages() {
   checkProductionBuild(process.env)
   return {
@@ -40,7 +41,7 @@ export function privatePages() {
     hooks: {
       'astro:build:done': async ({ dir, pages }) => {
         if (!pages.some((page) => page.pathname.replaceAll('/', '') === 'my-tmm')) return
-        for (const page of ['my-tmm', 'people']) {
+        for (const page of protectedPages) {
           const file = new URL(page + '/index.html', dir)
           const html = await readFile(file, 'utf8')
           if (!html.includes('<head>') || !html.includes('id="member-frame"'))

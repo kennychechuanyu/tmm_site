@@ -2,7 +2,11 @@ import { html as template, nothing, render } from 'lit-html'
 export { nothing, render }
 export const html = (strings, ...values) =>
   template(strings, ...values.map((v) => (v === false ? nothing : v)))
-export const app = { directory: document.querySelector('.portal')?.dataset.directory === 'yes', state: {} }
+export const app = {
+  directory: document.querySelector('.portal')?.dataset.directory === 'yes',
+  verifier: !!document.querySelector('.portal[data-verifier]'),
+  state: {},
+}
 export const frame = document.querySelector('#member-frame')
 const message = document.querySelector('#member-message')
 let busy = false
@@ -12,14 +16,15 @@ export const note = (text = '', error = false) => {
   if (text) message.focus()
 }
 export async function api(action, values = {}) {
+  const anonymous = app.verifier || action === 'verify' || action === 'verifyLink'
   const response = await fetch('/api/members', {
     method: 'POST',
-    credentials: 'same-origin',
+    credentials: anonymous ? 'omit' : 'same-origin',
     cache: 'no-store',
     redirect: 'error',
     headers: {
       'Content-Type': 'application/json',
-      ...(app.state.view && action !== 'state' ? { 'X-TMM-View': app.state.view } : {}),
+      ...(!anonymous && app.state.view && action !== 'state' ? { 'X-TMM-View': app.state.view } : {}),
     },
     body: JSON.stringify({ action, ...values }),
   })

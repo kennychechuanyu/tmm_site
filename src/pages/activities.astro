@@ -64,7 +64,10 @@ const proposal = enabled ? "/my-tmm/#activities/propose" : "/contact/";
         <h3>Participants choose each session</h3>
         <p>Once a group confirms a date and capacity, we list the session under <a href="/events/">Events &amp; registration</a>. Membership is free. Sign up separately for each session you want to attend.</p>
         <p>Choose “I’m interested” to get one email when registration opens. This doesn’t reserve a place.</p>
-        {enabled && <a class="member-link" href="/my-tmm/#activities">My activities →</a>}
+        {enabled && <div class="activity-links">
+          <a class="member-link" href="/my-tmm/#activities">My activities →</a>
+          <a class="member-link" href="/community/recognition/">Recognition &amp; certificates →</a>
+        </div>}
       </section>
     </div>
   </div>
@@ -160,7 +163,8 @@ const proposal = enabled ? "/my-tmm/#activities/propose" : "/contact/";
   .choices a, .member-link { display: inline-flex; align-items: center; min-height: 44px; }
   .guide h3 { margin: 1.4rem 0 .4rem; font: 600 1.13rem/1.35 var(--humanist); }
   .guide p { font-size: 1.06rem; max-width: 46ch; }
-  .guide p + p, .member-link { margin-top: .8rem; }
+  .guide p + p, .activity-links { margin-top: .8rem; }
+  .activity-links { display: flex; flex-wrap: wrap; column-gap: 1.25rem; }
   .on-mobile { display: none; }
   @media (max-width: 820px) {
     .intro, .programme { grid-template-columns: 1fr; gap: 1.25rem; }

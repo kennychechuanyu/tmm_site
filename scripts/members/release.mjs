@@ -3,7 +3,7 @@ import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { configuration } from '../../members/config.mjs'
 import { queries, verifyRuntime } from '../../members/core.mjs'
-import { checkProductionBuild } from './pages.mjs'
+import { checkProductionBuild, protectedPages } from './pages.mjs'
 
 export async function preflight(settings) {
   const live = configuration(settings)
@@ -28,7 +28,7 @@ export async function checkArtifacts(output, env) {
     .map((key) => env[key])
     .filter(Boolean)
   const pages = await Promise.all(
-    ['my-tmm', 'people'].map((page) => readFile(join(output, page, 'index.html'), 'utf8')),
+    protectedPages.map((page) => readFile(join(output, page, 'index.html'), 'utf8')),
   )
   if (
     pages.some(

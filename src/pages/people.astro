@@ -48,7 +48,10 @@ const team = [...coordinatingCommittee].sort((a, b) =>
     <MemberPortal directory>
       <header class="directory-title">
         <h1 class="page-title">People</h1>
-        <a href="/my-tmm/#claim" data-pagefind-ignore>Connect your profile <span aria-hidden="true">→</span></a>
+        <div class="flex flex-wrap gap-x-6 gap-y-2" data-pagefind-ignore>
+          <a href="/community/recognition/#credit">What badges mean</a>
+          <a href="/my-tmm/#claim">Connect your profile <span aria-hidden="true">→</span></a>
+        </div>
       </header>
     </MemberPortal>
   ) : <>

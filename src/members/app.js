@@ -11,7 +11,9 @@ import {
   badge,
   series,
   status,
+  awaitingReview,
 } from './records.js'
+import { verificationHome, publicId } from './verification.js'
 import { activities, activity, manage } from './events.js'
 import { board, queue } from './community.js'
 import { organize, interest } from './open-call.js'
@@ -29,7 +31,8 @@ function portrait(me) {
 }
 async function overview() {
   const { me } = app.state
-  const [{ records }, { events }] = await Promise.all([api('records'), api('calendar')])
+  const [recognition, { events }] = await Promise.all([api('records'), api('calendar')])
+  const { records } = recognition
   const offers = records.filter((r) => r.state === 'offered')
   const issued = records.filter((r) => r.state === 'issued')
   const listed = issued.filter((r) => r.visible).length
@@ -56,34 +59,49 @@ async function overview() {
   }
   <div class="home-columns">
     <section>
-      ${
-        !issued.length &&
-        !offers.length &&
-        html`<section class="next-links">
-        <h2>Take part in TMM</h2>
-        <a href="#directory">Find researchers by interest or method <span>→</span></a>
-        <a href="#board/post">Share a question or find a collaborator <span>→</span></a>
-        <a href="#activities/propose">Propose an activity <span>→</span></a>
-      </section>`
-      }
-      <div class="section-top"><h2>Contributions to TMM</h2><a href="#records">View all →</a></div>
+      <div class="section-top">
+        <h2>Certificates &amp; service record</h2>
+        <a href="#records">View certificates →</a>
+      </div>
+      ${awaitingReview(recognition)}
       ${
         issued.length
           ? html`<div class="highlights">
-        ${issued.slice(0, 4).map(
-          (r) => html`<article class="brief">
-          <a class="stamp" href=${'#certificate/' + r.id} aria-label=${'View certificate for ' + roles[r.role]}>${badge(r)}</a>
-          <div>
-            <p class="eyebrow">${series(r)} · ${date(r.starts)}</p>
-            <h3><a href=${'#certificate/' + r.id}>${roles[r.role]}</a></h3>
-            <p>${r.title}</p>
-            <span class=${'scope-label ' + (r.visible ? 'published' : '')}>${status(r)}</span>
-          </div>
-        </article>`,
-        )}
-      </div>
-      <a class="line" href="#statement">Prepare a service record →</a>`
-          : html`<p>After you accept a role, its certificate and badge will appear here. You choose which records to share.</p>`
+                ${issued.slice(0, 4).map(
+                  (r) =>
+                    html`<article class="brief">
+                      <a
+                        class="stamp"
+                        href=${'#certificate/' + r.id}
+                        aria-label=${'View certificate for ' + roles[r.role]}
+                        >${badge(r)}</a
+                      >
+                      <div>
+                        <p class="eyebrow">${series(r)} · ${date(r.starts)}</p>
+                        <h3>${roles[r.role]}</h3>
+                        <p>${r.title}</p>
+                        <span class=${'scope-label ' + (r.visible ? 'published' : '')}>${status(r)}</span>
+                        <a class="open-certificate" href=${'#certificate/' + r.id}>View certificate →</a>
+                      </div>
+                    </article>`,
+                )}
+              </div>
+              <a class="line" href="#statement">Prepare service record →</a>`
+          : !offers.length &&
+            !recognition.pending?.length &&
+            html`<p>
+              No certificates yet. A coordinator checks your contribution first. Once you accept the offer,
+              you can download a certificate or prepare a service record.
+            </p>`
+      }
+      ${
+        !issued.length &&
+        html`<section class="next-links">
+          <h2>Take part in TMM</h2>
+          <a href="#directory">Find researchers by interest or method <span>→</span></a>
+          <a href="#board/post">Share a question or find a collaborator <span>→</span></a>
+          <a href="#activities/propose">Propose an activity <span>→</span></a>
+        </section>`
       }
     </section>
     <section class="member-aside">
@@ -143,13 +161,13 @@ function nav(route) {
       ? {
           overview: 'My TMM',
           profile: 'Profile',
-          records: 'Contributions',
+          records: 'Certificates',
           activities: 'My activities',
           directory: 'Directory',
           board: 'Board',
         }
       : me
-        ? { records: 'Contributions' }
+        ? { records: 'Certificates' }
         : { claim: 'Connect a record' }
   if (staff) tabs.queue = 'Coordination'
   tabs.settings = 'Settings'
@@ -180,23 +198,25 @@ app.expire = () => {
 }
 function endReview() {
   reviewKey = ''
+  app.fileProof = undefined
   render(html`<p class="aside">This review link has expired. Ask the recipient for a new one.</p>`, frame)
 }
-app.load = async () => {
+app.load = async (proof) => {
   const current = ++revision
+  app.fileProof = proof
   note()
   resetView()
   const raw = location.hash.slice(1)
-  if (raw.startsWith('review=')) {
+  if (!app.verifier && raw.startsWith('review=')) {
     reviewKey = raw.slice(7)
     history.replaceState(null, '', location.pathname + '#review')
   } else if (raw !== 'review') reviewKey = ''
-  if (raw.startsWith('claim=')) {
+  if (!app.verifier && raw.startsWith('claim=')) {
     app.invitation = raw.slice(6)
     history.replaceState(null, '', location.pathname + '#claim')
   }
   const [route, id, selected] = location.hash.slice(1).split('/')
-  let tab = route
+  let tab = app.verifier ? 'verify' : route
   if (tab !== 'settings') {
     app.enroll = null
     app.newAddress = null
@@ -204,7 +224,9 @@ app.load = async () => {
   if (app.directory) tab = route === 'person' ? 'person' : 'directory'
   try {
     const reviewing = tab === 'review'
-    const state = app.directory || reviewing ? {} : await api('state')
+    const verifying = tab === 'verify'
+    if (verifying || reviewing) render(nothing, frame)
+    const state = app.directory || reviewing || verifying ? {} : await api('state')
     if (current !== revision) return
     app.state = state
     clearTimeout(sessionTimer)
@@ -212,7 +234,7 @@ app.load = async () => {
     let content
     if (reviewing) {
       if (!reviewKey) throw Error('Open the original link to review this certificate.')
-      const access = await api('verifyLink', { key: reviewKey })
+      const access = await api('verifyLink', { key: reviewKey, proof })
       if (current !== revision) return
       state.local = access.local
       if (access.remaining <= 0) {
@@ -229,8 +251,10 @@ app.load = async () => {
       expire()
       content = await certificate(null, true, access)
     } else if (tab === 'privacy') content = privacy()
-    else if (tab === 'verify') content = await certificate(id, true)
-    else if (tab === 'activity') content = await activity(id)
+    else if (verifying) {
+      const value = app.verifier ? raw : raw.slice('verify/'.length)
+      content = value ? await certificate(publicId(value), true, null, proof) : verificationHome()
+    } else if (tab === 'activity') content = await activity(id)
     else if (app.directory) content = await directory(tab === 'person' ? id : null)
     else if (!state.email) {
       app.next = location.hash.slice(1)
@@ -260,8 +284,7 @@ app.load = async () => {
     if (current !== revision) return
     render(nothing, frame)
     render(
-      html`
-      ${state.local && html`<div class="sample">Local preview · Mail is captured locally · Records are samples</div>`}
+      html` ${state.local && html`<div class="sample">Local preview · Mail is captured locally · Records are samples</div>`}
       ${nav(['statement', 'certificate'].includes(tab) ? 'records' : tab)}${content}`,
       frame,
     )
@@ -284,16 +307,28 @@ app.load = async () => {
     else window.scrollTo({ top: 0, behavior: 'instant' })
   } catch (err) {
     if (current !== revision) return
+    if (tab === 'verify') {
+      render(verificationHome(err.message), frame)
+      window.scrollTo({ top: 0, behavior: 'instant' })
+      return
+    }
     render(
-      html`${nav(tab)}<p class="aside">${err.message}</p><a href="/my-tmm/">Return to My TMM</a> · <a href="/contact/">Contact us</a>`,
+      html`${nav(tab)}
+        <p class="aside">${err.message}</p>
+        <a href="/my-tmm/">Return to My TMM</a> · <a href="/contact/">Contact us</a>`,
       frame,
     )
   }
 }
 if (frame) {
   frame.replaceChildren()
-  render(html`<p role="status">${app.directory ? 'Loading the directory…' : 'Loading My TMM…'}</p>`, frame)
-  if (!app.directory && location.protocol !== 'file:' && 'BroadcastChannel' in window) {
+  render(
+    html`<p role="status">
+      ${app.directory ? 'Loading the directory…' : app.verifier ? 'Checking TMM records…' : 'Loading My TMM…'}
+    </p>`,
+    frame,
+  )
+  if (!app.directory && !app.verifier && location.protocol !== 'file:' && 'BroadcastChannel' in window) {
     app.channel = new BroadcastChannel('tmm-account')
     app.channel.onmessage = ({ data }) => {
       if (!app.state.email || data !== 'signed-out') return
@@ -322,15 +357,20 @@ if (frame) {
   window.addEventListener('pagehide', () => {
     revision++
     resetView()
+    app.fileProof = undefined
     reviewKey = ''
     render(nothing, frame)
   })
   document.addEventListener('visibilitychange', async () => {
-    if ((location.hash === '#review' && reviewKey) || location.hash.startsWith('#verify/')) {
+    if (
+      (location.hash === '#review' && reviewKey) ||
+      location.hash.startsWith('#verify/') ||
+      (app.verifier && location.hash)
+    ) {
       if (document.hidden) {
         revision++
         render(nothing, frame)
-      } else app.load()
+      } else app.load(app.fileProof)
       return
     }
     if (!app.state.view || document.hidden) return

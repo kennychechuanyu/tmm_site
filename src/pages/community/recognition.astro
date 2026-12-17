@@ -1,0 +1,130 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+const enabled = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
+---
+
+<BaseLayout
+  title="Recognition & certificates"
+  description="How TMM recognizes academic service and participation. Find your badges, download certificates and service records, and verify an original PDF."
+>
+  <article class="container-wide recognition-guide">
+    <header>
+      <div>
+        <a href="/community/">← Community</a>
+        <h1>Recognition &amp; certificates</h1>
+        <p>Members and invited guests can document their work with TMM. Each certificate covers one role at one activity.</p>
+        {enabled && (
+          <div class="links">
+            <a href="/my-tmm/#records">My certificates →</a>
+            <a href="/verify/">Verify a certificate →</a>
+          </div>
+        )}
+      </div>
+      <figure>
+        <img src="/images/inaugural/speaker.svg" alt="Speaker at Interpretability in Psychological Models, TMM Inaugural Event 2026" width="810" height="244" />
+        <figcaption>Example badge from the <a href="/events/interpretability-panel/">inaugural programme</a></figcaption>
+      </figure>
+    </header>
+
+    <section id="credit">
+      <h2>What counts</h2>
+      <div>
+        <p><strong>Academic service</strong> includes organizing or co-leading an activity, speaking, moderating, serving on a panel, acting as a discussant or contributing substantive work to a project.</p>
+        <p><strong>Participation</strong> recognizes completion of the stated requirements of a reading group or challenge. Registering or expressing interest alone earns no credit.</p>
+        <p>Badges on <a href="/people/">People</a> can reflect a published programme. A programme credit can appear before a certificate is issued.</p>
+      </div>
+    </section>
+
+    <section id="accept">
+      <h2>How to get a certificate</h2>
+      <ol>
+        <li>A coordinator other than the recipient checks the role against the programme or evidence of completed work.</li>
+        <li>Sign in to <strong>My TMM → Certificates</strong> with the account linked to your contribution. Invited guests can connect their existing record without joining the network.</li>
+        <li>Check the name, affiliation, role and activity. Choose <strong>Accept privately</strong> to receive the certificate, or <strong>Request a correction</strong>.</li>
+      </ol>
+    </section>
+
+    <section id="downloads">
+      <h2>What to download</h2>
+      <div>
+        <p>Open {enabled ? <a href="/my-tmm/#records">My TMM → Certificates</a> : <strong>My TMM → Certificates</strong>} and find the event and role.</p>
+        <dl>
+          <dt>Certificate PDF</dt>
+          <dd>Choose <strong>Download original PDF</strong> for formal proof. Send the original file unchanged. Printing or saving a new copy removes the ability to check the file.</dd>
+          <dt>Badge and CV entry</dt>
+          <dd>Expand <strong>Badge downloads and CV entry</strong> to save a square or horizontal SVG for your website. Use <strong>Copy CV entry</strong> for a citation. Public entries include a verification link.</dd>
+          <dt>Service record</dt>
+          <dd>Choose <strong>Prepare service record</strong>, select the roles to include, then <strong>Print or save PDF</strong>. This is a summary you compile. Each certificate can be checked separately. Including a private entry discloses it to the reader.</dd>
+        </dl>
+      </div>
+    </section>
+
+    <section id="sharing">
+      <h2>Sharing and verification</h2>
+      <div>
+        <p>Certificates start private, even with a public profile. Open <strong>Sharing options</strong> for the role you want to share.</p>
+        <p><strong>For a reviewer</strong>, create a link for 24 hours, 7 days or 30 days. Anyone with the link can view that certificate until it expires or you revoke it. Send it with the private PDF.</p>
+        <p><strong>For a CV or website</strong>, choose <strong>Share publicly</strong>. This ends any temporary link. Download the PDF again to include a public ID and QR code. You can make the record private again.</p>
+        <p><strong>Checking someone’s claim?</strong> Open {enabled ? <a href="/verify/">Verify a certificate</a> : "the verification page"} or their temporary link. Check that the address is on <strong>tmmpsych.vercel.app</strong>. Compare the recipient, role, activity and dates. Select the original PDF to check the file itself. The PDF stays on your device.</p>
+      </div>
+    </section>
+
+    <section id="help">
+      <h2>Missing or incorrect?</h2>
+      <div>
+        <p>Downloads appear after review and acceptance. If a role is missing, <a href="/contact/">contact the coordinating team</a> with the event, date and role. A corrected certificate replaces the old one and needs your acceptance again.</p>
+      </div>
+    </section>
+  </article>
+</BaseLayout>
+
+<style>
+  .recognition-guide {
+    font: 400 1.12rem/1.53 var(--humanist);
+    color: var(--text);
+    padding-block: clamp(1.7rem, 3.75vw, 3.8rem) 4rem;
+  }
+  header, section {
+    display: grid;
+    column-gap: clamp(2.5rem, 6vw, 6rem);
+    row-gap: 1.15rem;
+  }
+  header {
+    grid-template-columns: minmax(0, 1.8fr) minmax(16rem, 1fr);
+    align-items: center;
+    padding-bottom: clamp(2rem, 4vw, 3.4rem);
+  }
+  section {
+    grid-template-columns: minmax(14rem, 1fr) minmax(0, 2.15fr);
+    border-top: 1px solid var(--rule);
+    padding-block: clamp(1.7rem, 3.25vw, 3rem);
+  }
+  h1, h2, dt {
+    color: var(--navy);
+    font: 400 1.45rem/1.16 var(--display);
+    letter-spacing: -.02em;
+    text-wrap: balance;
+  }
+  h1 { font-size: clamp(2.4rem, 4.25vw, 3.65rem); letter-spacing: -.045em; margin: .85rem 0; }
+  h2 { font-size: clamp(1.7rem, 2.36vw, 2.05rem); }
+  header p { font-size: 1.24rem; max-width: 52ch; }
+  figure { max-width: 25rem; }
+  figcaption { margin-top: .5rem; font-size: 1rem; text-align: center; }
+  .links { display: flex; flex-wrap: wrap; gap: .75rem 1.8rem; margin-top: 1.35rem; }
+  a { color: var(--ink-blue); text-decoration: underline; text-underline-offset: .2em; }
+  a:hover { text-decoration-thickness: 2px; }
+  .links a, strong { font-weight: 600; color: var(--navy); }
+  p, dd, li { max-width: 71ch; }
+  p + p, li + li { margin-top: .85rem; }
+  ol { list-style: decimal; padding-left: 1.4rem; }
+  li { padding-left: .35rem; }
+  li::marker { color: var(--rust); font-weight: 600; }
+  dt { margin: 1.4rem 0 .35rem; }
+  @media (max-width: 760px) {
+    header, section { grid-template-columns: minmax(0, 1fr); }
+    figure { margin-top: 1rem; }
+    figcaption { text-align: left; }
+    header p { font-size: 1.15rem; }
+  }
+</style>

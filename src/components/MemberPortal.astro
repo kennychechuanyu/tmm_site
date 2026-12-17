@@ -2,7 +2,7 @@
 import "../members/portal.css";
 import designs from "../../members/art/motifs.cjs";
 
-const { directory = false } = Astro.props;
+const { directory = false, verifier = false } = Astro.props;
 ---
 <svg width="0" height="0" class="absolute" aria-hidden="true">
   <defs>
@@ -13,7 +13,7 @@ const { directory = false } = Astro.props;
     ))}
   </defs>
 </svg>
-<div class="container-wide portal" data-directory={directory ? "yes" : "no"}>
+<div class="container-wide portal" data-directory={directory ? "yes" : "no"} data-verifier={verifier || undefined}>
   <div id="member-message" data-pagefind-ignore tabindex="-1" role="status" aria-live="polite"></div>
   <slot />
   <div id="member-frame" data-pagefind-ignore data-time-zones={directory ? undefined : Intl.supportedValuesOf("timeZone").join(" ")}>

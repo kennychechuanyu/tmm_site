@@ -1,6 +1,8 @@
 import { ref } from 'lit-html/directives/ref.js'
 import { directoryPhoto, watchPortraits } from './portraits.js'
 import { profileDetails } from './profile.js'
+import { reviewStatus } from './verification.js'
+import roles from '../../members/roles.json'
 import {
   html,
   app,
@@ -22,21 +24,10 @@ import {
   render,
 } from './ui.js'
 
-export const roles = {
-  lead: 'Lead Organizer',
-  co: 'Co-lead Organizer',
-  organizer: 'Organizer',
-  speaker: 'Speaker',
-  panelist: 'Panelist',
-  moderator: 'Moderator',
-  discussant: 'Discussant',
-  contributor: 'Contributor',
-  reading: 'Reading Club Completion',
-  challenge: 'Challenge Participant',
-}
+export { roles }
 const participation = (role) => ['reading', 'challenge'].includes(role)
 const year = (r) => new Date(r.starts).getUTCFullYear()
-const url = (r) => location.origin + '/my-tmm/#verify/' + r.id
+const url = (r) => location.origin + '/verify/#' + r.id
 export const series = (r) =>
   r.inaugural ? 'Inaugural Event' : participation(r.role) ? 'Participation' : 'Academic Service'
 const bibliography = (r) =>
@@ -601,6 +592,16 @@ function sharing(r) {
     </details>`
 }
 
+const pdfButton = (r, style = 'primary') =>
+  btn(
+    'Download original PDF',
+    async () => {
+      const { pdf } = await api('certificatePdf', { record: r.id })
+      download('TMM-' + r.role + '-' + year(r) + '.pdf', 'data:application/pdf;base64,' + pdf)
+    },
+    style,
+  )
+
 function tools(r) {
   const pending = app.state.requests.some(
     (t) => t.target === r.id && t.kind === 'record correction' && !t.resolved_at,
@@ -615,7 +616,8 @@ function tools(r) {
     ${
       r.state === 'issued' &&
       html`<div class="actions">
-        <a class="primary" href=${'#certificate/' + r.id}>View certificate</a>
+        ${pdfButton(r)}
+        <a href=${'#certificate/' + r.id}>View certificate</a>
         ${btn(
           'Copy CV entry',
           async () => {
@@ -680,16 +682,55 @@ function years(rows, mine) {
     )}</div></section>`,
   )
 }
+export function awaitingReview({ pending, needsReviewer }) {
+  if (!pending?.length) return null
+  return html`<section class="pending-roles">
+    <h3>Awaiting independent review</h3>
+    ${events(pending).map(
+      (group) =>
+        html`<p>
+          <strong>${group.map((r) => roles[r.role]).join(' · ')}</strong><br />
+          <a href=${eventUrl(group[0])}>${group[0].title}</a> · ${date(group[0].starts)}
+        </p>`,
+    )}
+    <p>
+      ${
+        needsReviewer
+          ? 'TMM needs a second coordinator to review your roles. You cannot approve your own service.'
+          : 'Another coordinator must confirm your roles before you can accept them.'
+      }
+      You can download each certificate after you accept it.
+    </p>
+  </section>`
+}
+
 export async function records() {
-  const { records: rows } = await api('records')
+  const recognition = await api('records')
+  const { records: rows } = recognition
   const active = rows.filter((r) => r.state === 'issued' || r.state === 'offered')
   const history = rows.filter((r) => !active.includes(r))
   return html`<div class="title-row">
-    ${heading('Contributions to TMM', 'Review, document and share your academic service and completed activities.')}
-    ${active.some((r) => r.state === 'issued') && html`<a href="#statement" class="line">Prepare service record →</a>`}
-  </div>
-  ${active.length ? years(active, true) : html`<p class="aside">When a coordinator offers a record, you can review it here before accepting it.</p>`}
-  ${history.length > 0 && fold('Declined and revoked records', years(history, true))}`
+      ${heading('Certificates', html`Download proof of academic service or participation. <a href="/community/recognition/#downloads">Guide to badges and downloads →</a>`)}
+      ${active.some((r) => r.state === 'issued') && html`<a href="#statement" class="line">Prepare service record →</a>`}
+    </div>
+    ${awaitingReview(recognition)}
+    ${
+      active.length
+        ? years(active, true)
+        : !recognition.pending?.length &&
+          html`<section class="aside">
+            <h2>No certificates ready yet</h2>
+            <p>
+              A programme listing or badge shows your role. A coordinator checks the contribution before
+              offering you a certificate. Accept it here to unlock your PDF and service record.
+            </p>
+            <a href="/contact/">Ask about a missing contribution →</a>
+          </section>`
+    }
+    ${history.length > 0 && fold('Declined and revoked records', years(history, true))}
+    <p class="separated">
+      Checking a certificate you received? <a href="/verify/">Verify a certificate →</a>
+    </p>`
 }
 const print = async (root) => {
   await document.fonts.ready
@@ -723,7 +764,7 @@ export async function statement() {
       .forEach((button) => (button.disabled = !selected.size))
     document.querySelector('.statement-empty').hidden = !!selected.size
   }
-  return html`<a href="#records">← Contributions</a>
+  return html`<a href="#records">← Certificates</a>
     ${heading('Prepare a service record', 'Choose which confirmed roles to include. This selection does not change what is public.')}
     <div class="statement-tools">
       <fieldset><legend>Include in this copy</legend>${issued.map(
@@ -742,42 +783,75 @@ export async function statement() {
     </div>
     <article class="statement">
       <p class="eyebrow">${app.state.local ? 'Local sample · ' : ''}Theory, Model, Measurement Network</p>
-      <h2>Contributions to TMM</h2>
+      <h2>Service and participation record</h2>
+      <p>Selected by the recipient. Check each public entry online or ask for a temporary link for a private entry.</p>
       <p class="statement-empty" hidden>Select at least one role to continue.</p>
       ${issued.map(entry)}
     </article>`
 }
-export async function certificate(id, publicOnly, access) {
-  let r, qr
-  if (access) r = access.record
-  else if (publicOnly) ({ record: r, qr } = await api('verify', { record: id }))
-  else {
+export async function certificate(id, publicOnly, access, proof) {
+  let r, qr, result
+  if (publicOnly) {
+    result = access || (await api('verify', { record: id, proof }))
+    r = result.record
+    qr = result.qr
+  } else {
     r = (await api('records')).records.find((r) => r.id === id && r.state === 'issued')
     if (r?.visible) ({ qr } = await api('verify', { record: id }))
   }
   if (!r) throw Error('This certificate is unavailable.')
-  const purpose = series(r) === 'Participation' ? 'Participation' : 'Academic Service'
-  return html`<div class="actions">
-    ${!publicOnly && html`<a href="#records">← Contributions</a>`}
-    ${!access && btn('Print or save PDF', () => print('.certificate'), 'primary')}
-    <a href=${eventUrl(r)}>Event programme ↗</a>
-  </div>
-  ${access && html`<p class="aside">Shared for review until ${timestamp(access.expires)}. This certificate is not listed publicly.</p>`}
-  <article class="certificate">
-    <div class="cert-inner">
-      <p class="eyebrow">${app.state.local ? 'Local sample · ' : ''}Theory, Model, Measurement Network</p>
-      <h1>Certificate of ${purpose}</h1>
-      ${access ? html`<img class="seal" src=${access.image} alt=${roles[r.role]} />` : badge(r)}
-      <p>Presented to</p><h2>${r.issued_name}</h2><p>${r.affiliation}</p>
-      <h3>${roles[r.role]} · ${r.inaugural ? 'TMM Inaugural Event' : 'TMM'} ${year(r)}</h3>
-      <p>${r.title} · ${date(r.starts)}</p>
-      <div class="cert-foot">
-        ${qr && html`<img class="qr" src=${qr} alt="Scan to verify this record at TMM" />`}
-        <div>Issued ${date(r.issued_at)} · ${r.visible ? 'Public verification' : access ? 'Limited review' : 'Private record'}
-          ${r.visible && html`<br><a href=${url(r)}>${url(r)}</a>`}
+  const purpose = participation(r.role) ? 'Participation' : 'Academic Service'
+  const programme =
+    r.inaugural && !r.session_no
+      ? eventUrl(r) +
+        (r.role === 'moderator' ? '#moderators' : ['lead', 'co'].includes(r.role) ? '#organizers' : '')
+      : eventUrl(r)
+  return html`${publicOnly && reviewStatus(result, !!access, roles[r.role])}
+    <div class="actions">
+      ${!publicOnly && html`<a href="#records">← Certificates</a>${pdfButton(r)}`}
+      ${!access && result?.fileMatch !== false && btn('Print a copy', () => print('.certificate'), 'line')}
+      <a href=${programme}>Event programme ↗</a>
+    </div>
+    ${
+      !publicOnly &&
+      html`<p>
+        Share the original PDF with
+        ${
+          r.visible
+            ? html`<a href=${url(r)}>its verification page</a>`
+            : html`a temporary review link from <a href="#records">Certificates → Sharing options</a>`
+        }.
+        Printing or resaving creates a copy that cannot pass the original file check.
+      </p>`
+    }
+    ${access && html`<p class="aside">Shared for review until ${timestamp(access.expires)}. This certificate is not listed publicly.</p>`}
+    <article class="certificate">
+      <div class="cert-inner">
+        <p class="eyebrow">
+          ${result?.local || app.state.local ? 'Local sample · ' : ''}Theory, Model, Measurement Network
+        </p>
+        <h1>Certificate of ${purpose}</h1>
+        ${access ? html`<img class="seal" src=${access.image} alt=${roles[r.role]} />` : badge(r)}
+        <p>Presented to</p>
+        <h2>${r.issued_name}</h2>
+        <p>${r.affiliation}</p>
+        <h3>${roles[r.role]} · ${r.inaugural ? 'TMM Inaugural Event' : 'TMM'} ${year(r)}</h3>
+        <p>${r.title} · ${date(r.starts)}</p>
+        <p>${r.detail}</p>
+        <div class="cert-foot">
+          ${qr && html`<img class="qr" src=${qr} alt="Scan to verify this record at TMM" />`}
+          <div>
+            Issued ${date(r.issued_at)} ·
+            ${r.visible ? 'Public verification' : access ? 'Limited review' : 'Private record'}
+            ${
+              r.visible
+                ? html`<br />Certificate ID · ${r.id}<br /><a href=${url(r)}
+                      >Verify at ${location.host}/verify/</a
+                    >`
+                : html`<br />Ask the recipient for a temporary review link.`
+            }
+          </div>
         </div>
       </div>
-    </div>
-  </article>
-  ${!access && html`<p>${publicOnly ? 'This record is currently shared by its recipient.' : 'The live record can be verified only while you share it. A saved PDF will not update when you change visibility.'}</p>`}`
+    </article>`
 }

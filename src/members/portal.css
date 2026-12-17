@@ -1716,3 +1716,103 @@ main:has(.profile-view) .directory-title {
     font-size: 0.98rem;
   }
 }
+
+.portal .pending-roles {
+  padding: 1.2rem 0;
+  border-block: 1px solid var(--line);
+  margin-bottom: 1.75rem;
+}
+.portal .pending-roles h3 {
+  font: 600 1.15rem/1.35 var(--humanist);
+  color: var(--brass);
+}
+.portal .pending-roles p:last-child {
+  margin-bottom: 0;
+}
+.portal .open-certificate {
+  display: inline-block;
+  margin-left: 1rem;
+  font-size: 1rem;
+}
+.portal .verify-home {
+  max-width: 67rem;
+  margin: clamp(0.5rem, 3vw, 2.5rem) auto;
+}
+.portal .verify-home .columns {
+  border-top: 1px solid var(--line);
+  padding-top: clamp(1.3rem, 3vw, 2.5rem);
+}
+.portal .verify-home form {
+  margin-top: 0;
+}
+.portal .verify-home .file-check {
+  border-top: 1px solid var(--line);
+  padding-top: 1.5rem;
+}
+.portal .verify-guide h2,
+.portal .verify-result h2 {
+  margin: 0 0 0.75rem;
+  font-size: clamp(1.65rem, 2.6vw, 2.1rem);
+}
+.portal .file-check,
+.portal .verify-result > div {
+  min-width: 0;
+}
+.portal .file-check label {
+  margin: 0;
+}
+.portal .file-check input[type='file'] {
+  padding: 0.2rem 0;
+  border: 0;
+}
+.portal .file-check input::file-selector-button {
+  background: white;
+  color: var(--ink);
+  font-weight: 600;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  min-height: 44px;
+  padding-inline: 1rem;
+  margin-right: 1rem;
+  cursor: pointer;
+}
+.portal .file-check p {
+  margin-block: 0.5rem 0;
+  font-size: 1rem;
+}
+.portal .verify-result {
+  padding-block: 1.25rem 1.75rem;
+  border-bottom: 1px solid var(--line);
+}
+.portal .verify-result .eyebrow {
+  margin: 0 0 0.45rem;
+}
+.portal .file-result,
+.portal .verification-error {
+  padding-left: 1rem;
+  border-left: 3px solid currentColor;
+  margin: 0 0 1.2rem;
+  color: var(--danger);
+}
+.portal .file-result strong,
+.portal .verification-error strong {
+  font-size: 1.25rem;
+}
+.portal .file-result[data-match='true'] {
+  color: #155841;
+}
+.portal .file-result p,
+.portal .verification-error p {
+  margin: 0.2rem 0;
+}
+@media (max-width: 740px) {
+  .portal .verify-home .columns,
+  .portal .verify-result {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+  }
+  .portal .open-certificate {
+    display: block;
+    margin: 0.4rem 0 0;
+  }
+}

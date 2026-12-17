@@ -437,7 +437,7 @@ test('The release check accepts clean output, rejects published credentials and 
   await verifyRelease({ VERCEL_ENV: 'production' }, output)
   await assert.rejects(checkArtifacts(output, settings))
   await checkArtifacts('.members-dist', settings)
-  for (const name of ['my-tmm', 'people']) {
+  for (const name of ['my-tmm', 'people', 'verify']) {
     await mkdir(join(output, name))
     await writeFile(
       join(output, name, 'index.html'),
