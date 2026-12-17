@@ -3,8 +3,12 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { serve } from '../../scripts/members/http.mjs'
 import { sample, sampleAddress } from '../../scripts/members/sample.mjs'
+import { appointOwner, installOwnerPolicy } from '../../scripts/members/network-owner.mjs'
 import { account, client, password, totp } from './client.mjs'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { saveBackup } from '../../scripts/members/backup.mjs'
+import { checkRestore } from '../../scripts/members/pilot.mjs'
 import { join } from 'node:path'
 
 const capture = async (page, name) => {
@@ -73,6 +77,138 @@ test('A sole coordinator sees their pending roles and cannot issue or approve th
   await page.getByText('Guide to badges and downloads →').click()
   await page.waitForURL(c.origin + '/community/recognition/#downloads')
   await page.locator('#downloads').getByText('Download original PDF').waitFor()
+})
+
+test('Owner approval is scoped to a recent authenticator sign-in, one draft and the appointed account', async (t) => {
+  const { c, owner, records, page } = await preview(t)
+  await installOwnerPolicy(c.pool)
+  const { me } = await owner('state')
+  const record = records.find((r) => r.role === 'lead').id
+  const second = records.find((r) => r.role === 'moderator').id
+  const request = { record, profileVersion: me.profile_version }
+  await c.pool.query(
+    "UPDATE recognition SET state='draft',approved_by=NULL,issued_name=NULL WHERE person=$1",
+    [me.id],
+  )
+  await c.pool.query('INSERT INTO staff(person) VALUES ($1)', [me.id])
+  await assert.rejects(appointOwner(c.pool, me.id, sampleAddress, true), { status: 403 })
+  const setup = await owner('enroll', { password })
+  await owner('challenge', { code: totp(setup.key), recovery: false })
+  await owner('approveOwnRecord', request, 403)
+  await assert.rejects(appointOwner(c.runtime, me.id, sampleAddress, true), { status: 403 })
+  await assert.rejects(appointOwner(c.pool, me.id, 'other@example.test', true), { status: 403 })
+  await appointOwner(c.pool, me.id, sampleAddress, true)
+  assert.equal((await owner('state')).owner, true)
+  assert.equal((await owner('records')).ownerReady, false)
+  await owner('approveOwnRecord', request, 403)
+  const bypass = () =>
+    c.runtime.query(
+      "UPDATE recognition SET approved_by=person,state='issued',issued_at=now(),issued_name='Test' WHERE id=$1",
+      [second],
+    )
+  await assert.rejects(bypass(), { code: '23514' })
+  await owner('logout')
+  await owner('login', { email: sampleAddress, password })
+  await owner('challenge', { code: totp(setup.key), recovery: false })
+  assert.equal((await owner('records')).ownerReady, true)
+  const other = (
+    await c.pool.query("SELECT id FROM recognition WHERE person<>$1 AND state='draft' LIMIT 1", [me.id])
+  ).rows[0]
+  await owner('approveOwnRecord', { ...request, record: other.id }, 404)
+  await owner('approveOwnRecord', { ...request, profileVersion: me.profile_version + 1 }, 409)
+  await owner('approveOwnRecord', { ...request, role: 'speaker' }, 400)
+  await owner('review', { record, decision: 'offer' }, 403)
+  await page.goto(c.origin + '/my-tmm/#records')
+  await page.locator('input[name=email]').fill(sampleAddress)
+  await page.locator('input[name=password]').fill(password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByLabel('Six-digit authenticator code').fill(totp(setup.key))
+  await page.getByRole('button', { name: 'Verify authenticator' }).click()
+  await page.getByText('Review your own service').waitFor()
+  const mailCount = c.inbox.length
+  await capture(page, 'owner-review')
+  await page.setViewportSize({ width: 320, height: 820 })
+  await capture(page, 'owner-mobile')
+  page.once('dialog', (d) => d.accept())
+  await page
+    .locator('.owner-role')
+    .filter({ hasText: 'Lead Organizer' })
+    .getByRole('button', { name: 'Approve and issue privately' })
+    .click()
+  await page.getByText('Download original PDF').waitFor()
+  await page.getByText('Self-approved by the TMM network owner').first().waitFor()
+  await owner('approveOwnRecord', request, 404)
+  const result = await owner('records')
+  assert.deepEqual(
+    result.pending.map((r) => r.id),
+    [second],
+  )
+  assert.equal(result.records[0].self_approved, true)
+  assert.equal(result.records[0].visible, false)
+  assert.equal(c.inbox.length, mailCount)
+  const audit = await c.pool.query('SELECT action FROM audit WHERE target=$1 AND actor=$2 ORDER BY action', [
+    record,
+    me.id,
+  ])
+  assert.deepEqual(
+    audit.rows.map((r) => r.action),
+    ['issue', 'owner.self-approve'],
+  )
+  const pdf = async () => Buffer.from((await owner('certificatePdf', { record })).pdf, 'base64')
+  const checkFile = async () => {
+    await page
+      .locator('input[type=file]')
+      .setInputFiles({ name: 'test.pdf', mimeType: 'application/pdf', buffer: await pdf() })
+    await page.getByText('Original PDF confirmed').waitFor()
+    await page.getByText('Self-approved by the TMM network owner').first().waitFor()
+  }
+  assert.ok(!(await pdf()).includes(record))
+  const link = await owner('issueLink', { record, days: 1 })
+  await page.goto(link.url)
+  await checkFile()
+  await assert.rejects(c.runtime.query("UPDATE recognition SET issued_name='Other' WHERE id=$1", [record]), {
+    code: '23514',
+  })
+  const folder = await mkdtemp(join(tmpdir(), 'tmm-owner-'))
+  t.after(() => rm(folder, { recursive: true, force: true }))
+  const backup = join(folder, 'owner.tmm-backup')
+  await saveBackup(c, backup)
+  const restored = await checkRestore(c, backup)
+  assert.equal(restored.staff, 0)
+  assert.equal(restored.exposed, 0)
+  assert.equal(restored.sessions, 0)
+  await c.pool.query('UPDATE session SET "createdAt"=now()-interval \'16 minutes\' WHERE "userId"=$1', [
+    me.account,
+  ])
+  assert.equal((await owner('records')).ownerReady, false)
+  await owner('approveOwnRecord', { ...request, record: second }, 403)
+  await appointOwner(c.pool, me.id, null, false)
+  assert.equal((await owner('state')).owner, false)
+  await owner('approveOwnRecord', { ...request, record: second }, 403)
+  await assert.rejects(bypass(), { code: '23514' })
+  await owner('share', { record, visible: true })
+  await page.goto(c.origin + '/verify/')
+  await checkFile()
+  await capture(page, 'owner-verification')
+})
+
+test('A recovery code does not unlock approval for the network owner', async (t) => {
+  const { c, owner, records } = await preview(t)
+  const { me } = await owner('state')
+  const record = records[0].id
+  await c.pool.query("UPDATE recognition SET state='draft',approved_by=NULL,issued_name=NULL WHERE id=$1", [
+    record,
+  ])
+  const setup = await owner('enroll', { password })
+  await owner('challenge', { code: totp(setup.key), recovery: false })
+  await c.pool.query('INSERT INTO staff(person) VALUES ($1)', [me.id])
+  await appointOwner(c.pool, me.id, sampleAddress, true)
+  await owner('logout')
+  const recovered = client(c)
+  await recovered('login', { email: sampleAddress, password })
+  await recovered('challenge', { code: setup.backupCodes[0], recovery: true })
+  assert.equal((await recovered('state')).owner, false)
+  await recovered('approveOwnRecord', { record, profileVersion: me.profile_version }, 403)
 })
 
 test('The verifier checks original bytes, scope and live status without uploading the PDF', async (t) => {

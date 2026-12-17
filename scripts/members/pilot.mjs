@@ -43,9 +43,10 @@ export async function checkRestore(config, path) {
     const result = await queries(empty.pool).one(`SELECT
       (SELECT count(*)::int FROM person) AS people,
       (SELECT count(*)::int FROM recognition) AS records,
+      (SELECT count(*)::int FROM staff) AS staff,
       (SELECT count(*)::int FROM session) AS sessions,
       (SELECT count(*)::int FROM recognition WHERE visible OR link_digest IS NOT NULL) AS exposed`)
-    if (result.sessions || result.exposed) throw Error('Restored data should be private.')
+    if (result.sessions || result.exposed || result.staff) throw Error('Restored data should be private.')
     return result
   } finally {
     await empty.stop()

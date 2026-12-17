@@ -57,7 +57,7 @@ test('Persistent pilot survives a restart and an encrypted offline recovery with
   for (const text of ['Kenny Yu', sampleAddress, authKey, key]) assert.equal(bytes.includes(text), false)
   await assert.rejects(saveBackup(current, path), { code: 'EEXIST' })
   await assert.rejects(restoreBackup(current, path), /empty/)
-  assert.deepEqual(await checkRestore(current, path), { people: 90, records: 28, sessions: 0, exposed: 0 })
+  assert.deepEqual(await checkRestore(current, path), { people: 90, records: 28, staff: 0, sessions: 0, exposed: 0 })
   restore = await sandbox({ empty: true, keys: credentials })
   const target = { ...restore, origin: current.origin }
   await assert.rejects(restoreBackup({ ...target, backupKey: token() }, path))

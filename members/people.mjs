@@ -195,7 +195,7 @@ const listed = "status='member' AND (visibility='public' OR ($1 AND visibility='
 const includeMembers = (c, publicOnly) => !publicOnly && c.me?.status === 'member'
 
 export const peopleActions = {
-  sessionStatus: action({}, async (c) => ({ status: c.me?.status, staff: c.staff })),
+  sessionStatus: action({}, async (c) => ({ status: c.me?.status, staff: c.staff, owner: c.owner })),
   state: action({}, async (c) => {
     if (!c.user) return { local: c.local }
     const roles =
@@ -209,6 +209,7 @@ export const peopleActions = {
       expiresIn: Math.max(0, new Date(c.session.expiresAt).getTime() - Date.now()),
       me: c.me,
       staff: c.staff,
+      owner: c.owner,
       strong: c.strong,
       enrolled: !!c.user.twoFactorEnabled,
       recovery: c.recovery,

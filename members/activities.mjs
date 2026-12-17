@@ -280,7 +280,8 @@ export const activityActions = {
       activity,
     )
     const duties = await c.all(
-      `SELECT r.id,r.person,r.role,r.state,r.detail,r.affiliation,p.name,r.issued_name,EXISTS(SELECT 1 FROM recognition n WHERE n.replaces=r.id) AS superseded
+      `SELECT r.id,r.person,r.role,r.state,r.detail,r.affiliation,p.name,r.issued_name,
+      coalesce(r.approved_by=r.person,false) AS self_approved,EXISTS(SELECT 1 FROM recognition n WHERE n.replaces=r.id) AS superseded
       FROM recognition r JOIN person p ON p.id=r.person WHERE activity=$1
       AND (r.state<>'revoked' OR r.approved_by IS NOT NULL) ORDER BY p.name,r.role`,
       activity,

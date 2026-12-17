@@ -88,7 +88,9 @@ export async function renderCertificate(r, origin, local, placeholder, qr) {
   center(r.detail, 423, sans, 13, 48, muted)
   line(483, brass)
   const left = 57
-  const label = qr ? 'Public record' : 'Private record'
+  const label =
+    (qr ? 'Public record' : 'Private record') +
+    (r.self_approved ? '   /   Self-approved by the TMM network owner' : '')
   doc
     .font(bold)
     .fontSize(12)

@@ -44,6 +44,15 @@ Set up the initial coordinator only after verifying the original lead organizer'
 
 This local procedure sends no invitations. It requires the schema owner, the inaugural lead record, verified email and a fresh authenticator session. It closes after the first appointment, including after a later removal. Use the regular operator workflow for subsequent independently verified appointments.
 
+## Network owner and handover
+
+One existing coordinator may hold the network owner role. This adds permission to approve an existing draft for their own completed service. Ordinary review rules continue to apply to creating and revising records, reviewing posts, proposals and other members’ work.
+
+1. Back up the database and rehearse a restore. Apply the migration in `members/network-owner.sql` as part of `npm run members:admin -- migrate` before deploying the portal. The website role can read appointments and remove access on departure. Only the schema operator can appoint an owner.
+2. Verify the coordinator’s roster UUID, linked account and email independently. In the protected operator shell set `TMM_VERIFIED_EMAIL`, run `npm run members:admin -- owner-add PERSON_UUID` and clear the email variable. The linked account must have a verified email, an active membership and two-step sign-in.
+3. Sign out and sign in with a password and authenticator after appointment. In **My TMM → Certificates** check the activity, name, affiliation and role. Within 15 minutes of signing in, **Approve and issue privately** issues that one certificate. A recovery code cannot authorize this. The audit log, certificate and live verifier distinguish self-approval. A second coordinator can still review the draft independently.
+4. To transfer access, run `npm run members:admin -- owner-remove PERSON_UUID` for the outgoing owner before appointing the incoming coordinator. Removing ownership leaves coordinator rights intact. Use `staff-remove` separately when the coordinator is also leaving. Existing certificates retain their original attribution. After a restore, verify and reappoint staff and the owner explicitly.
+
 ## Activity calls
 
 The public overview at `/activities/` explains the process. Each entry in `members/open-call.mjs` has a stable request ID. Keep it separate from every scheduled meeting or round.

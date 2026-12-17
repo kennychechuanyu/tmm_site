@@ -1729,6 +1729,21 @@ main:has(.profile-view) .directory-title {
 .portal .pending-roles p:last-child {
   margin-bottom: 0;
 }
+.portal .owner-event {
+  margin-block: 1.25rem 0.6rem;
+}
+.portal .owner-role {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 2rem;
+  border-top: 1px solid var(--line);
+  padding-block: 0.8rem;
+}
+.portal .owner-role p {
+  margin-top: 0.2rem;
+}
 .portal .open-certificate {
   display: inline-block;
   margin-left: 1rem;

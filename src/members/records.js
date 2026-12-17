@@ -31,7 +31,8 @@ const url = (r) => location.origin + '/verify/#' + r.id
 export const series = (r) =>
   r.inaugural ? 'Inaugural Event' : participation(r.role) ? 'Participation' : 'Academic Service'
 const bibliography = (r) =>
-  `${r.issued_name} (${year(r)}). ${roles[r.role]}, ${r.title}. Theory, Model, Measurement Network.${r.visible ? ' ' + url(r) : ''}`
+  `${r.issued_name} (${year(r)}). ${roles[r.role]}, ${r.title}. Theory, Model, Measurement Network.${r.self_approved ? ' Self-approved by the TMM network owner.' : ''}${r.visible ? ' ' + url(r) : ''}`
+const approvalNote = (r) => r.self_approved && html`<p><strong>Self-approved by the TMM network owner</strong></p>`
 export const badge = (r, format = 'seal') =>
   html`<img class=${format} data-art=${r.id} data-format=${format} alt=${'TMM ' + series(r) + ' ' + year(r) + ' · ' + roles[r.role] + ' · ' + r.title} />`
 export function loadArt(root = document) {
@@ -484,6 +485,7 @@ function publicHistory(rows) {
           <p>${series(r)} · ${roles[r.role]}</p>
           <p>${r.issued_name}${r.affiliation ? ' · ' + r.affiliation : ''}</p>
           <p class="detail">${r.detail}</p>
+          ${approvalNote(r)}
           <div class="actions">
             <a href=${eventUrl(r)}>${r.session_no ? 'View session' : 'View activity'} ↗</a>
             <a href=${url(r)}>Verify record →</a>
@@ -674,6 +676,7 @@ function years(rows, mine) {
             </div>
             <p>${r.issued_name}${r.affiliation ? ' · ' + r.affiliation : ''}</p>
             <p class="detail">${r.session_no ? html`<a href=${eventUrl(r)}>${r.detail} ↗</a>` : r.detail}</p>
+            ${approvalNote(r)}
             ${mine ? tools(r) : html`<a href=${url(r)}>Verify record →</a>`}
           </div>
         </article>`,
@@ -682,8 +685,31 @@ function years(rows, mine) {
     )}</div></section>`,
   )
 }
-export function awaitingReview({ pending, needsReviewer }) {
+export function awaitingReview({ pending, needsReviewer, ownerReady }, showActions = false) {
   if (!pending?.length) return null
+  if (app.state.owner) {
+    const { me } = app.state
+    return html`<section class="pending-roles">
+      <h3>Review your own service</h3>
+      <p>As network owner, you can approve each role yourself or leave it for another coordinator.
+        Self-approval is shown on the certificate, service record and verification page.</p>
+      ${!ownerReady && html`<p><strong>Sign out and sign in again with your authenticator.</strong>
+        You can approve your roles within 15 minutes of signing in.</p>`}
+      ${events(pending).map((group) => html`<div class="owner-event">
+        <p><a href=${eventUrl(group[0])}>${group[0].title}</a> · ${date(group[0].starts)}</p>
+        ${group.map((r) => html`<div class="owner-role">
+          <div>
+            <strong>${roles[r.role]}</strong>
+            ${showActions && html`<p>${me.name}${r.affiliation ? ' · ' + r.affiliation : ''}<br />${r.detail}</p>`}
+          </div>
+          ${showActions && ownerReady && act('Approve and issue privately', 'approveOwnRecord',
+            { record: r.id, profileVersion: me.profile_version }, 'line',
+            'Approve your own ' + roles[r.role] + ' role for ' + r.title + '? The certificate will be marked as self-approved and start private.')}
+        </div>`)}
+      </div>`)}
+      ${!showActions && html`<a href="#records">Review roles →</a>`}
+    </section>`
+  }
   return html`<section class="pending-roles">
     <h3>Awaiting independent review</h3>
     ${events(pending).map(
@@ -713,7 +739,7 @@ export async function records() {
       ${heading('Certificates', html`Download proof of academic service or participation. <a href="/community/recognition/#downloads">Guide to badges and downloads →</a>`)}
       ${active.some((r) => r.state === 'issued') && html`<a href="#statement" class="line">Prepare service record →</a>`}
     </div>
-    ${awaitingReview(recognition)}
+    ${awaitingReview(recognition, true)}
     ${
       active.length
         ? years(active, true)
@@ -752,6 +778,7 @@ export async function statement() {
       <a href=${eventUrl(r)}>${r.title}</a>
       <p>${r.detail}</p>
       <p>${r.issued_name}${r.affiliation ? ' · ' + r.affiliation : ''} · Issued ${date(r.issued_at)}</p>
+      ${approvalNote(r)}
       ${r.visible && html`<a class="reference" href=${url(r)}>${url(r)}</a>`}
     </div>
   </section>`
@@ -838,6 +865,7 @@ export async function certificate(id, publicOnly, access, proof) {
         <h3>${roles[r.role]} · ${r.inaugural ? 'TMM Inaugural Event' : 'TMM'} ${year(r)}</h3>
         <p>${r.title} · ${date(r.starts)}</p>
         <p>${r.detail}</p>
+        ${approvalNote(r)}
         <div class="cert-foot">
           ${qr && html`<img class="qr" src=${qr} alt="Scan to verify this record at TMM" />`}
           <div>

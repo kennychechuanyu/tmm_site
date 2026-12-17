@@ -34,6 +34,8 @@ function fileTag(c, row, hash) {
       row.session_no,
       row.issued_at,
       row.visible,
+      // Keep existing independently reviewed PDFs verifiable across the rollout.
+      ...(row.self_approved ? ['owner.self-approve'] : []),
       hash,
     ]),
   )

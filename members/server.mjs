@@ -90,7 +90,7 @@ export function endpoint(config) {
       } else {
         check(ctx.user || publicReads.has(key), 'Sign in to continue.', 401)
         response = await transaction(pool, async (db) => {
-          const c = { ...ctx, ...db, staff: false }
+          const c = { ...ctx, ...db, staff: false, owner: false, ownerReady: false }
           if (c.user) {
             // Pin the account and re-check the session, roles and membership on each operation.
             const valid = await c.one(
@@ -104,11 +104,18 @@ export function endpoint(config) {
             )
             check(valid, 'Sign in again.', 401)
             c.me = await c.one('SELECT * FROM person WHERE account=$1 FOR UPDATE', c.user.id)
-            c.staff = !!(
-              c.me?.status === 'member' &&
-              c.strong &&
-              (await c.one('SELECT 1 FROM staff WHERE person=$1', c.me.id))
-            )
+            if (c.me?.status === 'member' && c.strong) {
+              const grant = await c.one(
+                `SELECT f.owner_account=s."userId" AS owner,
+                  s."createdAt">=f.owner_since AND s."createdAt">now()-interval '15 minutes' AS recent
+                  FROM staff f JOIN session s ON s.id=$2 WHERE f.person=$1`,
+                c.me.id,
+                c.session.id,
+              )
+              c.staff = !!grant
+              c.owner = !!grant?.owner
+              c.ownerReady = c.owner && !!grant.recent
+            }
           }
           c.audit = (action, target) =>
             c.one('INSERT INTO audit(actor,action,target) VALUES($1,$2,$3)', c.me?.id, action, target)

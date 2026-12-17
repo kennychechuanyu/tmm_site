@@ -28,6 +28,7 @@ const roles = z.enum([
   'reading',
 ])
 const columns = `r.id,r.role,r.detail,r.affiliation,r.state,r.issued_name,r.issued_at,r.visible,r.session_no,
+  coalesce(r.approved_by=r.person,false) AS self_approved,
   a.id AS activity,a.inaugural,a.title,a.starts,a.ends`
 const source = ' FROM recognition r JOIN activity a ON a.id=r.activity '
 export const records = (c, person, sharedOnly = false) =>
@@ -71,14 +72,39 @@ export const recognitionActions = {
     // drafts to other recipients, directory visitors or public certificate lookups.
     if (c.staff) {
       result.pending = await c.all(
-        `SELECT r.role,a.id AS activity,a.inaugural,a.title,a.starts ${source}
+        `SELECT r.id,r.role,r.detail,r.affiliation,a.id AS activity,a.inaugural,a.title,a.starts ${source}
           WHERE r.person=$1 AND r.state='draft' ORDER BY a.starts DESC,r.role`,
         c.me.id,
       )
-      if (result.pending.length)
+      if (c.owner) result.ownerReady = c.ownerReady
+      else if (result.pending.length)
         result.needsReviewer = !(await c.one('SELECT 1 FROM staff WHERE person<>$1', c.me.id))
     }
     return result
+  }),
+  approveOwnRecord: action({ record: id, profileVersion: z.int().nonnegative() }, async (c, d) => {
+    requireStaff(c)
+    check(c.owner)
+    requireRecent(c)
+    check(c.ownerReady, 'Sign out and sign in again with your authenticator to approve this role.')
+    check(c.me.profile_version === d.profileVersion, 'Your profile changed. Reload and review your name.', 409)
+    // The trigger independently checks this session against the active owner grant.
+    await c.one("SELECT set_config('tmm.approval_session',$1,true)", c.session.id)
+    missing(
+      await c.one(
+        `UPDATE recognition r SET approved_by=r.person, issued_name=$3, issued_at=now(),
+           state='issued', visible=false, link_digest=NULL, link_expires=NULL
+         FROM activity a WHERE a.id=r.activity AND a.ends<=now() AND a.state IN ('open','closed')
+         AND r.id=$1 AND r.person=$2 AND r.state='draft' AND r.approved_by IS NULL
+         AND r.recorded_by IS DISTINCT FROM r.person RETURNING r.id`,
+        d.record,
+        c.me.id,
+        c.me.name,
+      ),
+    )
+    await c.audit('owner.self-approve', d.record)
+    await c.audit('issue', d.record)
+    return { note: 'Self-approved certificate issued privately. You can now download the original PDF.' }
   }),
   certificatePdf: action({ record: id }, async (c, { record }) => {
     check(c.me)

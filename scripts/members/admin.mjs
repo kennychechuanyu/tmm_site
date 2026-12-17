@@ -5,6 +5,7 @@ import { makeInvite } from '../../members/people.mjs'
 import { deliverPending } from '../../members/mail.mjs'
 import { grants, migrate } from './migrate.mjs'
 import { seed } from './seed.mjs'
+import { appointOwner } from './network-owner.mjs'
 
 const [command, subject] = process.argv.slice(2)
 const commands = [
@@ -17,6 +18,8 @@ const commands = [
   'invite',
   'staff-add',
   'staff-remove',
+  'owner-add',
+  'owner-remove',
   'deliver',
   'cleanup',
 ]
@@ -55,6 +58,9 @@ try {
       return makeInvite({ ...config, ...db }, row.id, email)
     })
     await send()
+  }
+  if (['owner-add', 'owner-remove'].includes(command)) {
+    console.log(await appointOwner(pool, subject, process.env.TMM_VERIFIED_EMAIL, command === 'owner-add'))
   }
   if (['staff-add', 'staff-remove'].includes(command)) {
     const person = id.parse(subject)

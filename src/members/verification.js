@@ -90,8 +90,8 @@ export function verificationHome(message = '') {
           be copied onto an altered document.
         </p>
         <p>
-          TMM requires a coordinator other than the recipient to approve a role. Academic service and
-          participation are recorded separately.
+          A coordinator reviews each role. The network owner may approve their own service.
+          TMM labels those records as self-approved.
         </p>
         <h3>Private certificate?</h3>
         <p>
@@ -147,6 +147,7 @@ export function reviewStatus({ checkedAt, fileMatch, record }, review, role) {
       <p class="eyebrow">${review ? 'Private review' : 'Public record'} · Checked ${checked}</p>
       <h2>${fileMatch === false ? 'Record for comparison' : 'TMM issued this record'}</h2>
       <p><strong>${record.issued_name} · ${role}</strong><br />${record.title}</p>
+      ${record.self_approved && html`<p><strong>Self-approved by the TMM network owner</strong></p>`}
       ${fileMatch === undefined && html`<p>Compare the name, role, event and dates below. A link alone cannot confirm the contents of a PDF.</p>`}
       <a href="/verify/">Check another certificate →</a>
     </div>
