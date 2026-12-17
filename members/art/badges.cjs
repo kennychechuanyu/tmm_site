@@ -125,13 +125,10 @@ module.exports = (edition, role, year, format, title, source = 'record') => {
   const description = programme
     ? `Role listed in the ${year} inaugural programme.`
     : 'Verify the associated record at TMM.'
-  const background = programme
-    ? `<style>@media (prefers-color-scheme: dark) { svg { color: #edf3fc } circle[fill="${brass}"] { fill: #ecc688 } }</style>`
-    : '<rect width="100%" height="100%" fill="white"/>'
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" color="#132e50" role="img" aria-labelledby="name">
     <title id="name">TMM ${label} ${year} — ${roles[role]} · ${xml(event)}</title>
     <desc>Theory, Model, Measurement Network. ${description}</desc>
-    ${background}
+    <rect width="100%" height="100%" fill="white"/>
     ${art}
   </svg>`
 }
