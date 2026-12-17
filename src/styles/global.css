@@ -49,6 +49,10 @@
     @apply py-14 md:py-20;
   }
 
+  .section + .section {
+    @apply pt-0;
+  }
+
   .site-header {
     @apply border-b border-slate-900/[0.12] bg-white text-slate-900 dark:border-white/10 dark:bg-slate-950 dark:text-slate-100;
   }
@@ -153,11 +157,11 @@
     @apply disabled:cursor-not-allowed disabled:opacity-50;
   }
 
-  .btn-primary {
+  button.btn-primary {
     @apply bg-accent-800 text-white hover:bg-accent-900 dark:bg-accent-300 dark:text-slate-950 dark:hover:bg-accent-200;
   }
 
-  .btn-secondary {
+  button.btn-secondary {
     @apply border border-slate-300 bg-transparent text-slate-800 hover:border-slate-500 hover:text-slate-950 dark:border-slate-600 dark:text-slate-200 dark:hover:border-slate-400 dark:hover:text-white;
   }
 

@@ -23,17 +23,6 @@ function portrait(me) {
     .join('')
     .toUpperCase()
   return html`<div class="portrait-frame" aria-hidden="true">
-    <svg viewBox="0 0 500 260" fill="none" stroke="currentColor">
-      <g stroke-opacity=".5">
-        <circle cx="296" cy="130" r="115"/><circle cx="296" cy="130" r="121" stroke-dasharray="1 5"/>
-        <circle cx="296" cy="130" r="169"/><circle cx="296" cy="130" r="230"/>
-        <path d="M-20 174Q50 190 135 118T296 130T520 86 M2 63C164 10 203 245 335 190S420 42 530 64" />
-        <path d="M26 130H505M296 -2V262M110 32L432 231M132 229L485 21" stroke-dasharray="3 5"/>
-        <path d="M66 130L159 32 296 130 444 209 486 35M159 32L296 130 173 245 66 130" />
-      </g>
-      <g fill="#e1c282" stroke="none"><circle cx="66" cy="130" r="4"/><circle cx="159" cy="32" r="5"/>
-        <circle cx="444" cy="209" r="4"/><circle cx="173" cy="245" r="4"/><circle cx="486" cy="35" r="4"/></g>
-    </svg>
     ${me.photo ? html`<img class="portrait" src=${me.photo} alt="">` : html`<span class="portrait initials">${initials}</span>`}
   </div>`
 }

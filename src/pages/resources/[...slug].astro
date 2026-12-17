@@ -30,7 +30,7 @@ const categoryLabels: Record<string, string> = {
   title={resource.data.title}
   description={resource.data.description}
 >
-  <section class="border-b border-slate-200 bg-white py-16 dark:border-slate-800 dark:bg-slate-900">
+  <section class="border-b border-slate-200 py-16 dark:border-slate-800">
     <div class="container-wide">
       <span class="badge badge-primary capitalize">{categoryLabels[resource.data.category]}</span>
 
@@ -68,7 +68,7 @@ const categoryLabels: Record<string, string> = {
     </div>
   </section>
 
-  <Section background="white">
+  <Section>
     <div class="max-w-3xl">
       <div class="prose-tmm">
         <Content />
@@ -76,7 +76,7 @@ const categoryLabels: Record<string, string> = {
     </div>
   </Section>
 
-  <Section background="gray">
+  <Section>
     <div class="text-center">
       <Button href="/resources" variant="secondary">
         &larr; Back to Resources

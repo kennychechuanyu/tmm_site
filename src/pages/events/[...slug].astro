@@ -213,7 +213,7 @@ const groupedPanels = talks.some((t) => (t.panel?.length ?? 0) > 0);
   </section>
 
   {event.data.about && (
-    <Section background="gray" title="About">
+    <Section title="About">
       <div class:list={[aboutParas.length === 2 ? "grid gap-y-6 lg:grid-cols-2 lg:gap-x-14" : "lg:columns-2 lg:gap-x-14"]}>
         {aboutParas.map((para, i) => (
           <p
@@ -261,7 +261,7 @@ const groupedPanels = talks.some((t) => (t.panel?.length ?? 0) > 0);
   )}
 
   {talks.length > 0 && (
-    <Section background="white" title="Programme">
+    <Section title="Programme">
       <table class="mb-16 w-full border-collapse md:mb-20">
         <thead>
           <tr class="border-b border-slate-900/15 dark:border-slate-100/15">
@@ -476,7 +476,7 @@ const groupedPanels = talks.some((t) => (t.panel?.length ?? 0) > 0);
   )}
 
   {talks.length === 0 && speakers.length > 0 && (
-    <Section background="white" title="Speakers">
+    <Section title="Speakers">
       <div class="grid grid-cols-1 gap-12 sm:grid-cols-2 lg:grid-cols-4">
         {[...speakers].sort(byLastName).map((person) => (
           <PersonCard
@@ -496,7 +496,7 @@ const groupedPanels = talks.some((t) => (t.panel?.length ?? 0) > 0);
   )}
 
   {panelists.length > 0 && !groupedPanels && (
-    <Section background="gray" title="Discussion panel">
+    <Section title="Discussion panel">
       <div class="grid grid-cols-1 gap-12 sm:grid-cols-2 lg:grid-cols-4">
         {[...panelists].sort(byLastName).map((person) => (
           <PersonCard
@@ -516,7 +516,7 @@ const groupedPanels = talks.some((t) => (t.panel?.length ?? 0) > 0);
   )}
 
   {attendance.length > 0 && (
-    <Section background="gray" title="Attending">
+    <Section title="Attending">
       <div class="grid gap-x-10 gap-y-12 md:grid-cols-3">
         {attendance.map((a) => (
           <div class="border-t border-slate-900/15 pt-4 dark:border-slate-100/15">
@@ -543,7 +543,7 @@ const groupedPanels = talks.some((t) => (t.panel?.length ?? 0) > 0);
   )}
 
   {hasBody && (
-    <Section background="white">
+    <Section>
       <div class="max-w-3xl">
         <div class="prose-tmm">
           <Content />
@@ -552,7 +552,7 @@ const groupedPanels = talks.some((t) => (t.panel?.length ?? 0) > 0);
     </Section>
   )}
 
-  <Section background="white">
+  <Section>
     <div>
       <Button href="/events" variant="secondary">
         &larr; Back to All Events

@@ -2,7 +2,6 @@
   --ink: #142e51;
   --muted: #465a71;
   --line: #cbd4df;
-  --paper: #f6f8fb;
   --base: white;
   --link: #245184;
   --brass: #93621b;
@@ -18,7 +17,6 @@
   --ink: #edf3fc;
   --muted: #b9c9de;
   --line: #354966;
-  --paper: #0e1e32;
   --base: #020617;
   --link: #a7cafd;
   --brass: #ecc688;
@@ -64,7 +62,11 @@
   max-width: 36ch;
   color: var(--ink);
 }
-.portal .eyebrow,
+.portal .eyebrow {
+  font: 400 1rem/1.45 var(--humanist);
+  color: var(--muted);
+}
+.portal .certificate .eyebrow,
 .portal .sample {
   font:
     600 0.8rem/1.45 'Source Sans 3',
@@ -128,14 +130,8 @@
   gap: clamp(2rem, 7vw, 7.5rem);
   align-items: start;
 }
-.portal .welcome {
-  padding-block: clamp(1rem, 5vw, 5rem);
-}
 .portal .aside {
-  padding: 1rem 1.5rem;
-  border-left: 3px solid var(--brass);
   margin: 2rem 0;
-  background: var(--paper);
 }
 .portal .secret-field {
   position: relative;
@@ -169,9 +165,8 @@
 }
 .portal .mail-help {
   font-size: 1rem;
-  background: var(--base);
-  border-left: 3px solid var(--brass);
-  padding: 0.7rem 0.9rem;
+  border-left: 2px solid var(--line);
+  padding-left: 1rem;
 }
 .portal .mail-help strong {
   color: var(--ink);
@@ -181,9 +176,8 @@
   margin: 0 0 0.8rem;
 }
 .portal .panel {
-  padding: clamp(1.4rem, 3.8vw, 3rem);
-  background: var(--paper);
-  border-top: 3px solid var(--ink);
+  padding-block: 1.4rem;
+  border-top: 1px solid var(--line);
 }
 .portal .narrow {
   max-width: 45rem;
@@ -198,8 +192,30 @@
   margin-bottom: 2.8rem;
   border-bottom: 1px solid var(--line);
 }
-.portal .overview .portal-head {
-  margin: 0 0 1rem;
+.portal .member-copy {
+  flex: 1;
+  min-width: 0;
+}
+.portal .overview h1 {
+  margin: 0.4rem 0;
+  font-size: clamp(2.5rem, 4vw, 3.8rem);
+}
+.portal .overview .eyebrow {
+  margin-top: 0;
+}
+.portal .portrait-frame {
+  flex: none;
+}
+.portal .portrait-frame .portrait {
+  width: clamp(7.5rem, 12vw, 10rem);
+  object-position: center 25%;
+}
+.portal .initials {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font: 3rem var(--display);
 }
 .portal .profile-view {
   align-items: start;
@@ -417,7 +433,6 @@
   padding: 1rem;
   margin: 0 0 1.3rem;
   border-left: 3px solid var(--link);
-  background: var(--paper);
   scroll-margin-top: 6rem;
 }
 #member-message.error {
@@ -436,10 +451,6 @@
     gap: 0.2rem 1rem;
     font-size: 1rem;
     margin-bottom: 2rem;
-  }
-  .portal .overview {
-    flex-direction: column-reverse;
-    align-items: start;
   }
   .portal .tabs button {
     margin: 0;
@@ -505,85 +516,13 @@
     padding-top: 3mm;
   }
 }
-/* The member summary uses the same ink, paper and brass as the inaugural seals. */
-.portal .overview {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  background: #142e51;
-  padding: clamp(1.6rem, 3vw, 2.4rem) clamp(1.5rem, 4vw, 3.8rem);
-  margin: 0 0 2.4rem;
-  border: 0;
-  align-items: center;
-  flex-direction: row;
-  min-height: 234px;
-}
-.portal .overview h1 {
-  color: #fffdf7;
-  margin: 0.4rem 0;
-  font-size: clamp(2.5rem, 4vw, 3.8rem);
-}
-.portal .overview p {
-  color: #e1eaf2;
-  font-size: 1.2rem;
-  margin: 0.5rem 0 1.15rem;
-}
-.portal .overview p.eyebrow {
-  color: #ecd098;
-  font-size: 0.81rem;
-  margin: 0 0 1rem;
-}
-.portal .overview a {
-  color: #fffdf7;
-  text-decoration-color: #cba668;
-}
-.portal .member-copy {
-  max-width: 58%;
-}
-.portal .portrait-frame {
-  position: absolute;
-  inset: 0 0 0 auto;
-  width: 45%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #c5ae7f;
-  z-index: -1;
-}
-.portal .portrait-frame svg {
-  position: absolute;
-  width: 100%;
-  height: auto;
-  opacity: 0.76;
-}
-.portal .portrait-frame .portrait {
-  position: relative;
-  left: 9.2%;
-  width: 38%;
-  object-position: center 25%;
-  border: 5px solid #142e51;
-  outline: 1px solid #e6cc94;
-  max-width: none;
-}
-.portal .initials {
-  display: grid;
-  place-items: center;
-  background: var(--ink);
-  color: var(--base);
-  font:
-    3rem 'Brygada 1918',
-    serif;
-}
 .portal .attention {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.8rem;
-  border-left: 3px solid var(--brass);
-  background: var(--paper);
-  padding: 1rem 1.5rem;
+  padding-block: 0.5rem;
   margin: -1.3rem 0 2.3rem;
-  text-decoration: none;
 }
 .portal .home-columns {
   display: grid;
@@ -750,8 +689,7 @@
   padding-block: 0.65rem 1.1rem;
 }
 .portal .record .share-options section {
-  padding: 0.6rem 1.2rem 1rem;
-  background: var(--paper);
+  padding: 0.6rem 0 1rem;
 }
 .portal .share-options section + section {
   border-top: 1px solid var(--line);
@@ -806,8 +744,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2rem;
-  background: var(--paper);
-  padding: 1.5rem 2rem;
+  padding: 1rem 0;
 }
 .portal .statement-tools legend {
   font-weight: 600;
@@ -860,7 +797,6 @@
 }
 .portal [data-duty][aria-current='true'] {
   border-left: 3px solid var(--brass);
-  background: var(--paper);
   padding-inline: 1.25rem;
 }
 .portal .profile-grid {
@@ -874,7 +810,7 @@
 }
 .portal .save-bar {
   position: sticky;
-  top: 4rem;
+  top: var(--mast-height);
   padding: 0.6rem 0;
   display: flex;
   gap: 0.5rem;
@@ -893,29 +829,31 @@
   scroll-margin-top: 10rem;
 }
 .portal .live-preview {
-  padding: clamp(1rem, 2.5vw, 2.5rem);
-  background: var(--paper);
-  border-top: 3px solid var(--ink);
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
   position: sticky;
-  top: 5rem;
-  max-height: calc(100vh - 6rem);
+  top: calc(var(--mast-height) + 1rem);
+  max-height: calc(100vh - var(--mast-height) - 2rem);
   overflow: auto;
 }
 .portal .switches {
   display: flex;
-  gap: 0.25rem;
-  padding: 0.24rem;
-  border: 1px solid var(--line);
+  gap: 1rem;
   margin: 0.85rem 0 1.2rem;
-  background: var(--base);
+  border-bottom: 1px solid var(--line);
 }
 .portal .switches button {
-  flex: 1;
-  padding: 0.42rem 0.2rem;
+  padding: 0.55rem 0;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+}
+.portal .switches button:hover,
+.portal .switches [aria-pressed='true'] {
+  color: var(--ink);
+  border-color: currentColor;
 }
 .portal .switches [aria-pressed='true'] {
-  color: var(--base);
-  background: var(--ink);
+  font-weight: 600;
 }
 .portal .live-preview .profile-view {
   display: block;
@@ -977,36 +915,20 @@
 }
 @media (max-width: 650px) {
   .portal .overview {
-    min-height: 188px;
+    padding-block: 0.85rem 1.6rem;
+    margin-bottom: 1.8rem;
     gap: 1rem;
-    padding: 1.35rem;
-  }
-  .portal .member-copy {
-    max-width: 66%;
-  }
-  .portal .overview .portrait-frame {
-    width: 45%;
-    right: -2%;
+    align-items: start;
   }
   .portal .portrait-frame .portrait {
-    width: 62%;
-    left: 0;
+    width: 4.7rem;
     font-size: 1.65rem;
-  }
-  .portal .portrait-frame svg {
-    width: 160%;
-    max-width: none;
-    transform: translateX(-9%);
   }
   .portal .overview h1 {
     font-size: 2rem;
   }
-  .portal .overview p.eyebrow {
-    font-size: 0.69rem;
-    line-height: 1.4;
-  }
-  .portal .overview p {
-    font-size: 1.05rem;
+  .portal .overview .eyebrow {
+    font-size: 0.92rem;
   }
   .portal .service-year {
     grid-template-columns: 1fr;
@@ -1029,11 +951,7 @@
     flex-basis: 26%;
   }
   .portal .brief .eyebrow {
-    font-size: 0.72rem;
-  }
-  .portal .statement-tools,
-  .portal .duty-filters {
-    padding: 1rem;
+    font-size: 0.92rem;
   }
   .portal .entry:not([hidden]) {
     grid-template-columns: 1fr;
@@ -1123,8 +1041,10 @@
 }
 .portal .welcome .panel {
   grid-area: account;
-  padding: clamp(1.3rem, 3.2vw, 2.95rem);
-  border-radius: 0 0 0.45rem 0.45rem;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  max-width: 26rem;
 }
 .portal .welcome .panel h2 {
   font-size: clamp(1.65rem, 2.5vw, 2.18rem);
@@ -1134,15 +1054,8 @@
   margin: 0 0 0.55rem;
 }
 .portal .welcome .portal-head .eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-}
-.portal .welcome .portal-head .eyebrow:before {
-  content: '';
-  width: 1.75rem;
-  height: 2px;
-  background: var(--brass);
+  font: italic 1rem/1.4 var(--display);
+  margin-top: 0;
 }
 .portal .welcome h1 {
   letter-spacing: -0.05em;
@@ -1151,12 +1064,6 @@
 .portal .welcome .lead {
   max-width: 31ch;
   text-wrap: pretty;
-}
-.portal .welcome .aside {
-  background: none;
-  padding: 0 0 0 1.15rem;
-  border: 0;
-  border-left: 2px solid var(--brass);
 }
 .portal .welcome .aside p {
   font-size: 1.045rem;
@@ -1167,7 +1074,8 @@
   margin-bottom: 1.4rem;
 }
 .portal .welcome .primary {
-  width: 100%;
+  min-width: 7rem;
+  max-width: 100%;
   margin-top: 0.25rem;
 }
 .portal .welcome .separated {
@@ -1180,9 +1088,8 @@
   min-height: 40px;
 }
 .portal .current-activity {
-  border-top: 2px solid var(--brass);
-  background: var(--paper);
-  padding: 1.6rem;
+  border-top: 1px solid var(--line);
+  padding-block: 1.25rem;
   margin-block: 1.4rem;
 }
 .portal .directory-tools {
@@ -1229,9 +1136,6 @@
 .portal .people-grid article {
   position: relative;
   padding-block: 1.3rem 1.6rem;
-}
-.portal .people-grid article[data-team='yes'] {
-  border-top: 2px solid var(--brass);
 }
 .portal .people-grid article[hidden] {
   display: none;
@@ -1281,7 +1185,6 @@
     font-size: 2.25rem;
   }
   .portal .welcome .portal-head .eyebrow {
-    font-size: 0.7rem;
     margin: 0;
   }
   .portal .welcome .lead {
@@ -1293,7 +1196,9 @@
     margin-block: 1.2rem;
   }
   .portal .welcome .panel {
-    padding: 1.15rem;
+    padding-top: 1.15rem;
+    border-top: 1px solid var(--line);
+    max-width: none;
   }
   .portal .welcome .panel label {
     margin-bottom: 0.8rem;
@@ -1322,9 +1227,6 @@
   }
   .portal .directory-summary a {
     margin-left: 0;
-  }
-  .portal .current-activity {
-    padding: 1rem;
   }
   .portal .people-grid {
     row-gap: 0;

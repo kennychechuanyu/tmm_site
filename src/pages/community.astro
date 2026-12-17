@@ -34,7 +34,7 @@ const academicRoles = [
   {import.meta.env.PUBLIC_TMM_MEMBERS === "1" ? (
     <CommunityHub />
   ) : <>
-  <Section background="white">
+  <Section>
     <div class="max-w-4xl">
       <ChapterHeader title="Join Our Network" />
       <p class="mt-8 max-w-3xl text-lg leading-relaxed text-slate-800 dark:text-slate-200">
@@ -45,7 +45,7 @@ const academicRoles = [
       </p>
 
       {subscribeHref && (
-        <div class="mt-10 border-l-2 border-slate-900 bg-slate-50 p-6 dark:border-slate-100 dark:bg-slate-900/50 md:p-8">
+        <div class="mt-10 border-l border-slate-300 pl-5 dark:border-slate-600">
           <h3 class="font-serif text-xl text-slate-900 dark:text-white">Just the news?</h3>
           <p class="mt-2 max-w-2xl text-base leading-relaxed text-slate-700 dark:text-slate-300">
             The mailing list is the light-touch way to follow TMM: occasional emails about events,
@@ -103,7 +103,7 @@ const academicRoles = [
     </div>
   </Section>
 
-  <Section background="white">
+  <Section>
     <div class="max-w-4xl">
       <ChapterHeader title="How to Get Involved" />
       <ol class="mt-8 grid gap-8 md:grid-cols-3">
@@ -132,7 +132,7 @@ const academicRoles = [
     </div>
   </Section>
 
-  <Section background="gray">
+  <Section>
     <div class="max-w-4xl">
       <ChapterHeader title="Working Groups" />
       <p class="mt-8 max-w-3xl text-lg leading-relaxed text-slate-800 dark:text-slate-200">
@@ -175,7 +175,7 @@ const academicRoles = [
     </div>
   </Section>
 
-  <Section background="white">
+  <Section>
     <div class="max-w-4xl">
       <ChapterHeader title="Discussion Topics" />
       <p class="mt-8 max-w-3xl text-lg leading-relaxed text-slate-800 dark:text-slate-200">
@@ -319,7 +319,7 @@ const academicRoles = [
       <div id="membership-success" class="mt-6 hidden">
         <p class="text-base text-slate-900 dark:text-white">Thank you. Your membership request has been sent.</p>
         {subscribeHref ? (
-          <div class="mt-5 border-l-2 border-slate-900 bg-slate-50 p-4 dark:border-slate-100 dark:bg-slate-900/40">
+          <div class="mt-5 border-l border-slate-300 pl-5 dark:border-slate-600">
             <p class="text-sm text-slate-700 dark:text-slate-300">
               One more click if you would like the network's emails, a few a year:
             </p>
