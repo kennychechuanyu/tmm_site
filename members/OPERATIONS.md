@@ -10,7 +10,7 @@ Keep the existing project and site URL when handing off maintenance. A change of
 | [Source](https://github.com/kennychechuanyu/tmm_site) | Repository administration and access to the linked deployment integration |
 | [Database](https://supabase.com/dashboard/organizations) | TMM organization access, project reference, region, database role and incident contact |
 | Transactional mail | Access to the provider, verified sender, DNS if applicable, delivery logs and suppression list |
-| Application | Two independently verified coordinators with separate authenticators before they review each other's work |
+| Application | Two independently verified coordinators using separate accounts before they review each other's work |
 | Recovery | Encrypted operator key file, its passphrase delivered separately, encrypted snapshots and database-level backup procedures |
 
 Use named accounts with multifactor authentication. Do not pass on personal logins, browser profiles, terminal history or CLI token files. Keep the public contact mailbox separate from administrator recovery where several people can read it. Review hosting permissions, data use settings, billing and account recovery with each provider.
@@ -38,28 +38,28 @@ Use the TMM operator account on the original Mac. The private operations directo
 
 Set up the initial coordinator only after verifying the original lead organizer's contact, immutable roster UUID and legacy key. The owner-only local command `node scripts/members/first-coordinator.mjs` reads `TMM_VERIFIED_EMAIL`, `TMM_VERIFIED_PERSON` and `TMM_LEGACY_KEY`. The protected operator computer needs the installed database credentials. Do not configure these operator variables in Vercel.
 
-1. The coordinator creates their own account with the checked address, verifies it and signs in. Go straight to **Settings → Set up two-step sign-in**, save the recovery codes privately and complete authenticator enrollment. Keep that browser open.
-2. Run the command with a recent authenticator session. Confirm the local prompt after checking the name and address. The default browser opens a ten-minute claim link. Review the existing record and the participation terms on the website, then choose **Link to my account**. The profile becomes private. Choose directory visibility separately.
-3. Run the command again. Confirm the role only after the account and profile are linked. The grant invalidates sessions. Sign in with a password and authenticator and verify the **Coordination** tab.
+1. The coordinator creates their own account with the checked address, verifies it and signs in with a password. We recommend enabling two-step sign-in in Settings and saving the recovery codes privately.
+2. Run the command during the active password session. Confirm the local prompt after checking the name and address. The default browser opens a ten-minute claim link. Review the existing record and the participation terms on the website, then choose **Link to my account**. The member entry will appear in People.
+3. Run the command again. Confirm the role only after the account and profile are linked. The grant invalidates sessions. Sign in with a password and, if enabled, an authenticator code and verify the **Coordination** tab.
 
-This local procedure sends no invitations. It requires the schema owner, the inaugural lead record, verified email and a fresh authenticator session. It closes after the first appointment, including after a later removal. Use the regular operator workflow for subsequent independently verified appointments.
+This local procedure sends no invitations. It requires the schema owner, the inaugural lead record, verified email and an active password session. It closes after the first appointment, including after a later removal. Use the regular operator workflow for subsequent independently verified appointments.
 
 ## Network owner and handover
 
 One existing coordinator may hold the network owner role. This adds permission to approve an existing draft for their own completed service. Ordinary review rules continue to apply to creating and revising records, reviewing posts, proposals and other members’ work.
 
 1. Back up the database and rehearse a restore. Apply the migration in `members/network-owner.sql` as part of `npm run members:admin -- migrate` before deploying the portal. The website role can read appointments and remove access on departure. Only the schema operator can appoint an owner.
-2. Verify the coordinator’s roster UUID, linked account and email independently. In the protected operator shell set `TMM_VERIFIED_EMAIL`, run `npm run members:admin -- owner-add PERSON_UUID` and clear the email variable. The linked account must have a verified email, an active membership and two-step sign-in.
-3. Sign out and sign in with a password and authenticator after appointment. In **My TMM → Certificates** check the activity, name, affiliation and role. Within 15 minutes of signing in, **Approve and issue privately** issues that one certificate. A recovery code cannot authorize this. The audit log, certificate and live verifier distinguish self-approval. A second coordinator can still review the draft independently.
+2. Verify the coordinator’s roster UUID, linked account and email independently. In the protected operator shell set `TMM_VERIFIED_EMAIL`, run `npm run members:admin -- owner-add PERSON_UUID` and clear the email variable. The linked account must have a verified email and an active membership.
+3. Sign out and sign in with a password and, if enabled, an authenticator code after appointment. In **My TMM → Certificates** check the activity, name, affiliation and role. **Approve and issue privately** issues that one certificate. A recovery code cannot authorize this. The audit log, certificate and live verifier distinguish self-approval. A second coordinator can still review the draft independently.
 4. To transfer access, run `npm run members:admin -- owner-remove PERSON_UUID` for the outgoing owner before appointing the incoming coordinator. Removing ownership leaves coordinator rights intact. Use `staff-remove` separately when the coordinator is also leaving. Existing certificates retain their original attribution. After a restore, verify and reappoint staff and the owner explicitly.
 
 ## Connecting a public profile
 
-Members can use a current email at `/my-tmm/#claim` or follow the link on their People page. A verified event match still offers direct connection. Other applicants select a public profile and its audience. No invitation is needed. A private profile, guest record or existing sign-in needs individual assistance through Settings.
+Members can use a current email at `/my-tmm/#claim` or follow the link on their People page. A verified event match still offers direct connection. Other applicants select their public profile. No invitation is needed. A private profile, guest record or existing sign-in needs individual assistance through Settings.
 
-1. As network owner, open **My TMM → Coordination → Profile claims** within 15 minutes of signing in. Check the name, institution, roles and verified email.
+1. As network owner, open **My TMM → Coordination → Profile claims**. Check the name, institution, roles and verified email.
 2. Independently confirm the person and their new address through an established channel. Public biographical details or a reply from the new address alone are insufficient. Use **Request clarification** for questions. Keep credentials, verification codes and identity documents out of the conversation.
-3. Use **Approve claim** only after confirmation, or **Decline claim** if you cannot establish identity. Approval preserves records, applies the requested audience, closes competing requests and disables earlier invitations and event matches for the profile. Staff and organizer permissions are separate.
+3. Use **Approve claim** only after confirmation, or **Decline claim** if you cannot establish identity. Approval preserves records, keeps the profile public, closes competing requests and disables earlier invitations and event matches for the profile. Staff and organizer permissions are separate.
 4. If a member confirms loss of their old event mailbox, **Retire a former event email** disables that match and outstanding invitations immediately. The profile remains available for a reviewed claim. Changing the email of an already linked account is a separate recovery process.
 
 My TMM saves your decision before emailing the applicant’s verified sign-in address. Approval links to Profile and Certificates. Questions and declines link to the request in My TMM. The email omits the private conversation. An outdated request, a withdrawal or an automatic closure does not trigger an email. If delivery is delayed, the daily job retries it. Do not repeat the review or send an invitation to trigger another message.
@@ -101,8 +101,8 @@ Members can submit an idea at `/my-tmm/#activities/propose` without dates, an or
 3. Verify that the incoming maintainer can deploy privately, roll back, receive a test message and administer a test record. Confirm member sessions, public links and previously hidden records behave as expected.
 4. Revoke outgoing access and old sessions, then rotate SMTP and role credentials with corresponding configuration updates. Preserve the authentication secret until a tested rotation procedure exists. Record the date, deployment ID and outcome outside the public repository.
 
-## Owner sign-in
+## Sign-in and role changes
 
-By default, appointment requires an authenticator. At the verified owner's explicit request, a schema operator can use `useOwnerPassword` in `scripts/members/network-owner.mjs` with the current person's UUID and independently checked email. This removes that account's authenticator and recovery codes, ends its sessions and records the change. The password alone then permits administration, so use a unique password and protect the recovery mailbox. Email codes cannot sign the owner in. The 15-minute window still applies to sensitive actions.
+Two-step sign-in is optional for every role. We recommend it for anyone with management access. In **My TMM → Settings**, confirm setup with an authenticator code and save the recovery codes offline. Turning it off requires the current password and an authenticator code. Changing this setting ends other sessions and triggers a security notice.
 
-The exception ends at handover. An outgoing coordinator needs two-step sign-in to keep using coordination tools. The owner can enable an authenticator again in Settings.
+Management requires a verified password session or an authenticator sign-in. Email-only and recovery sessions cannot manage activities, approve claims or access finances. A session lasts at most 24 hours. An owner must sign in after appointment and can act throughout that session. The database checks the appointment and session again for each self-approval. Reapply `members/network-owner.sql` as the schema owner when updating an existing installation.

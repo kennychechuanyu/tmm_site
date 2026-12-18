@@ -44,7 +44,7 @@ const item = () => ({
   fingerprint: '1'.repeat(64),
 })
 
-test('Only authenticated coordinators can see finances and only a recent owner can post corrections or repayments', async (t) => {
+test('Only authenticated coordinators can see finances and only the appointed owner can post corrections or repayments', async (t) => {
   const c = await serve({ dist: '.members-dist' })
   t.after(() => c.stop())
   const entry = item()
@@ -53,8 +53,14 @@ test('Only authenticated coordinators can see finances and only a recent owner c
   await member('join', { name: 'Ordinary Member', institution: 'Example', agree: true })
   await member('finance', {}, 403)
   const { post: owner } = await coordinator(c, 'test-primary@example.test', true)
-  const { post: viewer, person } = await coordinator(c, 'test-coord@example.test')
+  const { post: viewer, person, key } = await coordinator(c, 'test-coord@example.test')
+  await viewer('disableTwoFactor', { password, code: totp(key) })
+  assert.equal((await viewer('state')).staff, true)
+  assert.equal((await viewer('state')).enrolled, false)
   await viewer('recordFinance', entry, 403)
+  await c.pool.query(`UPDATE staff SET owner_since=now()-interval '3 hours' WHERE owner_account IS NOT NULL`)
+  await c.pool.query(`UPDATE session SET "createdAt"=now()-interval '2 hours'`)
+  assert.equal((await owner('finance')).canWrite, true)
   assert.equal((await viewer('finance')).canWrite, false)
   await owner('recordFinance', { ...entry, vat: 2000 }, 400)
   await owner('recordFinance', { ...entry, cents: 1.9 }, 400)
@@ -90,7 +96,8 @@ test('Only authenticated coordinators can see finances and only a recent owner c
   assert.equal(live.length, 5)
   await c.pool.query('DELETE FROM staff WHERE person=$1', [person])
   await viewer('finance', {}, 403)
-  await c.pool.query('UPDATE session SET "createdAt"=now()-interval \'20 minutes\'')
+  // A session from before the owner's appointment is still ineligible.
+  await c.pool.query(`UPDATE session SET "createdAt"=now()-interval '4 hours'`)
   assert.equal((await owner('finance')).canWrite, false)
   await owner('recordFinance', item(), 403)
   await assert.rejects(c.runtime.query('DELETE FROM finance_entry'), { code: '42501' })

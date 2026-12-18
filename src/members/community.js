@@ -68,7 +68,7 @@ export async function board(selected) {
       ${text('title', 'Title', '', { max: 160, hint: 'Help comparing two models of forgetting' })}
       ${area('details', 'What would you like to work on or discuss together?', '', 1400)}
       ${text('commitment', 'How much time would it take and how would you credit the work?', '', { max: 240, hint: 'A 30-minute call and an acknowledgement in the paper' })}
-      ${agree('Members may see my name with this post even if my profile is private. I have permission to share this material and have left out contact details and sensitive information.')}
+      ${agree('Members may see my name with this post. I have permission to share this material and have left out contact details and sensitive information.')}
     `,
         (d) => change('post', d, 'board'),
       ),
@@ -213,7 +213,7 @@ export async function queue() {
           ),
         )
       }
-      ${r.event_title && (r.eligible ? fold('Approve as organizer', approveOrganizer(r)) : html`<p>Approval requires a current member with an authenticator and an upcoming, open activity.</p>`)}
+      ${r.event_title && (r.eligible ? fold('Approve as organizer', approveOrganizer(r)) : html`<p>Approval requires a current member with a verified account and an upcoming, open activity.</p>`)}
       ${act('Mark reviewed', 'resolve', { ticket: r.id }, 'line', 'Confirm review is complete?')}
     </article>`,
     )}

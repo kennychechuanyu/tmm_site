@@ -1,4 +1,3 @@
-import { audienceSelect } from './profile.js'
 import { findProfile, confirmProfile, pendingProfile } from './profile-claims.js'
 import { attendanceHelp } from './attendance.js'
 import roles from '../../members/roles.json'
@@ -66,21 +65,22 @@ const signedIn = async () => {
   await go(app.invitation ? 'claim' : app.next || '')
   app.next = ''
 }
+const authenticatorCode = () => text('code', 'Six-digit authenticator code', '', {
+  auto: 'one-time-code',
+  mode: 'numeric',
+  max: 6,
+  pattern: '[0-9]{6}',
+})
 const challenge = (enrollment = false) => html`
   ${form(
     'Verify authenticator',
-    text('code', 'Six-digit authenticator code', '', {
-      auto: 'one-time-code',
-      mode: 'numeric',
-      max: 6,
-      pattern: '[0-9]{6}',
-    }),
+    authenticatorCode(),
     async (d) => {
-      await api('challenge', { ...d, recovery: false })
+      const result = await api('challenge', { ...d, recovery: false })
       app.enroll = null
       if (enrollment) {
         await go('settings')
-        note('Authenticator enabled. Other sessions have ended.')
+        note(result.note)
       } else await signedIn()
     },
   )}
@@ -97,7 +97,7 @@ const challenge = (enrollment = false) => html`
 `
 export function login() {
   const checkingClaim = app.next === 'claim/status'
-  const registering = app.invitation || app.next === 'join' || (app.next?.split('/')[0] === 'claim' && !checkingClaim)
+  const registering = app.invitation || app.next === 'join' || app.next === 'attendance/create' || (app.next?.split('/')[0] === 'claim' && !checkingClaim)
   const { step = registering ? 'create' : 'login', address = '' } = app.auth || {}
   const choices = { login: 'Sign in', create: 'Create account', code: 'Email code', reset: 'Reset password' }
   const destination = app.next?.split('/')[0]
@@ -114,6 +114,7 @@ export function login() {
         : app.next === 'activities/propose'
         ? 'Sign in to propose an activity.'
         : 'Sign in to manage your registrations.',
+    attendance: 'Collect your attendance certificate as a guest. Use the email you used for the event. You won’t join TMM or appear in People.',
     records: html`<span>Sign in to review your contributions and certificates.</span> <a href="/community/recognition/#inaugural">Attended the inaugural event?</a>`,
     claim: checkingClaim
       ? 'Sign in with the account you used to request your profile. You can read the decision or reply to a question here.'
@@ -140,7 +141,7 @@ export function login() {
     content = form(
       'Sign in with code',
       html`
-      <p>Check ${address}. Network owners and accounts with two-step sign-in must use a password.</p>${deliveryHelp}${otp()}
+      <p>Check ${address}. Coordinators, organizers and anyone with two-step sign-in must use a password.</p>${deliveryHelp}${otp()}
     `,
       async (d) => {
         await api('codeLogin', { ...d, email: address })
@@ -157,7 +158,7 @@ export function login() {
     content = form(
       'Send verification code',
       html`
-      <p>${step === 'code' ? 'For verified accounts without two-step sign-in. Network owners use a password.' : step === 'reset' ? 'Set a new password with your verified email.' : 'Use an email you expect to keep. We’ll send you a code to set your password. After signing in, join for free or connect an existing record.'}</p>
+      <p>${step === 'code' ? 'For verified accounts without two-step sign-in. Coordinators and organizers use a password.' : step === 'reset' ? 'Set a new password with your verified email.' : 'Use an email you expect to keep. We’ll send you a code to set your password. After signing in, join for free or connect an existing record.'}</p>
       ${email('email', 'Sign-in email', address)}
     `,
       async ({ email }) => {
@@ -190,7 +191,8 @@ export function login() {
           <p>${app.invitation ? 'Your invitation is ready. Sign in or create an account with the address that received it.' : 'Use an email you can access. We’ll show any matching event record after sign-in. If your email has changed, search for your name and request a profile claim.'}</p>
           <p>Guests can receive <a href="/community/recognition/">badges and certificates</a> without joining TMM.</p>
         </div>
-        <div class="actions"><a href="/community/">How TMM works →</a>
+        <div class="actions">${destination !== 'attendance' && html`<a href="#attendance">Get an attendance certificate →</a>`}
+          <a href="/community/">How TMM works →</a>
           <a href="/people/">Explore the public directory →</a>
           <a href="#privacy" target="_blank" rel="noopener">How My TMM uses your data ↗</a></div>
       </div>
@@ -212,8 +214,8 @@ const joinForm = (me) =>
     'Join TMM',
     html`
   ${me ? html`<p>Join as ${me.name}. Your existing records will stay connected.</p>` : html`${text('name', 'Full name', '', { max: 120 })}${text('institution', 'Institution (optional)', '', { optional: true })}`}
-  ${audienceSelect(me?.status === 'left' ? me.visibility : 'public')}
-  <p>Your selection applies to your name, affiliation and profile in People. You can change it at any time.</p>
+  <p>Joining lists your name, affiliation and profile details publicly in <a href="/people/">People</a>. Your sign-in email and certificates stay private unless you share them.</p>
+  ${me?.status === 'left' && html`<p>Rejoining will also republish your saved profile details, including any public contact email and photo.</p>`}
   ${agree(rules)}`,
     (d) => change('join', me ? { ...d, name: me.name, institution: me.institution } : d, afterJoin()),
   )
@@ -240,7 +242,7 @@ export async function connect() {
         <p>Past event programs remain unchanged. You control certificate sharing separately.</p>
         ${form(
           'Link to my account',
-          html`${row.status === 'member' && audienceSelect(row.visibility)}${agree(rules)}`,
+          html`${row.status === 'member' ? html`<p>This member profile is public in People. Your sign-in email stays private.</p>` : html`<p>Linking a guest record does not create a public member profile.</p>`}${agree(rules)}`,
           async (data) => {
             if (found) await api('connectEvent', { match: found.id, ...data })
             else await api('claim', { code: app.invitation, ...data })
@@ -258,6 +260,10 @@ export async function connect() {
         )}
       </section>`
   }
+  if (route === 'attendance' && !requested)
+    return html`${heading('Attendance certificate', 'No automatic match for this email. You can request a private review without joining TMM.')}
+      ${attendanceHelp(true)}
+      <p>Already listed in People? <a href="#claim/search">Connect your member profile →</a></p>`
   const { people, pending, previous } = await api('claimOptions')
   if (pending) return pendingProfile(pending)
   const person = manual && people.find((p) => p.id === selected)
@@ -266,9 +272,10 @@ export async function connect() {
     ${manual && selected !== 'search' && html`<p class="aside">This entry is unavailable. Search again or request help in Settings.</p>`}
     ${['declined','closed'].includes(previous) && html`<p class="aside">Your last claim was ${previous}. No profile was connected to this account. <a href="#settings">Ask for help or appeal</a> if this seems incorrect.</p>`}
     ${location.hash === '#records' && html`<p class="aside">No automatic match for this email. You can request a review below without joining TMM. If you already have another account, sign in with it first.</p>`}
+    <p>Only here for a certificate? <a href="#attendance">Get an attendance certificate as a guest →</a></p>
     <div class="columns">
       ${findProfile(people)}
-      <section class="panel"><h2>New to the network?</h2><p>Membership is free. Your profile is public by default. Choose a different audience below if you prefer. Joining does not subscribe you to emails.</p>${joinForm()}</section>
+      <section class="panel"><h2>New to the network?</h2><p>Membership is free. Joining does not subscribe you to emails.</p>${joinForm()}</section>
     </div>
     ${attendanceHelp()}`
 }
@@ -278,39 +285,57 @@ const saveExport = async () => {
   download('my-tmm.json', url)
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
+function twoStepSettings() {
+  const { enrolled, recovery } = app.state
+  if (app.enroll && !enrolled)
+    return html`<section class="panel two-step">
+      <h3>Set up two-step sign-in</h3>
+      <p>Scan the QR code in your authenticator app or enter the key manually.</p>
+      <img alt="Authenticator setup QR code" src=${app.enroll.image} />
+      <p>Manual key</p><code>${app.enroll.key}</code>
+      <h3>Save these recovery codes</h3>
+      <p>Keep them somewhere private. Each works once. They won’t be shown again.</p>
+      <pre>${app.enroll.backupCodes.join('\n')}</pre>
+      <p>Enter a code from your app to finish. Two-step sign-in stays off until you do.</p>
+      ${challenge(true)}
+      ${btn('Cancel setup', async () => {
+        app.enroll = null
+        await go()
+      }, 'link')}
+    </section>`
+  return html`<h3>Two-step sign-in · ${enrolled ? 'On' : 'Off'}</h3>
+    ${recovery
+      ? html`<p>You used a recovery code. Sign in with your authenticator to change security settings or manage activities. If you have lost access, request account recovery below.</p>`
+      : enrolled
+        ? html`<p>Sign in with your password and a six-digit code from your app.</p>
+          ${fold('Turn off two-step sign-in', form(
+              'Confirm and turn off',
+              html`<p>Your password alone will allow sign-in. Your recovery codes will stop working and other sessions will end.</p>
+                ${password('password', 'My TMM password')}${authenticatorCode()}`,
+              (d) => change('disableTwoFactor', d, 'settings'),
+              'danger',
+            ))}`
+        : html`<p>Optional. A code from your authenticator app protects your account if someone learns your password.</p>
+          ${fold('Set up two-step sign-in', form(
+            'Generate setup key',
+            html`<p>Enter your current password. You’ll need an authenticator app for the next step.</p>
+              ${password('password', 'My TMM password')}`,
+            async (d) => {
+              app.enroll = await api('enroll', d)
+              await go()
+            },
+          ))}`}
+  `
+}
+
 export function settings() {
-  const { me, email: address, enrolled, requests, recovery } = app.state
+  const { me, email: address, requests } = app.state
   return html`${heading('Account & privacy', address)}
     <p><a href="#privacy">How My TMM uses your data →</a></p>
     <div class="columns">
       <section>
         <h2>Sign-in and recovery</h2>
-        <p>For sensitive changes, sign out and sign back in within 15 minutes. Keep your email current before changing institutions.</p>
-        ${
-          enrolled
-            ? html`<p class="aside">Authenticator enabled. Sign in with a password and a six-digit code. ${recovery ? 'This recovery session cannot manage activities or change security settings. Contact TMM for a verified recovery.' : ''}</p>`
-            : app.enroll
-              ? html`<section class="panel">
-            <h3>Set up an authenticator</h3><img alt="Scan with your authenticator" src=${app.enroll.image} />
-            <p>Manual key</p><code>${app.enroll.key}</code>
-            <h3>Save these one-time backup codes</h3><p>Store them somewhere private. They are shown only now.</p>
-            <pre>${app.enroll.backupCodes.join('\n')}</pre>${challenge(true)}
-          </section>`
-              : fold(
-                  'Set up two-step sign-in',
-                  form(
-                    'Generate setup key',
-                    html`
-            <p>${app.state.owner ? 'Optional for this account. After setup, each sign-in will require your password and a six-digit code.' : 'Required for coordinators and organizers. After setup, email codes alone can no longer sign you in.'}</p>
-            <p>Enter your current My TMM password. You’ll scan a QR code with an authenticator app in the next step.</p>
-            ${password('password', 'My TMM password')}`,
-                    async (d) => {
-                      app.enroll = await api('enroll', d)
-                      await go()
-                    },
-                  ),
-                )
-        }
+        ${twoStepSettings()}
         ${fold(
           'Change your password',
           form(
@@ -408,12 +433,12 @@ export function privacy() {
     <h2>Account and directory</h2>
     <p>To claim a public profile with another email, select it after signing in. The network owner checks your identity and verified address before connecting it. We email your verified sign-in address when your request is approved, declined or needs more information. Questions and replies stay in My TMM and are removed from the request when it closes. You can withdraw a pending claim at any time.</p>
     <p>Signing in, joining TMM and subscribing to the mailing list are separate choices. We use your sign-in address to verify access, send account messages and handle requests. Your sign-in address stays out of the directory unless you add it as a contact address.</p>
-    <p>New member profiles are public by default. You can limit your profile to signed-in members or keep it private before joining and at any time in Profile. When you connect an existing entry, its current audience is preselected. Your choice covers your name, affiliation, portrait and other profile details. Published event programs and news are separate.</p>
+    <p>Joining TMM creates a public listing in People. Anyone can see your name, affiliation, photo and other profile details you provide. A My TMM account alone does not create a listing. Guests can collect attendance certificates without joining. Published event programs and news are separate.</p>
     <p>Selected works and your notes have the same audience as your profile. When you choose <strong>Import from DOI</strong>, TMM sends the DOI to Crossref to retrieve publication details. We don’t send your profile or email. You can also add a work manually.</p>
     <h2>Activities and collaboration</h2>
     <p>Only the coordinating team reviews activity ideas, volunteer applications and registration notice requests. You can withdraw a pending response in My activities. A notice request covers one activity and is separate from the mailing list.</p>
     <p>The team managing your activity can see your name, affiliation, registration and attendance. Coordinators review proposals, organizer applications, reports and requests. They can see the sign-in address linked to a request. Approved activity descriptions are public.</p>
-    <p>Members can read published board posts even if your directory entry is private. When you request an introduction, the author sees your name and message. Only after acceptance can you see each other's supplied contact addresses. Never put private information in a post.</p>
+    <p>Only members can read published board posts. When you request an introduction, the author sees your name and message. Only after acceptance can you see each other's supplied contact addresses. Never put private information in a post.</p>
     <h2>Recognition and verification</h2>
     <p>For the inaugural event, TMM compares your verified email with a private, keyed fingerprint of the address in the organizer or attendance records. Unclaimed matches expire after 180 days. Guest names are encrypted until connection. A match does not join you to the network, publish a certificate or subscribe you to emails.</p>
     <p>Invited guests may accept recognition without joining. An accepted record starts private. A public certificate shows your name, affiliation, role and activity separately from your profile. Anyone holding a temporary link can view that one record until expiry or withdrawal.</p>

@@ -6,7 +6,7 @@ import { firstCoordinator } from '../../scripts/members/first-coordinator.mjs'
 import { queries } from '../../members/core.mjs'
 import { account, password, totp } from './client.mjs'
 
-test('First coordinator requires local owner, verified identity, claim and recent MFA without sending invites', async (t) => {
+test('First coordinator requires local owner, verified identity, claim and a password sign-in without sending invites', async (t) => {
   const c = await serve()
   t.after(() => c.stop())
   const { one } = queries(c.pool)
@@ -20,10 +20,11 @@ test('First coordinator requires local owner, verified identity, claim and recen
   await assert.rejects(firstCoordinator(c, { ...binding, person: randomUUID() }))
   assert.equal(await step('grant'), 'account')
   const browser = await account(c, email)
-  const messages = c.inbox.length
-  assert.equal(await step('grant'), 'authenticator')
+  assert.equal(await step(), 'connect')
   const mfa = await browser('enroll', { password })
   await browser('challenge', { code: totp(mfa.key), recovery: false })
+  assert.match(c.inbox.at(-1).subject, /turned on/)
+  const messages = c.inbox.length
   assert.equal(await step(), 'connect')
   await assert.rejects(action('grant'))
   assert.equal((await one('SELECT count(*)::int AS n FROM invitation')).n, 0)
@@ -34,7 +35,7 @@ test('First coordinator requires local owner, verified identity, claim and recen
   const linked = await browser('state')
   assert.equal(linked.me.id, person)
   assert.equal(linked.staff, false)
-  assert.equal(linked.me.visibility, 'private')
+  assert.equal(linked.me.visibility, 'public')
   await browser('logout')
   assert.equal(await step('grant'), 'login')
   await browser('login', { email, password })

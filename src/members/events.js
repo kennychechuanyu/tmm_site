@@ -120,7 +120,7 @@ function application(activity) {
         form(
           'Send application',
           html`
-      <p>The coordinating team will see your name, sign-in email, affiliation and message. To manage this activity you will need an authenticator in Settings.</p>
+      <p>The coordinating team will see your name, sign-in email, affiliation and message. If approved, sign in with your password to manage this activity.</p>
       ${area('detail', 'How would you help?', '', 800)}`,
           (d) => change('applyOrganizer', { ...d, activity }),
         ),
@@ -155,8 +155,9 @@ export async function activities(selected) {
           ${upcoming && (!a.booking || a.booking === 'cancelled') && act('Interested', 'register', { activity: a.id, state: 'interested' })}
           ${upcoming && a.booking && a.booking !== 'cancelled' && act('Cancel', 'register', { activity: a.id, state: 'cancelled' }, 'line', 'Give up your place or remove your interest?')}
           ${['open', 'closed'].includes(a.state) && html`<a href=${eventUrl(a)}>Activity page ↗</a>`}
-          ${(app.state.staff || (a.assigned && app.state.strong)) && html`<a class="line" href=${'#manage/' + a.id}>Manage activity</a>`}
+          ${(app.state.staff || (a.assigned && app.state.managementLogin)) && html`<a class="line" href=${'#manage/' + a.id}>Manage activity</a>`}
         </div>
+        ${a.assigned && !app.state.managementLogin && html`<p>Sign in with your password to manage this activity.</p>`}
         ${upcoming && !a.assigned && application(a.id)}
       </article>`
     })}`
@@ -216,7 +217,7 @@ export async function manage(activity, selected) {
         form(
           'Grant event access',
           html`
-        ${select('person', 'Member with an authenticator', peopleList(candidates.filter((p) => p.status === 'member' && p.eligible)))}
+        ${select('person', 'Member with a verified account', peopleList(candidates.filter((p) => p.status === 'member' && p.eligible)))}
         ${text('expires', 'Expires within one year · ' + zone, '', { type: 'datetime-local' })}
       `,
           (d) => change('grant', { activity, ...d, expires: iso(d.expires) }),

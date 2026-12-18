@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { action, check, digest, id, limit, missing, required, requireRecent, requireStaff } from './core.mjs'
+import { action, check, digest, id, limit, missing, required, requireVerifiedSession, requireStaff } from './core.mjs'
 import { notifyApplicant } from './claim-mail.mjs'
 
 // Claim details are structured JSON. Closing a claim removes the private conversation
@@ -34,7 +34,7 @@ async function candidate(c, person) {
 function requireOwner(c) {
   requireStaff(c)
   check(c.owner)
-  requireRecent(c)
+  requireVerifiedSession(c)
   check(c.ownerReady, 'Sign out and sign in again before reviewing claims.')
 }
 
@@ -161,11 +161,11 @@ export const profileClaims = {
       person: id,
       stamp: z.string().regex(/^[a-f0-9]{64}$/),
       agree: z.literal(true),
-      visibility: z.enum(['public', 'members', 'private']),
+      visibility: z.literal('public').default('public'),
     },
     async (c, d) => {
       check(!c.me)
-      requireRecent(c)
+      requireVerifiedSession(c)
       await checkNoClaim(c, c.user.id)
       await limit(c.db, c.secret, 'profile-claims', c.user.id, 5, 86400)
       const profile = await candidate(c, d.person)

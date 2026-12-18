@@ -1967,3 +1967,7 @@ main:has(.profile-view) .directory-title {
 .portal .finance { font-variant-numeric: tabular-nums; }
 .portal .finance form { max-width: 39rem; }
 .portal .finance input[type="file"] { max-width: 100%; }
+
+.portal .two-step img { display: block; width: min(100%, 16rem); height: auto; }
+.portal .two-step code { overflow-wrap: anywhere; }
+.portal .two-step pre { white-space: pre-wrap; overflow-wrap: anywhere; }

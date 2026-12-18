@@ -7,12 +7,10 @@ import {
   api,
   btn,
   form,
-  select,
   area,
   text,
   email,
   heading,
-  change,
   go,
   note,
   render,
@@ -52,9 +50,6 @@ export const profileDetails = ({ name, institution, photo, profile: p }) => html
   ${selectedWorks(p.works)}`
 
 export const audiences = { public: 'Everyone on the web', members: 'Signed-in members', private: 'Only me' }
-export const audienceSelect = (value = 'public') =>
-  select('visibility', 'Who can find this profile?', audiences, value)
-
 function timeZoneSelect(value = '') {
   const zones = document.querySelector('#member-frame').dataset.timeZones.split(' ')
   const groups = new Map()
@@ -74,7 +69,6 @@ function timeZoneSelect(value = '') {
     </select>
   </label>`
 }
-const labels = { self: 'Me', members: 'Member', public: 'Visitor' }
 const orcidPattern = '[0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X]'
 function validOrcid(id) {
   const digits = id.replaceAll('-', '')
@@ -107,33 +101,13 @@ export async function profile() {
     app.dirty = true
     refresh()
   })
-  let audience = 'self',
-    image,
+  let image,
     pending = false,
     revision = 0
   const preview = (person) => {
-    const visible =
-      audience === 'self' ||
-      person.visibility === 'public' ||
-      (person.visibility === 'members' && audience === 'members')
     return html`
-      <div class="eyebrow">Preview as</div>
-      <div class="switches" role="group" aria-label="Preview profile as">
-        ${Object.entries(labels).map(
-          ([value, label]) => html`<button type="button" aria-pressed=${audience === value}
-          @click=${() => {
-            audience = value
-            refresh()
-          }}>${label}</button>`,
-        )}
-      </div>
-      <p class="scope" role="status">${audience === 'self' ? 'Directory visibility · ' + audiences[person.visibility] : visible ? 'This is how your directory entry will look.' : 'Your profile is hidden from this audience.'}</p>
-      ${
-        visible
-          ? profileDetails(person)
-          : html`<div class="hidden-profile"><span aria-hidden="true">TMM</span><h3>No directory entry</h3>
-        <p>Your name, photo, research interests and contact details will not appear here.</p></div>`
-      }
+      <div class="eyebrow">People preview</div>
+      ${profileDetails(person)}
       <div class="privacy-foot">
         <h3>Certificate visibility</h3>
         <p>${shared} public · ${linked} with a review link. Certificates and event programs have separate visibility.</p>
@@ -143,14 +117,13 @@ export async function profile() {
   const refresh = () => {
     const editor = document.querySelector('.profile-edit form')
     if (!editor) return
-    const { name, institution, visibility, portrait, ...profile } = Object.fromEntries(new FormData(editor))
+    const { name, institution, portrait, ...profile } = Object.fromEntries(new FormData(editor))
     const result = { ...p, ...profile, openTo: selectedInterests(), works: selection.works }
     if (image !== undefined) delete result.credit
     render(
       preview({
         name,
         institution,
-        visibility,
         profile: result,
         photo: image === undefined ? me.photo : image,
       }),
@@ -203,12 +176,11 @@ export async function profile() {
     app.dirty = true
     refresh()
   }
-  const save = async ({ name, institution, visibility, portrait, ...profile }) => {
+  const save = async ({ name, institution, portrait, ...profile }) => {
     if (pending) throw Error('Wait for your photograph to load.')
     selection.validate()
     if (
-      visibility === 'public' &&
-      (me.visibility !== 'public' || (profile.contact !== p.contact && profile.contact)) &&
+      profile.contact !== p.contact && profile.contact &&
       !confirm(
         'Publish your profile' +
           (profile.contact ? ' and ' + profile.contact : '') +
@@ -222,21 +194,19 @@ export async function profile() {
       image,
       name,
       institution,
-      visibility,
       profile: { ...profile, openTo: selectedInterests(), works: selection.works },
     })
     app.dirty = false
     await go()
     note('Profile saved.')
   }
-  return html`${heading('My profile', 'Preview your directory entry before saving. Your sign-in email stays private.')}
+  return html`${heading('My profile', 'Everyone can see the details you save in People. Your sign-in email stays private.')}
     <div class="profile-grid">
       <section class="profile-edit" @input=${update}>
         ${form(
           'Save profile',
           html`
           <div class="save-bar"><span data-draft aria-live="polite"></span><button type="submit" class="primary">Save profile</button></div>
-          ${audienceSelect(me.visibility)}
           <h2>Academic details</h2>
           ${text('name', 'Full name', me.name, { max: 120 })}
           ${text('institution', 'Institution', me.institution, { optional: true })}
@@ -267,7 +237,7 @@ export async function profile() {
           <h2>Links & contact</h2>
           ${text('orcid', 'ORCID iD', p.orcid, { optional: true, max: 19, pattern: orcidPattern, hint: '0000-0000-0000-0000' })}
           ${optional('website', 'Personal website', 400, 'url')}${optional('website2', 'Additional link', 400, 'url')}
-          ${email('contact', 'Contact email shown to your selected audience (optional)', p.contact, true)}
+          ${email('contact', 'Public contact email (optional)', p.contact, true)}
         `,
           save,
         )}

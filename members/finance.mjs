@@ -27,7 +27,7 @@ const active = "NOT EXISTS (SELECT 1 FROM finance_entry v WHERE v.kind='void' AN
 
 async function authorize(c, write = false) {
   requireStaff(c)
-  check((c.strong || c.owner) && !c.recovery)
+  check(c.managementLogin)
   if (write) {
     check(c.ownerReady, 'Sign in again to record a transaction.')
     // Serialize the duplicate, remaining-balance and correction checks across tabs.

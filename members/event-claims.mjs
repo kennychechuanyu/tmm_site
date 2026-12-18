@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
-import { action, check, digest, id, missing, name, requireRecent, requireStaff } from './core.mjs'
+import { action, check, digest, id, missing, name, requireVerifiedSession, requireStaff } from './core.mjs'
 import { z } from 'zod'
 import { checkNoClaim, closeClaims } from './profile-claims.mjs'
 
@@ -87,10 +87,10 @@ export const eventClaims = {
     {
       match: id,
       agree: z.literal(true),
-      visibility: z.enum(['private', 'members', 'public']).optional(),
+      visibility: z.literal('public').optional(),
     },
     async (c, d) => {
-      requireRecent(c)
+      requireVerifiedSession(c)
       const { row, preview } = missing(await match(c, true))
       check(row.id === d.match)
       // Consume in this transaction without allowing the web role to edit eligibility.
@@ -106,7 +106,7 @@ export const eventClaims = {
         const linked = await c.one(
           `UPDATE person SET account=$1,visibility=$2,agreed_at=now() WHERE id=$3 AND account IS NULL RETURNING id`,
           c.user.id,
-          preview.status === 'member' ? (d.visibility ?? 'private') : 'private',
+          preview.status === 'member' ? 'public' : 'private',
           person,
         )
         missing(linked)
@@ -132,7 +132,7 @@ export const eventClaims = {
   ),
   attendanceReview: action({ ticket: id, verified: z.literal(true), name }, async (c, d) => {
     requireStaff(c)
-    requireRecent(c)
+    requireVerifiedSession(c)
     const request = missing(
       await c.one(
         `SELECT r.account,p.id AS person,p.name,u.email,a.id AS activity

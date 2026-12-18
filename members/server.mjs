@@ -108,7 +108,7 @@ export function endpoint(config) {
           if (c.user) {
             // Pin the account and re-check the session, roles and membership on each operation.
             const valid = await c.one(
-              `SELECT u.id, s.owner_password AND u."twoFactorEnabled" IS FALSE
+              `SELECT u.id, s.owner_password AND NOT coalesce(u."twoFactorEnabled",false)
                 AND NOT EXISTS (SELECT 1 FROM strong_session WHERE id=s.id) AS password_login
               FROM "user" u JOIN session s ON s."userId"=u.id
               WHERE u.id=$1 AND s.id=$2 AND s."expiresAt">now() AND u."emailVerified" AND u.email=$3
@@ -120,20 +120,20 @@ export function endpoint(config) {
             )
             check(valid, 'Sign in again.', 401)
             c.me = await c.one('SELECT * FROM person WHERE account=$1 FOR UPDATE', c.user.id)
-            if (c.me?.status === 'member' && !c.recovery && (c.strong || valid.password_login)) {
+            c.managementLogin = !c.recovery && (c.strong || valid.password_login)
+            if (c.me?.status === 'member' && c.managementLogin) {
               const grant = await c.one(
                 `SELECT f.owner_account=s."userId" AS owner,
-                  s."createdAt">=f.owner_since AND s."createdAt">now()-interval '15 minutes' AS recent
-                  FROM staff f JOIN session s ON s.id=$2 WHERE f.person=$1
-                  AND ($3::boolean OR (f.owner_account=s."userId" AND s.owner_password
-                    AND f.owner_password_since>=f.owner_since AND s."createdAt">=f.owner_password_since))`,
+                  s."createdAt">=f.owner_since AND
+                  (NOT s.owner_password OR f.owner_password_since IS NULL
+                    OR s."createdAt">=f.owner_password_since) AS after_appointment
+                 FROM staff f JOIN session s ON s.id=$2 WHERE f.person=$1`,
                 c.me.id,
                 c.session.id,
-                c.strong,
               )
               c.staff = !!grant
               c.owner = !!grant?.owner
-              c.ownerReady = c.owner && !!grant.recent
+              c.ownerReady = c.owner && !!grant.after_appointment
             }
           }
           c.audit = (action, target) =>

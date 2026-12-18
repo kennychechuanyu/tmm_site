@@ -15,7 +15,7 @@ import {
   render,
   select,
 } from './ui.js'
-import { audiences as audience, audienceSelect } from './profile.js'
+import { audiences as audience } from './profile.js'
 import roles from '../../members/roles.json'
 
 const normalize = (s) =>
@@ -78,8 +78,7 @@ export function confirmProfile(person, rules) {
       ${form(
         'Request to link this profile',
         html`
-        ${audienceSelect('public')}
-        <p>This choice takes effect after approval. Certificate sharing stays separate.</p>
+        <p>Your profile remains public in People. Your sign-in email and certificates stay private unless you share them.</p>
         ${agree(html`This is my profile. ${rules}`)}
       `,
         (data) => change('requestProfile', { ...data, person: person.id, stamp: person.stamp }, 'claim'),

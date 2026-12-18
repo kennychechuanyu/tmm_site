@@ -57,7 +57,7 @@ export async function prepareInaugural(config, input, apply = false) {
     const owner = await one(
       `SELECT p.id FROM staff f JOIN person p ON f.person=p.id AND p.account=f.owner_account
       JOIN "user" u ON u.id=p.account WHERE p.status='member' AND p.legacy_key='kenny-yu'
-       AND u.email=$1 AND u."emailVerified" AND u."twoFactorEnabled" ${apply ? 'FOR UPDATE OF f,p,u' : ''}`,
+       AND u.email=$1 AND u."emailVerified" ${apply ? 'FOR UPDATE OF f,p,u' : ''}`,
       address.parse(input.ownerEmail),
     )
     check(owner, 'Check the authorizing network owner')

@@ -87,7 +87,7 @@ test('Kenny Yu connects an invitation, controls two records and prints a private
     await button('Sign in').click()
     await page.getByText('Kenny Yu', { exact: true }).first().waitFor()
     const visibility = page.locator('select[name=visibility]')
-    assert.equal(await visibility.inputValue(), 'public')
+    assert.equal(await visibility.count(), 0)
     await field('agree').check()
     await button('Link to my account').click()
     await button('Accept certificate').waitFor()
@@ -115,12 +115,11 @@ test('Kenny Yu connects an invitation, controls two records and prints a private
     }
     await page.setViewportSize({ width: 1360, height: 940 })
     await nav('Profile').click()
-    assert.equal(await visibility.inputValue(), 'public')
+    assert.equal(await visibility.count(), 0)
     assert.equal(await page.locator('[name=languages]').count(), 0)
     const zone = page.locator('select[name=timezone]')
     assert.equal(await zone.inputValue(), '')
     await zone.selectOption('Europe/Brussels')
-    await page.getByRole('button', { name: 'Visitor', exact: true }).click()
     await page
       .locator('.live-preview')
       .getByText(/Europe\/Brussels/)
@@ -143,16 +142,8 @@ test('Kenny Yu connects an invitation, controls two records and prints a private
     await field('looking').fill('Comparing memory models')
     const interests = 'Open to · Discussing papers · Exchanging feedback on drafts · Comparing memory models'
     await preview.getByText(interests, { exact: true }).waitFor()
-    await page.locator('select[name=visibility]').selectOption('members')
-    await button('Member').click()
-    await page
-      .locator('.live-preview')
-      .getByText(/Mathematical psychology/)
-      .waitFor()
-    await button('Visitor').click()
-    await page.getByText('No directory entry').waitFor()
-    assert.equal(await preview.getByText(interests).count(), 0)
-    await button('Member').click()
+    await preview.getByText(/Mathematical psychology/).waitFor()
+    assert.equal(await page.locator('.live-preview .switches').count(), 0)
     await button('Save profile').click()
     await page.getByText('Profile saved.').waitFor()
     assert.equal(await zone.inputValue(), 'Europe/Brussels')
@@ -291,7 +282,8 @@ test('Kenny Yu connects an invitation, controls two records and prints a private
     await other.close()
     await page.goto(c.origin + '/people/')
     await page.locator('.people-grid').waitFor()
-    assert.equal(await page.getByText('Kenny Yu', { exact: true }).count(), 0)
+    assert.equal(await page.getByText('Kenny Yu', { exact: true }).count(), 1)
+    assert.equal(await page.getByText(sampleAddress, { exact: true }).count(), 0)
     assert.deepEqual(errors, [])
   } catch (error) {
     console.error(

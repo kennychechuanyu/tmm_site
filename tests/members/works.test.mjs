@@ -109,13 +109,12 @@ test('Only members can import. Works follow profile visibility and survive older
   assert.ok(!JSON.stringify(await visitor('directory', { publicOnly: true })).includes(work.title))
   save.version++
   save.visibility = 'members'
-  await submit(undefined)
-  await visitor('person', detail, 404)
-  assert.equal((await viewer('person', detail)).person.profile.works.length, 3)
-  save.version++
+  await submit(undefined, 400)
   save.visibility = 'private'
-  await submit([work])
-  await viewer('person', detail, 404)
+  await submit([work], 400)
+  delete save.visibility
+  await submit(undefined)
+  assert.equal((await visitor('person', detail)).person.profile.works.length, 3)
   save.version++
   await submit([])
   assert.deepEqual((await member('state')).me.profile.works, [])
@@ -180,10 +179,7 @@ test('A member imports, reviews, reorders and shares selected works on mobile an
   assert.equal(await rows.count(), 2)
   const preview = page.locator('.live-preview .selected-works')
   assert.equal(await preview.locator('h3').first().textContent(), 'Work 2')
-  await page.locator('[name=visibility]').selectOption('private')
-  await button('Visitor').click()
-  assert.equal(await preview.count(), 0)
-  await page.locator('[name=visibility]').selectOption('public')
+  assert.equal(await page.locator('[name=visibility]').count(), 0)
   await preview.waitFor()
   await button('Save profile').click()
   await page.getByText('Profile saved.').waitFor()

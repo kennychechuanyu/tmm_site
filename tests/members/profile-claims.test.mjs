@@ -49,7 +49,7 @@ const setup = async (t, config) => {
 }
 const choice = async (post, who = name) => {
   const p = (await post('claimOptions')).people.find((p) => p.name === who)
-  return { person: p.id, stamp: p.stamp, visibility: 'private', agree: true }
+  return { person: p.id, stamp: p.stamp, agree: true }
 }
 const action = ({ ticket, revision }, decision = { type: 'approve', verified: true }) => ({
   ticket,
@@ -60,6 +60,8 @@ const answer = ({ ticket, revision }, response = { type: 'withdraw' }) => ({ tic
 
 test('Only the owner can approve a verified profile claim. Other claims, links and old matches close atomically', async (t) => {
   const { c, owner, person, db } = await setup(t)
+  await c.pool.query(`UPDATE staff SET owner_since=now()-interval '5 hours' WHERE owner_account IS NOT NULL`)
+  await c.pool.query(`UPDATE session SET "createdAt"=now()-interval '4 hours'`)
   const other = await account(c, 'another@example.test')
   const post = await account(c, newAddress)
   const old = await account(c, oldAddress)
@@ -124,7 +126,7 @@ test('Only the owner can approve a verified profile claim. Other claims, links a
   await owner('reviewProfile', action(reply), 404)
   const state = await post('state')
   assert.equal(state.me.id, p.id)
-  assert.equal(state.me.visibility, 'private')
+  assert.equal(state.me.visibility, 'public')
   assert.deepEqual(state.me.profile, person.profile)
   assert.equal(state.me.photo, person.photo)
   assert.ok(!state.owner && !state.staff && !state.organizer)
@@ -132,7 +134,7 @@ test('Only the owner can approve a verified profile claim. Other claims, links a
   assert.equal((await other('claimOptions')).previous, 'closed')
   assert.equal((await old('eventMatch')).match, null)
   await old('claim', { code: invitation, agree: true }, 404)
-  await anon('person', { person: p.id, publicOnly: true }, 404)
+  assert.equal((await anon('person', { person: p.id, publicOnly: true })).records.length, 0)
   const records = (await post('records')).records
   assert.equal(records.length, 2)
   assert.ok(records.every((r) => !r.visible && r.state === 'offered'))
@@ -226,7 +228,7 @@ test('Delivery failures preserve decisions and retry only the latest notice for 
   assert.match(c.inbox.at(-1).subject, /profile is connected/)
 })
 
-test('Stale addresses, withdrawn requests and expired owner sessions cannot grant access', async (t) => {
+test('Stale addresses, withdrawn requests and sessions from before appointment cannot grant access', async (t) => {
   const { c, owner, db, person } = await setup(t)
   const post = await account(c, newAddress)
   const old = await account(c, oldAddress)
@@ -374,7 +376,7 @@ test('People and My TMM support search, questions and an owner decision on mobil
   await screen(page, 'claim-search')
   await page.locator('.claim-result').getByText(name).click()
   await page.getByRole('heading', { name: 'Is this your profile?' }).waitFor()
-  await page.locator('[name=visibility]').selectOption('members')
+  assert.equal(await page.locator('[name=visibility]').count(), 0)
   await page.locator('[name=agree]').check()
   await page.evaluate(() => window.scrollTo(0, 0))
   await screen(page, 'claim-confirm')

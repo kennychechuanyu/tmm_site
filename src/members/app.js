@@ -111,17 +111,15 @@ async function overview() {
         <div><dt>Active review links</dt><dd>${limited || 'None'}</dd></div>
       </dl>
       <div class="actions">
-        <a href="#profile" @click=${() => {
-          app.publicPreview = true
-        }}>Preview as a visitor</a>
+        <a href=${'/people/#person/' + me.id}>View in People →</a>
         ${
-          (me.visibility !== 'private' || !!listed || !!limited) &&
+          (!!listed || !!limited) &&
           act(
-            'Hide profile and certificates',
-            'hideAll',
+            'Stop sharing certificates',
+            'hideCertificates',
             { person: me.id },
             'link',
-            'Hide your directory profile and disable all public and temporary verification links? Board posts, past programs and downloaded copies will remain.',
+            'Disable all public and temporary certificate links? Your profile, event programs and downloaded copies will remain.',
           )
         }</div>
       <h2>${mine.length ? 'My next activities' : 'Activities'}</h2>
@@ -228,6 +226,7 @@ app.load = async (proof) => {
     if (verifying || reviewing) render(nothing, frame)
     const state = app.directory || reviewing || verifying ? {} : await api('state')
     if (current !== revision) return
+    if (app.state.view !== state.view) app.enroll = app.newAddress = null
     app.state = state
     clearTimeout(sessionTimer)
     if (state.view) sessionTimer = setTimeout(app.expire, state.expiresIn)
@@ -260,6 +259,10 @@ app.load = async (proof) => {
       app.next = location.hash.slice(1)
       content = login()
     } else if (tab === 'settings') content = settings()
+    else if (tab === 'attendance' && state.me) {
+      tab = 'records'
+      content = await records()
+    }
     else if (tab === 'claim' && state.me?.status === 'member') {
       content = html`${heading('Your profile is connected', state.me.name)}
         <p>Use this account to manage your details and review your contributions.</p>
@@ -296,10 +299,7 @@ app.load = async (proof) => {
       frame,
     )
     loadArt()
-    if (tab === 'profile' && app.publicPreview) {
-      document.querySelector('.switches button:last-child')?.click()
-      app.publicPreview = false
-    }
+
     const previous = tab === 'directory' && app.peopleSearch?.returnTo
     const card = previous && document.getElementById(previous.id)
     if (tab !== 'person' && app.peopleSearch) delete app.peopleSearch.returnTo

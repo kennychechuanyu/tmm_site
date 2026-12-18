@@ -42,14 +42,14 @@ export async function firstCoordinator(config, binding, intent = 'status') {
     if (!account) return { step: 'account' }
     check(!profile.account || profile.account === account.id)
     check(!(await one('SELECT 1 FROM person WHERE account=$1 AND id<>$2', account.id, person)))
-    if (!account.mfa) return { step: 'authenticator' }
-    const fresh = await one(
-      `SELECT 1 FROM session s JOIN strong_session a ON a.id=s.id
-      WHERE s."userId"=$1 AND NOT a.recovery AND s."expiresAt">now()
-      AND s."createdAt">now()-interval '15 minutes' FOR UPDATE OF s`,
+    const signedIn = await one(
+      `SELECT 1 FROM session s LEFT JOIN strong_session a ON a.id=s.id
+      WHERE s."userId"=$1 AND s."expiresAt">now()
+      AND CASE WHEN $2 THEN NOT a.recovery ELSE s.owner_password AND a.id IS NULL END FOR UPDATE OF s`,
       account.id,
+      account.mfa,
     )
-    if (!fresh) return { step: 'login' }
+    if (!signedIn) return { step: 'login' }
     const expected = profile.account ? 'grant' : 'connect'
     if (intent === 'status') return { step: expected }
     check(intent === expected)
@@ -97,17 +97,17 @@ async function run() {
       console.log('此工具只適用於第一位協調人，無法重複授權。')
       return
     }
-    if (['account', 'authenticator', 'login'].includes(step)) {
-      console.log('請先以', address.parse(email), '建立帳號、驗證信箱，在 Settings 開啟兩步驟登入。')
-      console.log('使用密碼和驗證器登入後，15 分鐘內再開啟此工具。')
-      execFileSync('/usr/bin/open', [portal + (step === 'authenticator' ? '#settings' : '')])
+    if (['account', 'login'].includes(step)) {
+      console.log('請先以', address.parse(email), '建立帳號並驗證信箱。')
+      console.log('使用密碼登入後再開啟此工具。')
+      execFileSync('/usr/bin/open', [portal])
       return
     }
     console.log('請核對首場活動 Lead Organizer 的原始資料和信箱', legacy, email)
     if (step === 'connect') {
       if (
         !approve(
-          '確認你本人已使用上方信箱及驗證器登入。開啟一次性連結後，請在網站確認姓名及機構，再按 Connect this record。之後再開啟一次本工具。',
+          '確認你本人已使用上方信箱及密碼登入。開啟一次性連結後，請在網站確認姓名及機構，再按 Connect this record。之後再開啟一次本工具。',
         )
       )
         return
@@ -120,7 +120,7 @@ async function run() {
     if (
       step === 'grant' &&
       approve(
-        '已連結個人檔案。確認授予上方帳號第一位協調人的權限？完成後將登出所有裝置，請以密碼與驗證器重新登入。',
+        '已連結個人檔案。確認授予上方帳號第一位協調人的權限？完成後將登出所有裝置，請以密碼重新登入。',
       )
     ) {
       const result = await action('grant')
@@ -135,6 +135,6 @@ async function run() {
 
 if (process.argv[1] === fileURLToPath(import.meta.url))
   run().catch(() => {
-    console.error('設定未完成。請核對原始名錄、帳號和驗證器登入狀態。請勿分享密碼或驗證碼。')
+    console.error('設定未完成。請核對原始名錄、帳號和登入狀態。請勿分享密碼或驗證碼。')
     process.exitCode = 1
   })

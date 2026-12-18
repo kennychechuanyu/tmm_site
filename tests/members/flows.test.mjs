@@ -99,29 +99,29 @@ test('The inaugural program, verified claims, guests, opt-in records and withdra
   })
   const separate = (await other('state')).me
   assert.notEqual(separate.id, person)
-  assert.equal(separate.visibility, 'private')
+  assert.equal(separate.visibility, 'public')
   assert.equal((await other('records')).records.length, 0)
   assert.equal((await kenny('previewInvite', { code: invitation.code })).name, 'Kenny Yu')
   await kenny('claim', invitation)
   await kenny('claim', invitation, 403)
   const me = (await kenny('state')).me
   assert.equal(me.name, 'Kenny Yu')
-  assert.equal(me.visibility, 'private')
-  await anon('person', { person, publicOnly: false }, 404)
+  assert.equal(me.visibility, 'public')
+  assert.equal((await anon('person', { person, publicOnly: false })).records.length, 0)
   const save = {
     person,
     version: me.profile_version,
     name: me.name,
     institution: me.institution,
     profile,
-    visibility: 'members',
+    visibility: 'public',
   }
   await kenny('saveProfile', { ...save, profile: { ...profile, website: 'javascript:alert(1)' } }, 400)
   await kenny('saveProfile', { ...save, profile: { ...profile, orcid: '0000-0002-1825-0098' } }, 400)
   await kenny('saveProfile', { ...save, profile: { ...profile, openTo: ['invalid'] } }, 400)
   await kenny('saveProfile', { ...save, staff: true }, 400)
   await kenny('saveProfile', save)
-  await anon('person', { person, publicOnly: false }, 404)
+  assert.equal((await anon('person', { person, publicOnly: false })).records.length, 0)
   const view = (await staff('person', { person, publicOnly: false })).person
   assert.equal(view.profile.methods, 'Modelling')
   assert.equal(view.profile.looking, 'Collaborations')
@@ -263,12 +263,11 @@ test('Activity access, concurrent last seat, queue promotion and service authori
   assert.equal((await pending()).length, 1)
   assert.equal(first.event_title, input.title)
   assert.equal(first.applicant, 'Test host')
-  assert.ok(!first.eligible)
-  await staff('grant', { activity, person, expires, ticket: first.id }, 409)
+  assert.equal(first.eligible, true)
   await a('withdrawApplication', { ticket: first.id }, 404)
   await host('withdrawApplication', { ticket: first.id })
   assert.equal((await pending()).length, 0)
-  await enroll(host)
+  assert.equal((await host('state')).enrolled, false)
   await staff('grant', { activity, person, expires, ticket: first.id }, 404)
   await host('applyOrganizer', application)
   const [ticket] = await pending()
@@ -425,7 +424,7 @@ test('Private review links are scoped, replaceable, expiring and revoked on priv
     key,
   )
   await publicView('verify', { record }, 404)
-  await publicView('person', { person: me.id, publicOnly: true }, 404)
+  assert.equal((await publicView('person', { person: me.id, publicOnly: true })).records.length, 0)
   const next = await issue(30)
   await hidden(key)
   await staff('expireLink', { record }, 404)
@@ -451,16 +450,16 @@ test('Private review links are scoped, replaceable, expiring and revoked on priv
     institution: me.institution,
     visibility: 'public',
   })
-  await staff('hideAll', { person: me.id }, 403)
-  await owner('hideAll', { person: me.id })
+  await staff('hideCertificates', { person: me.id }, 403)
+  await owner('hideCertificates', { person: me.id })
   await hidden(after)
   await publicView('verify', { record: rows[1].id }, 404)
-  await publicView('person', { person: me.id, publicOnly: true }, 404)
+  assert.equal((await publicView('person', { person: me.id, publicOnly: true })).records.length, 0)
   await owner(
     'saveProfile',
     {
       person: me.id,
-      version: me.profile_version + 1,
+      version: me.profile_version,
       profile,
       name: me.name,
       institution: me.institution,

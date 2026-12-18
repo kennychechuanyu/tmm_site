@@ -116,7 +116,7 @@ test('Only opted-in recipients can receive updates and they can cancel undeliver
   }
   await post('saveProfile', { ...save, profile: { ...save.profile, timezone: 'Not/A_City' } }, 400)
   await post('saveProfile', { ...save, image: bad }, 400)
-  assert.equal((await post('state')).me.visibility, 'private')
+  assert.equal((await post('state')).me.visibility, 'public')
   const source = await readFile('public/images/people/yu-kenny.jpg')
   await post('saveProfile', { ...save, image: 'data:image/jpeg;base64,' + source.toString('base64') })
   assert.match((await post('state')).me.photo, /^data:image\/webp;base64,/)

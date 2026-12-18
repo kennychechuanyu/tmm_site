@@ -1,6 +1,6 @@
 import { agree, app, area, change, fold, form, html } from './ui.js'
 
-export function attendanceHelp() {
+export function attendanceHelp(expanded = false) {
   const request = app.state.requests.find((r) => r.kind === 'attendance review' && !r.resolved_at)
   if (request)
     return html`<p>Attendance review pending for 15 October 2026. Check Certificates after review.</p>`
@@ -21,7 +21,8 @@ export function attendanceHelp() {
             links.
           </p>
         `,
-        (d) => change('requestAttendance', d, 'settings'),
+        (d) => change('requestAttendance', d, 'attendance'),
       )}`,
+    expanded,
   )
 }

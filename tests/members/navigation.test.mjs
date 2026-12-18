@@ -275,7 +275,7 @@ test('Visitors can find people and return to an activity after joining on mobile
   assert.equal(await field('password').getAttribute('type'), 'password')
   await button('Sign in').click()
   await field('name').fill('Example Reader')
-  assert.equal(await frame.locator('select[name=visibility]').inputValue(), 'public')
+  assert.equal(await frame.locator('select[name=visibility]').count(), 0)
   assert.equal(await frame.locator('[name=languages]').count(), 0)
   await field('agree').check()
   await button('Join TMM').click()

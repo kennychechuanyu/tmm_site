@@ -11,7 +11,7 @@ import {
   missing,
   name,
   requireMember,
-  requireRecent,
+  requireVerifiedSession,
   required,
   requireStaff,
   short,
@@ -25,7 +25,7 @@ import { doiFrom, maxWorks, workKey, workLink } from './work-links.mjs'
 import { checkNoClaim, closeClaims, profileClaimQueue } from './profile-claims.mjs'
 import { activities, ideaKind, interestKind, involvement, roles, teams, volunteerKind } from './open-call.mjs'
 
-const visibility = z.enum(['private', 'members', 'public'])
+const publicListing = z.literal('public').optional()
 const web = z.union([
   z.literal(''),
   z
@@ -231,6 +231,7 @@ export const peopleActions = {
         : undefined,
       strong: c.strong,
       enrolled: !!c.user.twoFactorEnabled,
+      managementLogin: !!c.managementLogin,
       recovery: c.recovery,
       organizer: roles.length > 0,
       requests: await c.all(
@@ -290,7 +291,7 @@ export const peopleActions = {
     return { person, records: await records(c, person.id, true) }
   }),
   join: action(
-    { name, institution: short(180), agree: z.literal(true), visibility: visibility.optional() },
+    { name, institution: short(180), agree: z.literal(true), visibility: publicListing },
     async (c, data) => {
       check(!c.me || ['left', 'guest'].includes(c.me.status))
       if (!c.me) await checkNoClaim(c, c.user.id)
@@ -307,25 +308,21 @@ export const peopleActions = {
       if (!c.me && (await duplicate(c, data.name))) {
         return request(c, 'possible duplicate', data.name + ' · ' + data.institution)
       }
-      // Older pages promised privacy and submitted no audience. New forms send the visible choice.
-      const audience = data.visibility ?? 'private'
       const row = c.me
         ? await c.one(
-            `UPDATE person SET status='member',visibility=$2,agreed_at=now() WHERE id=$1 RETURNING id`,
+            `UPDATE person SET status='member',visibility='public',agreed_at=now() WHERE id=$1 RETURNING id`,
             c.me.id,
-            audience,
           )
         : await c.one(
             `INSERT INTO person(name,institution,account,status,agreed_at,visibility)
-          VALUES ($1,$2,$3,'member',now(),$4) RETURNING id`,
+          VALUES ($1,$2,$3,'member',now(),'public') RETURNING id`,
             data.name,
             data.institution,
             c.user.id,
-            audience,
           )
       await c.one('INSERT INTO membership(person) VALUES ($1)', row.id)
       await c.audit('join', row.id)
-      return { note: 'Welcome to TMM. You can change your directory visibility in Profile.' }
+      return { note: 'Welcome to TMM. Your profile is now listed in People.' }
     },
   ),
   previewInvite: action({ code: inviteCode }, async (c, { code }) => {
@@ -333,9 +330,9 @@ export const peopleActions = {
     return { name, institution, status, visibility }
   }),
   claim: action(
-    { code: inviteCode, agree: z.literal(true), visibility: visibility.optional() },
-    async (c, { code, visibility }) => {
-      requireRecent(c)
+    { code: inviteCode, agree: z.literal(true), visibility: publicListing },
+    async (c, { code }) => {
+      requireVerifiedSession(c)
       const row = await invitation(c, code)
       await c.one('UPDATE invitation SET used=now() WHERE digest=$1', row.digest)
       await c.one('DELETE FROM event_claim WHERE person=$1', row.id)
@@ -344,7 +341,7 @@ export const peopleActions = {
         `UPDATE person SET account=$1,visibility=$3,agreed_at=now() WHERE id=$2`,
         c.user.id,
         row.id,
-        row.status === 'member' ? (visibility ?? 'private') : 'private',
+        row.status === 'member' ? 'public' : 'private',
       )
       await c.one(
         `UPDATE request SET resolved_at=now() WHERE account=$1 AND kind IN ('claim','possible duplicate')`,
@@ -489,19 +486,15 @@ export const peopleActions = {
     )
     return request(c, 'record correction', detail, record)
   }),
-  hideAll: action({ person: id }, async (c, { person }) => {
+  hideCertificates: action({ person: id }, async (c, { person }) => {
     check(c.me?.id === person)
-    await c.one(
-      `UPDATE person SET visibility='private',profile_version=profile_version+1 WHERE id=$1`,
-      person,
-    )
     await c.one(
       'UPDATE recognition SET visible=false,link_digest=NULL,link_expires=NULL WHERE person=$1',
       person,
     )
-    await c.audit('privacy.hide', person)
+    await c.audit('certificates.hide', person)
     return {
-      note: 'Profile hidden. All certificate links are off. Event programs and board posts are unchanged.',
+      note: 'All certificate links are off. Your public profile and event programs are unchanged.',
     }
   }),
   lookupWork: action({ doi: required(600).transform(doiFrom).pipe(z.string().min(1)) }, async (c, data) => {
@@ -517,7 +510,7 @@ export const peopleActions = {
       name,
       institution: short(180),
       profile,
-      visibility,
+      visibility: publicListing,
     },
     async (c, data) => {
       requireMember(c)
@@ -546,11 +539,11 @@ export const peopleActions = {
         data.name,
         data.institution,
         data.profile,
-        data.visibility,
+        c.me.visibility,
         photo,
         data.image !== undefined,
       )
-      await c.audit('profile.' + data.visibility, c.me.id)
+      await c.audit('profile.' + c.me.visibility, c.me.id)
       return { note: 'Profile saved.' }
     },
   ),
@@ -561,7 +554,7 @@ export const peopleActions = {
     return { note: 'Email preference saved.' }
   }),
   export: action({}, async (c) => {
-    requireRecent(c)
+    requireVerifiedSession(c)
     const p = c.me?.id
     return {
       email: c.user.email,
@@ -590,14 +583,14 @@ export const peopleActions = {
     }
   }),
   leave: action({ confirm: z.literal('LEAVE') }, async (c) => {
-    requireRecent(c)
+    requireVerifiedSession(c)
     requireMember(c)
     check(!(await c.one('SELECT 1 FROM staff WHERE person=$1', c.me.id)), 'Arrange a staff handover first.')
     await withdraw(c, c.me.id, 'left')
     return { note: 'Membership ended. Your account and private records remain available.' }
   }),
   close: action({ confirm: z.literal('CLOSE') }, async (c) => {
-    requireRecent(c)
+    requireVerifiedSession(c)
     check(
       !c.me || ['guest', 'left'].includes(c.me.status),
       'End your membership or contact the coordinating team first.',
@@ -624,7 +617,7 @@ export const peopleActions = {
       ),
       requests: await c.all(
         `SELECT r.id,r.kind,r.detail,r.target,r.person,r.created_at,u.email,x.activity,x.role,a.title AS event_title,p.name AS applicant,p.institution,
-          CASE WHEN a.id IS NOT NULL THEN u."twoFactorEnabled" AND p.status='member' AND a.starts>now() AND a.state='open' END AS eligible
+          CASE WHEN a.id IS NOT NULL THEN u."emailVerified" AND p.account=u.id AND p.status='member' AND a.starts>now() AND a.state='open' END AS eligible
         FROM request r LEFT JOIN "user" u ON u.id=r.account
         LEFT JOIN activity a ON a.id=r.target AND r.kind='organizer application'
         LEFT JOIN person p ON p.id=r.person AND (a.id IS NOT NULL OR r.kind IN ($3,$4,$5))
@@ -646,7 +639,7 @@ export const peopleActions = {
     { ticket: id, name, institution: short(180), verified: z.literal(true) },
     async (c, d) => {
       requireStaff(c)
-      requireRecent(c)
+      requireVerifiedSession(c)
       const row = missing(
         await c.one(
           `SELECT r.account FROM request r JOIN "user" u ON u.id=r.account
@@ -659,8 +652,8 @@ export const peopleActions = {
       check(!(await c.one('SELECT id FROM person WHERE account=$1', row.account)))
       await checkNoClaim(c, row.account)
       const person = await c.one(
-        `INSERT INTO person(name,institution,account,status,agreed_at)
-      VALUES($1,$2,$3,'member',now()) RETURNING id`,
+        `INSERT INTO person(name,institution,account,status,agreed_at,visibility)
+      VALUES($1,$2,$3,'member',now(),'public') RETURNING id`,
         d.name,
         d.institution,
         row.account,
@@ -668,16 +661,16 @@ export const peopleActions = {
       await c.one('INSERT INTO membership(person) VALUES ($1)', person.id)
       await c.one('UPDATE request SET resolved_at=now() WHERE id=$1', d.ticket)
       await c.audit('separate profile', person.id)
-      return { note: 'Created a separate private membership.' }
+      return { note: 'Created a separate member profile in People.' }
     },
   ),
   invite: action({ person: id, email: address, verified: z.literal(true) }, async (c, { person, email }) => {
     requireStaff(c)
-    requireRecent(c)
+    requireVerifiedSession(c)
     check(email !== c.user.email)
     if (await c.one(`SELECT 1 FROM person WHERE id=$1 AND status='member'
         AND EXISTS (SELECT 1 FROM staff WHERE owner_account IS NOT NULL)`, person)) {
-      check(c.ownerReady, 'Member profile connections require the network owner with a recent sign-in.')
+      check(c.ownerReady, 'The network owner must sign in after appointment to connect member profiles.')
     }
     await limit(c.db, c.secret, 'invite', email, 3, 86400)
     c.after.push(await makeInvite(c, person, email))
@@ -711,7 +704,7 @@ export const peopleActions = {
   }),
   suspend: action({ person: id }, async (c, { person }) => {
     requireStaff(c)
-    requireRecent(c)
+    requireVerifiedSession(c)
     check(person !== c.me.id && !(await c.one('SELECT 1 FROM staff WHERE person=$1', person)))
     missing(await c.one(`SELECT id FROM person WHERE id=$1 AND status='member' FOR UPDATE`, person))
     await withdraw(c, person, 'suspended')

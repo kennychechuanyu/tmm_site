@@ -9,7 +9,7 @@ import {
   missing,
   name,
   required,
-  requireRecent,
+  requireVerifiedSession,
   requireStaff,
   short,
   token,
@@ -75,7 +75,7 @@ export const recognitionActions = {
   approveOwnRecord: action({ record: id, profileVersion: z.int().nonnegative() }, async (c, d) => {
     requireStaff(c)
     check(c.owner)
-    requireRecent(c)
+    requireVerifiedSession(c)
     check(c.ownerReady, 'Sign out and sign in again to approve this role.')
     check(c.me.profile_version === d.profileVersion, 'Your profile changed. Reload and review your name.', 409)
     // The trigger independently checks this session against the active owner grant.
@@ -118,7 +118,7 @@ export const recognitionActions = {
     { record: id, days: z.union([z.literal(1), z.literal(7), z.literal(30)]) },
     async (c, d) => {
       check(['guest', 'member'].includes(c.me?.status))
-      requireRecent(c)
+      requireVerifiedSession(c)
       const key = token()
       const { link_expires } = missing(
         await c.one(
@@ -217,7 +217,7 @@ export const recognitionActions = {
   }),
   revise: action({ record: id, name, affiliation: short(180), detail: required(600) }, async (c, d) => {
     requireStaff(c)
-    requireRecent(c)
+    requireVerifiedSession(c)
     const row = missing(await c.one('SELECT * FROM recognition WHERE id=$1 FOR UPDATE', d.record))
     check(row.person !== c.me.id)
     check(row.state !== 'revoked' || row.approved_by, 'A discarded draft cannot be reissued.', 409)

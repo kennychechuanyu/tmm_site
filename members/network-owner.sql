@@ -42,11 +42,11 @@ BEGIN
        WHERE f.person=NEW.person AND p.status='member' AND p.name=NEW.issued_name
          AND u."emailVerified" AND (
            (u."twoFactorEnabled" AND NOT m.recovery)
-           OR (u."twoFactorEnabled" IS FALSE AND m.id IS NULL AND s.owner_password
-               AND f.owner_password_since>=f.owner_since AND s."createdAt">=f.owner_password_since)
+           OR (NOT coalesce(u."twoFactorEnabled",false) AND m.id IS NULL AND s.owner_password
+               AND (f.owner_password_since IS NULL OR s."createdAt">=f.owner_password_since))
          )
          AND s.id=current_setting('tmm.approval_session',true)
-         AND s."createdAt">=f.owner_since AND s."createdAt">clock_timestamp()-interval '15 minutes'
+         AND s."createdAt">=f.owner_since
          AND s."expiresAt">clock_timestamp()
      ) THEN
     RAISE EXCEPTION 'Owner verification required' USING ERRCODE='23514';

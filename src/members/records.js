@@ -634,7 +634,7 @@ function sharing(r) {
       </section>
       <section><h3>For your CV or website</h3>
         <p>Publish a stable verification page with your name, role and affiliation. This also adds the certificate to any visible directory entry.</p>
-        ${act('Share publicly', 'share', { record: r.id, visible: true }, 'line', 'Publish your name, role and affiliation even if your profile is private? Any temporary link will end.')}
+        ${act('Share publicly', 'share', { record: r.id, visible: true }, 'line', 'Publish your name, role and affiliation on this certificate? Any temporary link will end.')}
       </section>`
     }
     </details>`
@@ -743,8 +743,7 @@ export function awaitingReview({ pending, needsReviewer, ownerReady }, showActio
       <h3>Review your own service</h3>
       <p>As network owner, you can approve each role yourself or leave it for another coordinator.
         Self-approval is shown on the certificate, service record and verification page.</p>
-      ${!ownerReady && html`<p><strong>Sign out and sign in again.</strong>
-        You can approve your roles within 15 minutes of signing in.</p>`}
+      ${!ownerReady && html`<p><strong>Sign in once after your appointment as network owner to approve your roles.</strong></p>`}
       ${events(pending).map((group) => html`<div class="owner-event">
         <p><a href=${eventUrl(group[0])}>${group[0].title}</a> · ${date(group[0].starts)}</p>
         ${group.map((r) => html`<div class="owner-role">

@@ -88,10 +88,10 @@ export function requireStaff(ctx) {
   requireMember(ctx)
   check(ctx.staff)
 }
-export function requireRecent(ctx) {
+export function requireVerifiedSession(ctx) {
   check(
-    ctx.user && Date.now() - new Date(ctx.session.createdAt).getTime() < 15 * 60 * 1000 && !ctx.recovery,
-    'Please sign out and sign in again before making this change.',
+    ctx.user?.emailVerified && new Date(ctx.session.expiresAt).getTime() > Date.now() && !ctx.recovery,
+    'A recovery session cannot make this change.',
   )
 }
 export function action(fields, handle) {

@@ -76,14 +76,14 @@ async function changeLocalRole(config, reviewer, grant) {
   if (!config.local) throw Error('Local pilot only.')
   await transaction(config.pool, async ({ one }) => {
     const row = await one(
-      `SELECT p.id,p.account,u.email,u."emailVerified" AS verified,u."twoFactorEnabled" AS enrolled FROM person p
+      `SELECT p.id,p.account,u.email,u."emailVerified" AS verified FROM person p
       JOIN "user" u ON p.account=u.id WHERE p.legacy_key=$1 AND p.status='member' FOR UPDATE OF p,u`,
       reviewer ? 'pilot-reviewer' : 'kenny-yu',
     )
     if (!row) throw Error('Complete the local invitation.')
     if (grant) {
-      if (!row.verified || !row.enrolled || row.email !== (reviewer ? reviewerAddress : sampleAddress))
-        throw Error('Enable an authenticator before granting access.')
+      if (!row.verified || row.email !== (reviewer ? reviewerAddress : sampleAddress))
+        throw Error('Verify the account before granting access.')
       await one('INSERT INTO staff(person) VALUES ($1) ON CONFLICT DO NOTHING', row.id)
     } else {
       await one('DELETE FROM staff WHERE person=$1', row.id)
@@ -160,9 +160,9 @@ async function run() {
     invitation ? '開啟下方邀請，用 ' + sampleAddress + ' 建立帳號或登入。' : '用先前的測試帳號登入。',
   )
   console.log(invitation || privateURL)
-  console.log('輸入 backup 建立備份，check 測試還原，staff 為已開啟雙重驗證的 Kenny 測試帳號授予管理權。')
+  console.log('輸入 backup 建立備份，check 測試還原，staff 為已完成認領的 Kenny 測試帳號授予管理權。')
   console.log(
-    '輸入 reviewer 邀請第二個測試者，設定驗證器後用 staff reviewer 授權。remove 或 remove reviewer 可撤權。',
+    '輸入 reviewer 邀請第二個測試者，確認帳號後用 staff reviewer 授權。remove 或 remove reviewer 可撤權。',
   )
   console.log('輸入 stop 結束。重新啟動後資料仍然保留。\n')
   if (process.platform === 'darwin' && process.argv.includes('--open')) {
@@ -181,7 +181,7 @@ async function run() {
     job = job
       .then(fn)
       .catch(() =>
-        console.error('未完成操作。請確認本機資料庫、備份空間與權限。管理權需要先認領檔案、設定驗證器。'),
+        console.error('未完成操作。請確認本機資料庫、備份空間與權限。管理權需要先認領檔案並驗證帳號。'),
       )
   }
   const maintenance = setInterval(

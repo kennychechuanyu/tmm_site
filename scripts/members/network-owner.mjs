@@ -16,7 +16,7 @@ export async function appointOwner(pool, person, email, grant) {
     )
     await one('SELECT pg_advisory_xact_lock(930055)')
     const member = await one(
-      `SELECT p.account, p.status, u.email, u."emailVerified" AND u."twoFactorEnabled" AS eligible,
+      `SELECT p.account, p.status, u.email, u."emailVerified" AS eligible,
        f.owner_account FROM person p JOIN "user" u ON u.id=p.account JOIN staff f ON f.person=p.id
        WHERE p.id=$1 FOR UPDATE OF u,p,f`,
       person,

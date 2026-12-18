@@ -1,6 +1,6 @@
 import { notify, notifyRegistered } from './mail.mjs'
 import { z } from 'zod'
-import { action, check, id, missing, requireMember, requireRecent, required, requireStaff } from './core.mjs'
+import { action, check, id, missing, requireMember, requireVerifiedSession, required, requireStaff } from './core.mjs'
 
 const meetingUrl = z.union([
   z.literal(''),
@@ -25,7 +25,7 @@ const event = async (c, activity) =>
   missing(await c.one('SELECT * FROM activity WHERE id=$1 FOR UPDATE', activity))
 export async function managed(c, activity) {
   requireMember(c)
-  check(c.staff || c.strong)
+  check(c.managementLogin)
   const row = await event(c, activity)
   check(
     c.staff ||
@@ -188,7 +188,7 @@ export const activityActions = {
     { activity: id, person: id, expires: z.iso.datetime(), ticket: id.optional() },
     async (c, d) => {
       requireStaff(c)
-      requireRecent(c)
+      requireVerifiedSession(c)
       const a = await event(c, d.activity)
       const until = new Date(d.expires)
       check(
@@ -202,10 +202,10 @@ export const activityActions = {
       check(
         await c.one(
           `SELECT p.id FROM person p JOIN "user" u ON p.account=u.id WHERE p.id=$1 AND
-      p.status='member' AND u."twoFactorEnabled" FOR UPDATE OF p`,
+      p.status='member' AND u."emailVerified" FOR UPDATE OF p`,
           d.person,
         ),
-        'The organizer must first enable their authenticator.',
+        'Choose an active member with a verified account.',
         409,
       )
       if (d.ticket) {
@@ -286,7 +286,7 @@ export const activityActions = {
       activity,
     )
     const candidates = c.staff
-      ? await c.all(`SELECT p.id,p.name,p.institution,p.status,coalesce(u."twoFactorEnabled",false) AS eligible
+      ? await c.all(`SELECT p.id,p.name,p.institution,p.status,coalesce(u."emailVerified",false) AS eligible
       FROM person p LEFT JOIN "user" u ON u.id=p.account
       WHERE p.status IN ('guest','member') ORDER BY p.name`)
       : null

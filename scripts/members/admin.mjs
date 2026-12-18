@@ -66,13 +66,13 @@ try {
     const person = id.parse(subject)
     await transaction(pool, async ({ one }) => {
       const row = await one(
-        `SELECT p.id,p.account,u."twoFactorEnabled" AS enrolled,u."emailVerified" AS verified,p.status
+        `SELECT p.id,p.account,u."emailVerified" AS verified,p.status
         FROM person p LEFT JOIN "user" u ON p.account=u.id WHERE p.id=$1 FOR UPDATE OF p`,
         person,
       )
       check(row)
       if (command === 'staff-add') {
-        check(row.enrolled && row.verified && row.status === 'member')
+        check(row.verified && row.status === 'member')
         await one('INSERT INTO staff(person) VALUES ($1) ON CONFLICT DO NOTHING', person)
       } else {
         await one('DELETE FROM staff WHERE person=$1', person)
