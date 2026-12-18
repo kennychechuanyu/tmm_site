@@ -31,7 +31,7 @@ function portrait(me) {
   </div>`
 }
 async function overview() {
-  const { me } = app.state
+  const { me, reminder } = app.state
   const [recognition, { events }] = await Promise.all([api('records'), api('calendar')])
   const { records } = recognition
   const offers = records.filter((r) => r.state === 'offered')
@@ -52,7 +52,10 @@ async function overview() {
     </div>
     ${portrait(me)}
   </section>
-  ${app.state.staff && html`<div class="actions"><a href="#queue">Coordination →</a><a href="#finance">Finances →</a></div>`}
+  ${app.state.staff && html`<div class="actions"><a href="#queue">Coordination →</a><a href="#reminders">Team reminders →</a><a href="#finance">Finances →</a></div>`}
+  ${reminder?.due > 0 && html`<a class="attention" href="#reminders">
+    <span>${reminder.title} · Follow up ${date(reminder.followUp)}</span>
+    <b>${reminder.due === 1 ? 'Review reminder' : 'Review ' + reminder.due + ' reminders'} →</b></a>`}
   ${app.state.claimCount > 0 && html`<a class="attention" href="#queue">
     <span>${app.state.claimCount === 1 ? 'One profile claim needs your review.' : app.state.claimCount + ' profile claims need your review.'}</span>
     <b>Review profile claims →</b></a>`}
@@ -146,6 +149,7 @@ const views = {
   manage,
   board,
   queue,
+  reminders: async () => (await import('./reminders.js')).reminders(),
   finance: async () => (await import('./finance.js')).finance(),
   directory,
   organize,
@@ -288,7 +292,7 @@ app.load = async (proof) => {
       if (!Object.hasOwn(views, tab)) tab = 'overview'
       const withId = ['manage', 'activities', 'board', 'organize', 'interest'].includes(tab)
       content = await views[tab](withId ? id : undefined, selected)
-      if (tab === 'finance') tab = 'queue'
+      if (tab === 'finance' || tab === 'reminders') tab = 'queue'
       if (['organize', 'interest'].includes(tab)) tab = 'activities'
     }
     if (current !== revision) return

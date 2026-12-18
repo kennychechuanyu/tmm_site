@@ -45,3 +45,29 @@ export function eventCalendar({ id, title, starts, ends }, pageURL) {
     .map(fold)
     .join('\r\n')
 }
+
+// Only the follow-up goes into a personal calendar. The team notes stay in My TMM.
+export function reminderCalendar({ id, title, followUp, revision }) {
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//TMM Network//Coordination//EN',
+    'BEGIN:VEVENT',
+    'UID:reminder-' + id + '@tmmpsych.org',
+    'SEQUENCE:' + revision,
+    'DTSTAMP:' + stamp(Date.now()),
+    'DTSTART;VALUE=DATE:' + followUp.replaceAll('-', ''),
+    'CLASS:PRIVATE',
+    'TRANSP:TRANSPARENT',
+    'SUMMARY:' + escape('TMM · ' + title),
+    'URL:https://tmmpsych.org/my-tmm/#reminders',
+    'BEGIN:VALARM',
+    'TRIGGER:PT9H',
+    'ACTION:DISPLAY',
+    'DESCRIPTION:Review My TMM reminders',
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+    '',
+  ].map(fold).join('\r\n')
+}

@@ -24,6 +24,7 @@ const tables = [
   'delivery',
   'finance_entry',
   'finance_receipt',
+  'reminder',
 ]
 const transient = [
   'session',
@@ -120,7 +121,8 @@ export async function restoreBackup(config, path) {
   return transaction(config.pool, async (db) => {
     const columns = await schema(db)
     // Older backups have no owner grant. Both fields restore as NULL.
-    const beforeReceipts = columns.filter((c) => c.table_name !== 'finance_receipt')
+    const beforeReminders = columns.filter((c) => c.table_name !== 'reminder')
+    const beforeReceipts = beforeReminders.filter((c) => c.table_name !== 'finance_receipt')
     const beforePassword = beforeReceipts.filter(
       (c) =>
         !(c.table_name === 'staff' && c.column_name === 'owner_password_since') &&
@@ -132,7 +134,7 @@ export async function restoreBackup(config, path) {
       (c) => c.table_name !== 'staff' || !['owner_account', 'owner_since'].includes(c.column_name),
     )
     if (
-      ![columns, beforeReceipts, beforePassword, beforeFinance, beforeClaims, previous].some(
+      ![columns, beforeReminders, beforeReceipts, beforePassword, beforeFinance, beforeClaims, previous].some(
         (shape) => JSON.stringify(data.columns) === JSON.stringify(shape),
       )
     )
@@ -143,7 +145,7 @@ export async function restoreBackup(config, path) {
         throw Error('Restore requires an empty database.')
     }
     for (const table of tables) {
-      if (['finance_entry', 'finance_receipt'].includes(table) && !data.columns.some((c) => c.table_name === table)) continue
+      if (['finance_entry', 'finance_receipt', 'reminder'].includes(table) && !data.columns.some((c) => c.table_name === table)) continue
       if (typeof data.rows[table] !== 'string') throw Error('Missing backup table.')
       await db.one(
         `INSERT INTO tmm."${table}" OVERRIDING SYSTEM VALUE SELECT * FROM jsonb_populate_recordset(NULL::tmm."${table}",$1::jsonb)`,

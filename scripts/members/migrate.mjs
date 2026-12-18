@@ -14,6 +14,11 @@ export async function installFinance(pool) {
   await transaction(pool, ({ db }) => db.query(sql))
 }
 
+export async function installReminders(pool) {
+  const sql = await readFile(new URL('../../members/reminders.sql', import.meta.url), 'utf8')
+  await transaction(pool, ({ db }) => db.query(sql))
+}
+
 export async function migrate(config) {
   const { pool } = config
   await pool.query('CREATE SCHEMA IF NOT EXISTS tmm; REVOKE ALL ON SCHEMA tmm FROM PUBLIC')
@@ -24,6 +29,7 @@ export async function migrate(config) {
   await installOwnerPolicy(pool)
   await installEventClaims(pool)
   await installFinance(pool)
+  await installReminders(pool)
 }
 
 export async function grants(pool) {

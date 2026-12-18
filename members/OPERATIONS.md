@@ -106,3 +106,11 @@ Members can submit an idea at `/my-tmm/#activities/propose` without dates, an or
 Two-step sign-in is optional for every role. We recommend it for anyone with management access. In **My TMM → Settings**, confirm setup with an authenticator code and save the recovery codes offline. Turning it off requires the current password and an authenticator code. Changing this setting ends other sessions and triggers a security notice.
 
 Management requires a verified password session or an authenticator sign-in. Email-only and recovery sessions cannot manage activities, approve claims or access finances. A session lasts at most 24 hours. An owner must sign in after appointment and can act throughout that session. The database checks the appointment and session again for each self-approval. Reapply `members/network-owner.sql` as the schema owner when updating an existing installation.
+
+## Coordination reminders
+
+In **My TMM → Coordination → Team reminders**, a coordinator can set the next follow-up, assign a current coordinator, and optionally record a separate deadline. Mark dates from unconfirmed calls as provisional. An item stays on the team overview from its follow-up date in Brussels until someone reschedules or completes it. Reopen a completed item to continue tracking it. Reassign work after a coordinator leaves.
+
+Only coordinators can read or update reminders. Changes use a revision check and are recorded in the audit log. No messages are sent. Calendar downloads copy the title and follow-up date to a personal calendar and do not sync later edits. Keep credentials, applicant data and sensitive financial details out of reminders.
+
+Apply the reminder table and runtime grants before deploying the matching web service. Include reminders in encrypted backups. Restoring an older snapshot starts with an empty reminder list.

@@ -1971,3 +1971,22 @@ main:has(.profile-view) .directory-title {
 .portal .two-step img { display: block; width: min(100%, 16rem); height: auto; }
 .portal .two-step code { overflow-wrap: anywhere; }
 .portal .two-step pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.portal .reminder-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0 1rem;
+}
+.portal .reminder-fields label {
+  min-width: 0;
+}
+.portal .reminder-due {
+  color: var(--brass);
+}
+.portal .reminder details {
+  padding: 0.4rem 0;
+  border: none;
+}
+.portal .reminder-calendar[open] {
+  flex-basis: 100%;
+}

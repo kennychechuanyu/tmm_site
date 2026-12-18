@@ -13,7 +13,7 @@ TO tmm_web;
 
 GRANT SELECT, INSERT, UPDATE ON
   tmm.person, tmm.membership, tmm.invitation, tmm.activity, tmm.registration, tmm.recognition,
-  tmm.post, tmm.introduction, tmm.request, tmm.throttle
+  tmm.reminder, tmm.post, tmm.introduction, tmm.request, tmm.throttle
 TO tmm_web;
 
 GRANT SELECT, INSERT ON tmm.finance_entry, tmm.finance_receipt, tmm.audit, tmm.strong_session, tmm.delivery TO tmm_web;

@@ -17,6 +17,7 @@ import {
   short,
   token,
 } from './core.mjs'
+import { nextReminder } from './reminders.mjs'
 import { cancelUpcoming } from './activities.mjs'
 import { records } from './recognition.mjs'
 import { recipientKey } from './event-claims.mjs'
@@ -225,6 +226,7 @@ export const peopleActions = {
       me: c.me,
       staff: c.staff,
       owner: c.owner,
+      reminder: c.staff ? await nextReminder(c) : undefined,
       claimCount: c.owner
         ? (await c.one(`SELECT count(*)::int AS n FROM request WHERE account IS NOT NULL
             AND resolved_at IS NULL AND CASE WHEN kind='profile claim' THEN detail::jsonb->>'status' END IN ('pending','replied')`)).n
