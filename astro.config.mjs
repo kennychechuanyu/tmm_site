@@ -4,9 +4,10 @@ import tailwind from "tailwindcss";
 import autoprefixer from "autoprefixer";
 import sitemap from "@astrojs/sitemap";
 import { privatePages } from "./scripts/members/pages.mjs";
+import { siteOrigin } from "./members/domains.mjs";
 
 export default defineConfig({
-  site: "https://tmmpsych.vercel.app",
+  site: siteOrigin(process.env),
   vite: { css: { postcss: { plugins: [tailwind(), autoprefixer()] } } },
   integrations: [privatePages(), sitemap({ filter: (page) => !/\/(thanks|my-tmm|verify)\/?$/.test(page) })],
   redirects: {

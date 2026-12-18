@@ -111,7 +111,7 @@ async function deliverClaimNotice(config, ticket, id) {
   })
   if (!item) return 'skipped'
   const message = messages[item.status]
-  const text = message.text(config.origin + '/my-tmm/') + '\n\nTMM Network'
+  const text = message.text((config.publicOrigin ?? config.origin) + '/my-tmm/') + '\n\nTMM Network'
   const receipt = [ticket, id, item.notice.attempts]
   const guard = `WHERE id=$1 AND ${pending}->>'id'=$2 AND (${pending}->>'attempts')::int=$3`
   try {

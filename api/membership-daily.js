@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { configuration } from '../members/config.mjs'
 import { verifyRuntime } from '../members/core.mjs'
 import { deliverPending } from '../members/mail.mjs'
+import { productionOrigin } from '../members/domains.mjs'
 
 export const config = { maxDuration: 60 }
 
@@ -28,7 +29,7 @@ export default async function daily(req, res) {
   try {
     const deadline = Date.now() + 32000
     live = configuration(process.env)
-    if (req.headers.host !== new URL(live.origin).host) {
+    if (!productionOrigin(live.origin, req.headers.host)) {
       res.statusCode = 403
       return res.end()
     }

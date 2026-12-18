@@ -4,6 +4,7 @@ import Section from "../components/Section.astro";
 import ChapterHeader from "../components/ChapterHeader.astro";
 import ContactForm from "../components/ContactForm.astro";
 import FormHandler from "../components/FormHandler.astro";
+import { contactEmail } from "../utils/contact";
 
 const enabled = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
 const FORMSPREE_ID = "mdaaobwz";
@@ -39,8 +40,8 @@ const FORMSPREE_ID = "mdaaobwz";
             <p class="font-sans text-sm font-semibold text-slate-500 dark:text-slate-400">
               Email
             </p>
-            <a href="mailto:tmm.psych@outlook.com" class="link mt-1 inline-block font-sans text-base">
-              tmm.psych@outlook.com
+            <a href={`mailto:${contactEmail}`} class="link mt-1 inline-block font-sans text-base">
+              {contactEmail}
             </a>
           </div>
         </div>

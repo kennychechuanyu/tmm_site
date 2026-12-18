@@ -81,7 +81,7 @@ const enabled = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
         <p>Certificates start private, even with a public profile. Open <strong>Sharing options</strong> for the role you want to share.</p>
         <p><strong>For a reviewer</strong>, create a link for 24 hours, 7 days or 30 days. Anyone with the link can view that certificate until it expires or you revoke it. Send it with the private PDF.</p>
         <p><strong>For a CV or website</strong>, choose <strong>Share publicly</strong>. This ends any temporary link. Download the PDF again to include a public ID and QR code. You can make the record private again.</p>
-        <p><strong>Checking someone’s claim?</strong> Open {enabled ? <a href="/verify/">Verify a certificate</a> : "the verification page"} or their temporary link. Check that the address is on <strong>tmmpsych.vercel.app</strong>. Compare the recipient, role, activity and dates. Select the original PDF to check the file itself. The PDF stays on your device.</p>
+        <p><strong>Checking someone’s claim?</strong> Open {enabled ? <a href="/verify/">Verify a certificate</a> : "the verification page"} or their temporary link. Check that the address is on <strong>{Astro.site?.hostname}</strong>. {Astro.site?.hostname === "tmmpsych.org" && <>Earlier certificates may link to <strong>tmmpsych.vercel.app</strong>. </>}Compare the recipient, role, activity and dates. Select the original PDF to check the file itself. The PDF stays on your device.</p>
       </div>
     </section>
 

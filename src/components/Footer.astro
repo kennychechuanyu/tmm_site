@@ -2,6 +2,7 @@
 import NetworkMark from "./NetworkMark.astro";
 import SubscribeForm from "./SubscribeForm.astro";
 import { subscribeHref } from "../utils/newsletter";
+import { contactEmail } from "../utils/contact";
 const currentYear = new Date().getFullYear();
 
 const members = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
@@ -61,7 +62,7 @@ const columns = [
       <div class="md:col-span-3">
         <h2 class="footer-heading">Connect</h2>
         <div class="mt-4">
-          <a href="mailto:tmm.psych@outlook.com" class="footer-link">tmm.psych@outlook.com</a>
+          <a href={`mailto:${contactEmail}`} class="footer-link">{contactEmail}</a>
         </div>
         {subscribeHref && (
           <div class="mt-6">

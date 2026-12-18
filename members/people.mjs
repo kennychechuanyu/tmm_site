@@ -140,7 +140,7 @@ export async function makeInvite(c, person, email) {
     c.mail(
       email,
       'Connect your record at TMM',
-      `Open ${c.origin}/my-tmm/#claim=${code} and sign in with this address within 48 hours. You can receive a service certificate without joining TMM. If this invitation is unexpected, please ignore it.`,
+      `Open ${c.publicOrigin ?? c.origin}/my-tmm/#claim=${code} and sign in with this address within 48 hours. You can receive a service certificate without joining TMM. If this invitation is unexpected, please ignore it.`,
     )
 }
 async function invitation(c, code) {

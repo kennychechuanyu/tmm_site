@@ -1,5 +1,6 @@
 import { configuration } from '../members/config.mjs'
 import { endpoint } from '../members/server.mjs'
+import { productionOrigin } from '../members/domains.mjs'
 
 import { verifyRuntime } from '../members/core.mjs'
 
@@ -8,7 +9,18 @@ async function start() {
   const config = configuration(process.env)
   try {
     await verifyRuntime(config.pool)
-    return endpoint(config)
+    const handlers = new Map()
+    return (req, res) => {
+      const origin = productionOrigin(config.origin, req.headers.host)
+      if (!origin || req.headers.origin !== origin) {
+        res.statusCode = 403
+        return res.end()
+      }
+      if (!handlers.has(origin)) {
+        handlers.set(origin, endpoint({ ...config, origin, publicOrigin: config.origin }))
+      }
+      return handlers.get(origin)(req, res)
+    }
   } catch (error) {
     await config.pool.end()
     throw error

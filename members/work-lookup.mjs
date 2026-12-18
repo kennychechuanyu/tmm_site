@@ -2,6 +2,7 @@ import { Cite } from '@citation-js/core'
 import '@citation-js/plugin-csl'
 import { decodeHTML } from 'entities'
 import { MemberError } from './core.mjs'
+import { siteOrigin } from './domains.mjs'
 import { doiFrom, workLink } from './work-links.mjs'
 
 const types = new Map([
@@ -110,7 +111,7 @@ export async function lookupWork(doi, request = fetch) {
     const response = await request('https://api.crossref.org/works/' + encodeURIComponent(doi), {
       redirect: 'error',
       signal: AbortSignal.timeout(6000),
-      headers: { Accept: 'application/json', 'User-Agent': 'TMM/1.0 (https://tmmpsych.vercel.app/contact/)' },
+      headers: { Accept: 'application/json', 'User-Agent': `TMM/1.0 (${siteOrigin(process.env)}/contact/)` },
     })
     if (!response.ok) throw Error('Lookup failed')
     let length = 0

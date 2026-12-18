@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { open, readFile } from 'node:fs/promises'
 import { digest, transaction } from '../../members/core.mjs'
+import { installationId } from '../../members/domains.mjs'
 
 // Restore data only. Schema and privileges always come from reviewed migrations.
 // Credentials for the web service, outstanding challenges and sessions are not portable.
@@ -82,7 +83,7 @@ export async function saveBackup(config, path) {
     return {
       columns,
       rows,
-      origin: config.origin,
+      origin: installationId(config.origin),
       secretId: digest(config.secret, 'backup', 'v1'),
       created: new Date().toISOString(),
     }
@@ -108,7 +109,7 @@ async function readBackup(config, path) {
   const data = JSON.parse(
     Buffer.concat([decipher.update(encrypted.subarray(28)), decipher.final()]).toString(),
   )
-  if (data.origin !== config.origin || data.secretId !== digest(config.secret, 'backup', 'v1'))
+  if (data.origin !== installationId(config.origin) || data.secretId !== digest(config.secret, 'backup', 'v1'))
     throw Error('Check origin and authentication secret.')
   return data
 }

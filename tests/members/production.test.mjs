@@ -9,6 +9,7 @@ import { TLSSocket, createSecureContext } from 'node:tls'
 import { once } from 'node:events'
 import { sandbox } from '../../scripts/members/sandbox.mjs'
 import { token } from '../../members/core.mjs'
+import { installationOrigin, networkOrigin } from '../../members/domains.mjs'
 import { configuration, databaseConfiguration } from '../../members/config.mjs'
 import { preflight, projectDatabase, provision, webEnvironment } from '../../scripts/members/provision.mjs'
 import { password, totp } from './client.mjs'
@@ -144,7 +145,7 @@ test('Fresh installation, encrypted PostgreSQL, STARTTLS mail, activation and th
   })
   const smtp = await mailSink(t, ca, await readFile(tlsFiles.key, 'utf8'))
   const target = '@127.0.0.1:' + pg.port + '/postgres'
-  const origin = 'https://members.example.test'
+  const origin = networkOrigin
   const settings = {
     TMM_ORIGIN: origin,
     TMM_ADMIN_ORIGIN: origin,
@@ -162,6 +163,11 @@ test('Fresh installation, encrypted PostgreSQL, STARTTLS mail, activation and th
   await assert.rejects(provision({ ...settings, TMM_ADMIN_ORIGIN: 'https://wrong.example.test' }))
   await assert.rejects(provision({ ...settings, TMM_DATABASE_CA: undefined }))
   assert.deepEqual(await provision(settings), { imported: true, people: 89, drafts: 28, accounts: 0 })
+  assert.equal(
+    (await provision({ ...settings, TMM_ORIGIN: installationOrigin, TMM_ADMIN_ORIGIN: installationOrigin }))
+      .imported,
+    false,
+  )
   assert.deepEqual(await provision(settings), { imported: false, people: 89, drafts: 28, accounts: 0 })
   await assert.rejects(provision({ ...settings, TMM_SECRET: token() }), /not managed/)
   await assert.rejects(preflight({ ...settings, TMM_SMTP_PASSWORD: 'wrong' }))
@@ -177,7 +183,7 @@ test('Fresh installation, encrypted PostgreSQL, STARTTLS mail, activation and th
     PUBLIC_TMM_MEMBERS: '1',
   })
   let cookie = ''
-  const send = async (action, data = {}, status = 200) => {
+  const send = async (action, data = {}, status = 200, headers = {}) => {
     const req = {
       method: 'POST',
       headers: {
@@ -186,6 +192,7 @@ test('Fresh installation, encrypted PostgreSQL, STARTTLS mail, activation and th
         'x-vercel-forwarded-for': '192.0.2.1',
         'content-type': 'application/json',
         cookie,
+        ...headers,
       },
       body: { action, ...data },
     }
@@ -205,6 +212,12 @@ test('Fresh installation, encrypted PostgreSQL, STARTTLS mail, activation and th
   await send('state', {}, 404)
   process.env.VERCEL_ENV = 'production'
   assert.deepEqual(await send('state'), { local: false })
+  const legacy = { origin: installationOrigin, host: new URL(installationOrigin).host }
+  assert.deepEqual(await send('state', {}, 200, legacy), { local: false })
+  await send('state', {}, 403, { host: legacy.host })
+  await send('state', {}, 403, { origin: installationOrigin })
+  await send('state', {}, 403, { host: 'tmmpsych.org.invalid', origin: 'https://tmmpsych.org.invalid' })
+  await send('state', {}, 403, { 'sec-fetch-site': 'cross-site' })
   const email = 'local-provisioning@example.test'
   await send('start', { email, create: true })
   assert.equal(smtp.messages.length, 1)
@@ -225,7 +238,7 @@ test('Fresh installation, encrypted PostgreSQL, STARTTLS mail, activation and th
   await send('logout')
   assert.equal((await send('state')).email, undefined)
   const { default: maintenance } = await import('../../api/membership-daily.js')
-  const scheduled = async (secret, host = 'members.example.test') => {
+  const scheduled = async (secret, host = new URL(origin).host) => {
     const response = { setHeader() {}, end() {} }
     await maintenance({ method: 'GET', headers: { host, authorization: 'Bearer ' + secret } }, response)
     return response.statusCode
@@ -244,6 +257,7 @@ test('Fresh installation, encrypted PostgreSQL, STARTTLS mail, activation and th
     assert.equal(await countKeys(), 2)
     assert.equal(await scheduled(key), 204)
     assert.equal(await countKeys(), 1)
+    assert.equal(await scheduled(key, legacy.host), 204)
     assert.equal(await scheduled(key), 204)
     assert.equal(smtp.messages.length, 1)
     assert.equal((await runtime.pool.query('SELECT count(*)::int AS n FROM delivery')).rows[0].n, 1)
@@ -411,6 +425,7 @@ test('Production cannot publish a portal with missing mail, privileged settings 
     TMM_SMTP_PASSWORD: token(),
   }
   checkProductionBuild(enabled)
+  checkProductionBuild({ ...enabled, TMM_ORIGIN: networkOrigin })
   for (const key of Object.keys(enabled).filter((k) => k !== 'VERCEL_ENV'))
     assert.throws(() => checkProductionBuild({ ...enabled, [key]: '' }))
   for (const change of [

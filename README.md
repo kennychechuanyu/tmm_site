@@ -1,6 +1,6 @@
 # TMM website
 
-Website of the Theory, Model, Measurement (TMM) Network: https://tmmpsych.vercel.app
+Website of the Theory, Model, Measurement (TMM) Network at [tmmpsych.org](https://tmmpsych.org) and [tmmpsych.vercel.app](https://tmmpsych.vercel.app).
 
 Built with Astro and Tailwind CSS and hosted on Vercel. Pushing to `main` deploys the site.
 

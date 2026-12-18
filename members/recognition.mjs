@@ -111,7 +111,7 @@ export const recognitionActions = {
     const row = missing(
       await c.one(`SELECT ${columns} ${source} WHERE r.id=$1 AND r.state='issued' AND r.visible`, record),
     )
-    const qr = await verificationQr(c.origin, row.id)
+    const qr = await verificationQr(c.publicOrigin ?? c.origin, row.id)
     return { record: row, local: c.local, qr, ...checked(c, row, proof) }
   }),
   issueLink: action(
@@ -132,7 +132,7 @@ export const recognitionActions = {
         ),
       )
       await c.audit('link.create', d.record)
-      return { url: c.origin + '/my-tmm/#review=' + key, expires: link_expires }
+      return { url: (c.publicOrigin ?? c.origin) + '/my-tmm/#review=' + key, expires: link_expires }
     },
   ),
   expireLink: action({ record: id }, async (c, { record }) => {

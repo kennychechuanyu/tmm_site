@@ -4,6 +4,7 @@ import { lstat, mkdir, open, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { token } from '../../members/core.mjs'
+import { installationId } from '../../members/domains.mjs'
 
 const derive = promisify(scrypt)
 const header = Buffer.from('TMM operator keys v1\n')
@@ -35,7 +36,7 @@ export async function operatorKeys({
   if (!dir.isDirectory() || dir.uid !== process.getuid() || (dir.mode & 0o077) !== 0)
     throw Error('Use a private operations directory.')
   const path = join(folder, project + '.tmm-keys')
-  const context = Buffer.concat([header, Buffer.from(project + '\0' + origin)])
+  const context = Buffer.concat([header, Buffer.from(project + '\0' + installationId(origin))])
   if (create) {
     const keys = Object.fromEntries(secrets.map((name) => [name, token()]))
     const salt = randomBytes(16),

@@ -3,12 +3,13 @@ import { join } from 'node:path'
 import { access, readFile, writeFile } from 'node:fs/promises'
 import { operationsFolder } from './keys.mjs'
 import { digest } from '../../members/core.mjs'
+import { installationOrigin } from '../../members/domains.mjs'
 import { webEnvironment } from './provision.mjs'
 
 export const site = {
   scope: 'tmms-projects-74cc4cfa',
   project: 'tmm-site',
-  origin: 'https://tmmpsych.vercel.app',
+  origin: installationOrigin,
 }
 const credentials = join(operationsFolder, '..', 'Vercel')
 const cli = async (args, value) => {

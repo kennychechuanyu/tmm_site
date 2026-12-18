@@ -2,6 +2,12 @@
 
 A default local build has membership disabled. The hosted release uses both production switches. The portal uses the same Astro layout and a same-origin Node function backed by PostgreSQL. All account, profile and record requests go through `api/members.js`. No database or SMTP credentials belong in the static build.
 
+## Public domains
+
+Keep both production aliases on the same project so existing profile links, review links and printed QR codes continue to work. Each host requires its own sign-in. The original installation identifier in `members/domains.mjs` must stay fixed for existing encrypted keys, backups, database ownership checks and PDF signatures.
+
+Deploy support for both hosts before changing DNS. Check HTTPS, the directory, verification and the anonymous portal on each host. Then set production `TMM_ORIGIN` to `https://tmmpsych.org` and rebuild to change canonical links, the sitemap, messages and new certificates. To roll back, restore the previous production origin and rebuild. Keep the same database and secrets. Change `TMM_FROM` to `contact@tmmpsych.org` only after verifying the mailbox and sending domain. Rebuild to publish the new contact address.
+
 ## Run locally
 
 Use Node 22.23.4 or newer and a regular user account. Run from the project root.

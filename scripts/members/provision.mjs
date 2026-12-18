@@ -2,6 +2,7 @@ import { databaseConfiguration } from '../../members/config.mjs'
 import { digest, queries, transaction, verifyRuntime } from '../../members/core.mjs'
 import { grants, migrate } from './migrate.mjs'
 import { seed } from './seed.mjs'
+import { installationId } from '../../members/domains.mjs'
 
 export function projectDatabase(hostname, project, password, role = 'postgres') {
   if (!/^[a-z]{20}$/.test(project) || !password || !['postgres', 'tmm_web'].includes(role))
@@ -43,7 +44,7 @@ export function webEnvironment(settings) {
 }
 
 async function claimSchema(owner) {
-  const marker = 'TMM ' + digest(owner.secret, 'database', owner.origin)
+  const marker = 'TMM ' + digest(owner.secret, 'database', installationId(owner.origin))
   return transaction(owner.pool, async ({ one }) => {
     await one('SELECT pg_advisory_xact_lock(930054)')
     const { schema, existing, comment, owned } =

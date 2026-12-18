@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import QRCode from 'qrcode'
 import { check, digest } from './core.mjs'
+import { installationId } from './domains.mjs'
 
 const hex = z.string().regex(/^[0-9a-f]{64}$/)
 export const fileProof = z.strictObject({ hash: hex, tag: hex }).optional()
@@ -21,7 +22,7 @@ function fileTag(c, row, hash) {
     c.secret,
     'certificate-pdf-v1',
     JSON.stringify([
-      c.origin,
+      installationId(c.origin),
       !!c.local,
       row.id,
       row.activity,
@@ -53,8 +54,9 @@ export function checked(c, row, proof) {
 export async function originalPdf(c, row) {
   const { renderCertificate } = await import('./render-certificate.mjs')
   const placeholder = 'TMM1_' + (row.visible ? row.id : 'private') + '_' + '0'.repeat(64)
-  const qr = row.visible ? await verificationQr(c.origin, row.id) : null
-  const pdf = await renderCertificate(row, c.origin, c.local, placeholder, qr)
+  const origin = c.publicOrigin ?? c.origin
+  const qr = row.visible ? await verificationQr(origin, row.id) : null
+  const pdf = await renderCertificate(row, origin, c.local, placeholder, qr)
   const offset = pdf.indexOf(placeholder)
   check(
     offset >= 0 && offset === pdf.lastIndexOf(placeholder) && pdf.length <= 2_000_000,

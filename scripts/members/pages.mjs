@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
+import { publicOrigins } from '../../members/domains.mjs'
 
 // Protect the public directory from a partial rollout. No server credentials are copied into page markup.
 export function checkProductionBuild(env) {
@@ -22,7 +23,7 @@ export function checkProductionBuild(env) {
     required.some((key) => !env[key]?.trim()) ||
     env.TMM_OWNER_URL ||
     env.TMM_BACKUP_KEY ||
-    env.TMM_ORIGIN !== 'https://tmmpsych.vercel.app' ||
+    !publicOrigins.includes(env.TMM_ORIGIN) ||
     !/^postgres(?:ql)?:\/\/tmm_web(?:\.[a-z]{20})?:/.test(env.TMM_DATABASE_URL) ||
     env.TMM_SECRET.length < 43 ||
     env.CRON_SECRET.length < 43 ||
