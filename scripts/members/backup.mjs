@@ -22,6 +22,7 @@ const tables = [
   'request',
   'audit',
   'delivery',
+  'finance_entry',
 ]
 const transient = [
   'session',
@@ -118,11 +119,12 @@ export async function restoreBackup(config, path) {
   return transaction(config.pool, async (db) => {
     const columns = await schema(db)
     // Older backups have no owner grant. Both fields restore as NULL.
-    const beforeClaims = columns.filter((c) => c.table_name !== 'event_claim')
+    const beforeFinance = columns.filter((c) => c.table_name !== 'finance_entry')
+    const beforeClaims = beforeFinance.filter((c) => c.table_name !== 'event_claim')
     const previous = beforeClaims.filter(
       (c) => c.table_name !== 'staff' || !['owner_account', 'owner_since'].includes(c.column_name),
     )
-    if (![columns, beforeClaims, previous].some((shape) => JSON.stringify(data.columns) === JSON.stringify(shape)))
+    if (![columns, beforeFinance, beforeClaims, previous].some((shape) => JSON.stringify(data.columns) === JSON.stringify(shape)))
       throw Error('Backup schema mismatch.')
     for (const table of [...tables, ...transient]) {
       await db.one(`LOCK TABLE tmm."${table}" IN ACCESS EXCLUSIVE MODE NOWAIT`)
@@ -130,6 +132,8 @@ export async function restoreBackup(config, path) {
         throw Error('Restore requires an empty database.')
     }
     for (const table of tables) {
+      if (table === 'finance_entry' && !data.columns.some((c) => c.table_name === table)) continue
+      if (typeof data.rows[table] !== 'string') throw Error('Missing backup table.')
       await db.one(
         `INSERT INTO tmm."${table}" OVERRIDING SYSTEM VALUE SELECT * FROM jsonb_populate_recordset(NULL::tmm."${table}",$1::jsonb)`,
         data.rows[table],

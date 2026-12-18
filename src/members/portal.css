@@ -1952,3 +1952,18 @@ main:has(.profile-view) .directory-title {
     margin: 0.4rem 0 0;
   }
 }
+
+.portal .finance-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  border-block: 1px solid var(--line);
+  padding-block: 1.15rem;
+  gap: 1rem;
+}
+.portal .finance-summary dt { font-size: .96rem; color: var(--muted); }
+.portal .finance-summary dd { margin: .15rem 0 0; font-size: 1.45rem; }
+.portal .finance-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem 1rem; }
+.portal .finance-line h3 { flex: 1 1 16rem; }
+.portal .finance { font-variant-numeric: tabular-nums; }
+.portal .finance form { max-width: 39rem; }
+.portal .finance input[type="file"] { max-width: 100%; }

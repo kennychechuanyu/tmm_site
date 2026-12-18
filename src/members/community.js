@@ -134,6 +134,7 @@ export async function queue() {
   const { requests: all, people, log } = queue
   const requests = all.filter((r) => !callFor(r) && r.kind !== ideaKind)
   return html`${heading('Coordination', 'Review requests and manage access to TMM.', 'Restricted')}
+    <div class="actions"><a href="#finance">Finances and reimbursements →</a></div>
     ${reviewProfiles(queue)}
     ${fold(
       'Invite someone to connect a record',

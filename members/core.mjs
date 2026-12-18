@@ -124,6 +124,10 @@ export async function verifyRuntime(pool) {
     AND (SELECT count(*) FROM information_schema.columns WHERE table_schema='tmm' AND table_name='staff'
          AND column_name IN ('owner_account','owner_since'))=2
     AND NOT has_table_privilege('tmm.audit','UPDATE,DELETE,TRUNCATE')
+    AND has_table_privilege('tmm.finance_entry','SELECT')
+    AND has_table_privilege('tmm.finance_entry','INSERT')
+    AND NOT has_table_privilege('tmm.finance_entry','UPDATE,DELETE,TRUNCATE')
+    AND NOT has_any_column_privilege('tmm.finance_entry','UPDATE')
     AND has_table_privilege('tmm.person','SELECT')
     AND has_table_privilege('tmm.recognition','UPDATE')
     AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='tmm' AND table_name='activity' AND column_name='meeting_url')

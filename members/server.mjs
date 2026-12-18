@@ -7,8 +7,10 @@ import { communityActions } from './community.mjs'
 import { recognitionActions } from './recognition.mjs'
 import { eventClaims } from './event-claims.mjs'
 import { profileClaims } from './profile-claims.mjs'
+import { financeActions } from './finance.mjs'
 
 const actions = {
+  ...financeActions,
   ...authActions,
   ...peopleActions,
   ...activityActions,

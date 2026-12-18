@@ -52,6 +52,7 @@ async function overview() {
     </div>
     ${portrait(me)}
   </section>
+  ${app.state.staff && html`<div class="actions"><a href="#queue">Coordination →</a><a href="#finance">Finances →</a></div>`}
   ${app.state.claimCount > 0 && html`<a class="attention" href="#queue">
     <span>${app.state.claimCount === 1 ? 'One profile claim needs your review.' : app.state.claimCount + ' profile claims need your review.'}</span>
     <b>Review profile claims →</b></a>`}
@@ -147,6 +148,7 @@ const views = {
   manage,
   board,
   queue,
+  finance: async () => (await import('./finance.js')).finance(),
   directory,
   organize,
   interest,
@@ -283,6 +285,7 @@ app.load = async (proof) => {
       if (!Object.hasOwn(views, tab)) tab = 'overview'
       const withId = ['manage', 'activities', 'board', 'organize', 'interest'].includes(tab)
       content = await views[tab](withId ? id : undefined, selected)
+      if (tab === 'finance') tab = 'queue'
       if (['organize', 'interest'].includes(tab)) tab = 'activities'
     }
     if (current !== revision) return

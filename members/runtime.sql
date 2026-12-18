@@ -16,7 +16,7 @@ GRANT SELECT, INSERT, UPDATE ON
   tmm.post, tmm.introduction, tmm.request, tmm.throttle
 TO tmm_web;
 
-GRANT SELECT, INSERT ON tmm.audit, tmm.strong_session, tmm.delivery TO tmm_web;
+GRANT SELECT, INSERT ON tmm.finance_entry, tmm.audit, tmm.strong_session, tmm.delivery TO tmm_web;
 GRANT USAGE ON SEQUENCE tmm.audit_id_seq TO tmm_web;
 GRANT SELECT, DELETE ON tmm.staff, tmm.event_claim TO tmm_web;
 COMMIT;
