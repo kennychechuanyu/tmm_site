@@ -28,13 +28,13 @@ const reference =
 const work = asWork(metadata, doi)
 const profile = {
   position: '',
-  group: '',
+  group: 'Data science',
   bio: '',
   website: '',
   website2: '',
   orcid: '',
   contact: '',
-  interests: '',
+  interests: 'Memory',
   methods: '',
   looking: '',
   timezone: '',
@@ -94,7 +94,7 @@ test('Only members can import. Works follow profile visibility and survive older
   const person = (await member('state')).me.id
   const viewer = await account(c, 'viewer@example.test')
   await viewer('join', { institution: '', name: 'Another Researcher', agree: true })
-  const save = { name: 'Test Researcher', institution: '', visibility: 'public', person, version: 0 }
+  const save = { name: 'Test Researcher', institution: 'Independent', visibility: 'public', person, version: 0 }
   const submit = (works, status = 200) =>
     member('saveProfile', { ...save, profile: { ...profile, works } }, status)
   const copies = Array.from({ length: 4 }, (_, i) => ({ ...work, url: 'https://example.test/work/' + i }))
@@ -149,6 +149,9 @@ test('A member imports, reviews, reorders and shares selected works on mobile an
   await page.locator('input[name=email]').fill(email)
   await page.locator('input[name=password]').fill(password)
   await button('Sign in').click()
+  await button('Use “Independent”').click()
+  await page.locator('[name=group]').fill(profile.group)
+  await page.locator('[name=interests]').fill(profile.interests)
   const editor = page.locator('.work-editor')
   const rows = editor.locator('.work-entry')
   const field = editor.getByLabel('DOI or DOI link')

@@ -1,6 +1,6 @@
 import { html, app, api, heading, frame, render, nothing, note } from './ui.js'
 import { login, connect, settings, privacy } from './account.js'
-import { profile } from './profile.js'
+import { profile, profileReminder } from './profile.js'
 import {
   records,
   directory,
@@ -89,7 +89,7 @@ app.load = async (proof) => {
     const listTop = frame.querySelector('.review-list')?.scrollTop || 0
     const state = app.directory || reviewing || verifying ? {} : await api('state')
     if (current !== revision) return
-    if (app.state.view !== state.view) app.lastReview = app.enroll = app.newAddress = null
+    if (app.state.view !== state.view) app.lastReview = app.enroll = app.newAddress = app.reviewLater = null
     app.state = state
     clearTimeout(sessionTimer)
     if (state.view) sessionTimer = setTimeout(app.expire, state.expiresIn)
@@ -128,8 +128,8 @@ app.load = async (proof) => {
     }
     else if (tab === 'claim' && state.me?.status === 'member') {
       content = html`${heading('Your profile is connected', state.me.name)}
-        <p>Use this account to manage your details and review your contributions.</p>
-        <div class="actions"><a href="#profile">Edit your profile →</a><a href="#records">View certificates →</a></div>
+        ${profileReminder(true) || html`<a href="#profile">Edit your profile →</a>`}
+        <p><a href="#records">View certificates →</a></p>
         <p>Need help with another record? <a href="#settings">Request a review in Settings</a>.</p>`
     }
     else if (!state.me) {

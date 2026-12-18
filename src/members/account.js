@@ -203,17 +203,19 @@ function afterJoin() {
   const target = location.hash.slice(1)
   if (activities.some((a) => target === 'organize/' + a.slug || target === 'interest/' + a.slug))
     return target
-  return /^(?:activities(?:\/(?:propose|schedule|[0-9a-f-]{36}))?|board(?:\/(?:post|introductions))?|directory|records)$/.test(
+  return /^(?:activities(?:\/(?:propose|schedule|[0-9a-f-]{36}))?|board(?:\/(?:post|introductions))?|directory|records|profile)$/.test(
     target,
   )
     ? target
-    : 'profile'
+    : 'overview'
 }
 const joinForm = (me) =>
   form(
     'Join TMM',
     html`
-  ${me ? html`<p>Join as ${me.name}. Your existing records will stay connected.</p>` : html`${text('name', 'Full name', '', { max: 120 })}${text('institution', 'Institution (optional)', '', { optional: true })}`}
+  ${me ? html`<p>Join as ${me.name}. Your existing records will stay connected.</p>` : html`${text('name', 'Full name', '', { max: 120 })}
+    ${text('institution', 'Institution or organization (you can add this later)', '', { optional: true, hint: 'University, employer or Independent' })}`}
+  <p>To complete your profile after joining, add your affiliation, department or field, and research interests. Independent members and practitioners are welcome.</p>
   <p>Joining lists your name, affiliation and profile details publicly in <a href="/people/">People</a>. Your sign-in email and certificates stay private unless you share them.</p>
   ${me?.status === 'left' && html`<p>Rejoining will also republish your saved profile details, including any public contact email and photo.</p>`}
   ${agree(rules)}`,

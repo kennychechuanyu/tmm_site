@@ -101,19 +101,27 @@ test('Only opted-in recipients can receive updates and they can cancel undeliver
     visibility: 'public',
     profile: {
       position: '',
-      group: '',
+      group: 'Assessment team',
       bio: '',
       website: '',
       website2: '',
       orcid: '',
       contact: '',
-      interests: '',
+      interests: 'Educational measurement',
       methods: '',
       looking: '',
       languages: '',
       timezone: '',
     },
   }
+  assert.equal((await post('state')).profileGuide, 'new')
+  for (const blank of ['', '   ']) {
+    for (const field of ['name', 'institution'])
+      await post('saveProfile', { ...save, [field]: blank }, 400)
+    for (const field of ['group', 'interests'])
+      await post('saveProfile', { ...save, profile: { ...save.profile, [field]: blank } }, 400)
+  }
+  assert.equal((await post('state')).profileGuide, 'new')
   await post('saveProfile', { ...save, profile: { ...save.profile, timezone: 'Not/A_City' } }, 400)
   await post('saveProfile', { ...save, image: bad }, 400)
   assert.equal((await post('state')).me.visibility, 'public')
@@ -121,6 +129,7 @@ test('Only opted-in recipients can receive updates and they can cancel undeliver
   await post('saveProfile', { ...save, image: 'data:image/jpeg;base64,' + source.toString('base64') })
   assert.match((await post('state')).me.photo, /^data:image\/webp;base64,/)
   await post('saveProfile', { ...save, version: 1, image: '' })
+  assert.equal((await post('state')).profileGuide, undefined)
   assert.equal((await post('state')).me.photo, null)
 })
 test('Hosted request contract checks HTTPS origin, proxy IP, session cookies and disabled access', async (t) => {

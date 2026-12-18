@@ -58,7 +58,7 @@ export const selectedWork = z.strictObject({
 })
 const profile = z.strictObject({
   position: short(120),
-  group: short(160),
+  group: required(160),
   bio: short(2400),
   works: z.array(selectedWork).max(maxWorks)
     .refine((works) => new Set(works.map((work) => workKey(work.url))).size === works.length)
@@ -67,7 +67,7 @@ const profile = z.strictObject({
   website2: web,
   orcid,
   contact: z.union([z.literal(''), address]),
-  interests: short(360),
+  interests: required(360),
   methods: short(360).optional(),
   openTo: z.array(z.enum(Object.keys(openToOptions))).max(Object.keys(openToOptions).length).optional(),
   looking: short(360),
@@ -211,6 +211,23 @@ async function withdraw(c, person, status) {
 const listed = "status='member' AND (visibility='public' OR ($1 AND visibility='members'))"
 const includeMembers = (c, publicOnly) => !publicOnly && c.me?.status === 'member'
 
+// A manual connection also increments profile_version. Only a subsequent save
+// confirms the details, even when the imported profile already has all four fields.
+async function profileGuide(c) {
+  const p = c.me
+  if (p?.status !== 'member') return
+  const last = await c.one(
+    `SELECT action FROM audit WHERE target=$1 AND action IN
+      ('join','separate profile','claim','event.connect','profile.connect',
+       'profile.public','profile.members','profile.private')
+     ORDER BY id DESC LIMIT 1`,
+    p.id,
+  )
+  if (['claim', 'event.connect', 'profile.connect'].includes(last?.action)) return 'linked'
+  if (['join', 'separate profile'].includes(last?.action)) return 'new'
+  if (![p.name, p.institution, p.profile.group, p.profile.interests].every((v) => v?.trim())) return 'update'
+}
+
 export const peopleActions = {
   sessionStatus: action({}, async (c) => ({ status: c.me?.status, staff: c.staff, owner: c.owner })),
   state: action({}, async (c) => {
@@ -227,6 +244,7 @@ export const peopleActions = {
       view: c.view,
       expiresIn: Math.max(0, new Date(c.session.expiresAt).getTime() - Date.now()),
       me: c.me,
+      profileGuide: await profileGuide(c),
       staff: c.staff,
       owner: c.owner,
       reminder: c.staff ? await nextReminder(c) : undefined,
@@ -334,7 +352,7 @@ export const peopleActions = {
           )
       await c.one('INSERT INTO membership(person) VALUES ($1)', row.id)
       await c.audit('join', row.id)
-      return { note: 'Welcome to TMM. Your profile is now listed in People.' }
+      return { note: 'Your profile is now listed in People.' }
     },
   ),
   previewInvite: action({ code: inviteCode }, async (c, { code }) => {
@@ -525,7 +543,7 @@ export const peopleActions = {
       version: z.int().nonnegative(),
       image: z.string().max(800000).optional(),
       name,
-      institution: short(180),
+      institution: required(180),
       profile,
       visibility: publicListing,
     },

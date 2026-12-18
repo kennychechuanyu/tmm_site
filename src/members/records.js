@@ -1,7 +1,7 @@
 import { ref } from 'lit-html/directives/ref.js'
 import { keyed } from 'lit-html/directives/keyed.js'
 import { directoryPhoto, watchPortraits } from './portraits.js'
-import { profileDetails, profileFields } from './profile.js'
+import { profileDetails, profileFields, profileReminder } from './profile.js'
 import { reviewStatus } from './verification.js'
 import { attendanceHelp } from './attendance.js'
 import roles from '../../members/roles.json'
@@ -788,6 +788,7 @@ export async function records() {
       ${heading('Certificates', html`Download proof of academic service or participation. <a href="/community/recognition/#downloads">Guide to badges and downloads →</a>`)}
       ${active.some((r) => r.state === 'issued') && html`<a href="#statement" class="line">Prepare service record →</a>`}
     </div>
+    ${app.state.profileGuide === 'linked' && profileReminder()}
     ${awaitingReview(recognition, true)}
     ${
       active.length

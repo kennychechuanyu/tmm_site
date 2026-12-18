@@ -9,7 +9,7 @@ const messages = {
       home,
     ) => `Your profile is now linked to your My TMM account. Your existing contributions are still there.
 
-Sign in to review or edit your profile.
+Please check your public profile in People. Confirm your name, institution or organization, department or field, and research interests. If you work independently, enter “Independent” for your affiliation. Choose Save profile when you’re done.
 ${home}#profile
 
 You can also review your contributions and download any available certificates.

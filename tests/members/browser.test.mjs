@@ -5,7 +5,64 @@ import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { serve } from '../../scripts/members/http.mjs'
 import { sample, sampleAddress } from '../../scripts/members/sample.mjs'
-import { code, password } from './client.mjs'
+import { account, client, code, password } from './client.mjs'
+
+test('A new member can defer review and complete an independent profile with just four fields', async (t) => {
+  const c = await serve({ dist: '.members-dist' })
+  t.after(() => c.stop())
+  const address = 'independent@example.test'
+  await account(c, address)
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 360, height: 800 } })
+  page.setDefaultTimeout(6000)
+  await page.route('**/*', (r) => new URL(r.request().url()).origin === c.origin ? r.continue() : r.abort())
+  const button = (name) => page.getByRole('button', { name, exact: true }).first()
+  const input = (key) => page.locator('input[name="' + key + '"]').first()
+  const review = page.getByRole('link', { name: 'Review my profile' })
+  const signIn = async () => {
+    await input('email').fill(address)
+    await input('password').fill(password)
+    await button('Sign in').click()
+  }
+  await page.goto(c.origin + '/my-tmm/')
+  await signIn()
+  await input('name').fill('Example Consultant')
+  await input('agree').check()
+  await button('Join TMM').click()
+  await review.waitFor()
+  await button('Do this later').click()
+  await page.getByText('You can finish this later under Profile.').waitFor()
+  assert.equal(await review.count(), 0)
+  await button('Sign out').click()
+  await signIn()
+  await review.click()
+  await page.getByRole('heading', { name: 'Required details' }).waitFor()
+  assert.deepEqual(await page.locator('.profile-edit :required').evaluateAll((fields) =>
+    fields.map((el) => el.name)), ['name', 'institution', 'group', 'interests'])
+  assert.equal(await input('name').inputValue(), 'Example Consultant')
+  await button('Save profile').click()
+  assert.equal(await page.evaluate(() => document.activeElement.name), 'institution')
+  await button('Use “Independent”').click()
+  assert.equal(await input('institution').inputValue(), 'Independent')
+  await input('group').fill('  ')
+  await input('interests').fill('Assessment in schools')
+  await button('Save profile').click()
+  assert.equal(await page.evaluate(() => document.activeElement.name), 'group')
+  await input('group').fill('Educational consulting')
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+  await button('Save profile').click()
+  await page.getByText('Profile saved.').waitFor()
+  await page.locator('.workspace-nav a[href="#overview"]').click()
+  await page.getByText('Edit profile', { exact: true }).waitFor()
+  assert.equal(await review.count(), 0)
+  const { people } = await client(c)('directory', { publicOnly: true })
+  const row = people.find((p) => p.name === 'Example Consultant')
+  assert.equal(row.institution, 'Independent')
+  assert.equal(row.group, 'Educational consulting')
+  assert.equal(row.interests, 'Assessment in schools')
+  assert.ok(!JSON.stringify(row).includes(address))
+})
 
 test('Kenny Yu connects an invitation, controls two records and prints a private certificate', async (t) => {
   const c = await serve({ dist: '.members-dist', debug: true })

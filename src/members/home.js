@@ -1,6 +1,7 @@
 import { html, app, api, date } from './ui.js'
 import { roles, events as groupEvents, badge, status, awaitingReview } from './records.js'
 import { calendarButton, meetingButton } from './events.js'
+import { profileReminder } from './profile.js'
 import { callFor, ideaKind, interestKind } from '../../members/open-call.mjs'
 
 const section = (title, body) => html`<section><h2>${title}</h2>${body}</section>`
@@ -49,7 +50,8 @@ export async function overview() {
       (r.decision || !r.resolved_at) &&
       (r.kind === ideaKind || callFor(r) || r.kind === 'organizer application'),
   )
-  const fresh = !me.profile.interests && !issued.length && !offers.length && !next && !applications.length
+  const reminderView = profileReminder()
+  const fresh = !!reminderView && !issued.length && !offers.length && !next && !applications.length
   const review = offers[0]
   const latest = issued[0]
   const sub = live
@@ -60,24 +62,15 @@ export async function overview() {
         ? 'You have an introduction to review.'
         : next
           ? 'Your next session is on ' + fullDate(next.starts, { day: 'numeric', month: 'long' }) + '.'
-          : fresh && me.visibility === 'public'
-            ? 'Your profile is listed in People.'
-            : me.institution
+          : me.institution
   return html`<section class="workspace-title">
     <p class="eyebrow">My TMM</p><h1>${me.name}</h1>${sub && html`<p>${sub}</p>`}
   </section>
   <div class="workspace-grid">
     <div>
       ${live && section('In progress', session(next))}
-      ${
-        fresh &&
-        section(
-          'Start here',
-          html`
-        ${line('Add your research interests', 'Help members find you in People.', html`<a class="primary" href="#profile">Edit profile</a>`)}
-        ${line('Explore open calls', 'Apply to organize or request a registration notice.', html`<a href="/activities/">View calls →</a>`)}`,
-        )
-      }
+      ${reminderView}
+      ${fresh && section('Get started', line('Explore open calls', 'Apply to organize or request a registration notice.', html`<a href="/activities/">View calls →</a>`))}
       ${
         review &&
         section(
@@ -159,7 +152,7 @@ export async function overview() {
           <p>${[me.name, me.institution].filter(Boolean).join(' · ')}</p>
         </div>
         <small>${me.visibility === 'public' ? 'Listed in People' : 'Directory access limited'} · Sign-in email private</small>
-        <div class="actions">${!fresh && html`<a href="#profile">Edit profile</a>`}${
+        <div class="actions">${!reminderView && html`<a href="#profile">Edit profile</a>`}${
           me.visibility === 'public' && html`<a href=${'/people/#person/' + me.id}>Public view ↗</a>`
         }</div>`,
       )}

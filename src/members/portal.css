@@ -862,6 +862,30 @@
 .portal .profile-edit form {
   margin: 0;
 }
+.portal .profile-reminder {
+  margin: 0 0 2rem;
+  padding: 1.2rem 0;
+  border-block: 1px solid var(--line);
+}
+.portal .profile-reminder h2, .portal .profile-edit .save-bar + h2 {
+  margin-top: 0;
+}
+.portal .profile-reminder p {max-width: 72ch}
+.portal .profile-edit label small {
+  display: block;
+  margin: .15rem 0 .45rem;
+  font-weight: 400;
+}
+.portal .profile-edit h2 small {
+  font: 400 1rem/1.4 'Source Sans 3', sans-serif;
+  letter-spacing: normal;
+}
+.portal .profile-edit .field-help, .portal .profile-edit [data-remove-photo] {
+  font-size: .96rem;
+  color: var(--muted);
+  margin: -.7rem 0 1rem;
+}
+.portal .field-help button {font-size: inherit}
 .portal .save-bar {
   position: sticky;
   top: var(--mast-height);
@@ -879,7 +903,7 @@
   font-size: 0.96rem;
   color: var(--brass);
 }
-.portal .profile-edit input {
+.portal .profile-edit :is(input,textarea,select) {
   scroll-margin-top: 10rem;
 }
 .portal .open-to {
@@ -1007,7 +1031,7 @@
 .portal .work-editor > label {
   margin-top: 0.95rem;
 }
-.portal .work-editor small {
+.portal .work-editor > small {
   display: block;
   margin-block: 0.6rem;
 }
@@ -1043,7 +1067,6 @@
   .portal .live-preview {
     position: static;
     max-height: none;
-    order: -1;
   }
   .portal .profile-grid {
     display: flex;

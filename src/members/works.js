@@ -158,7 +158,7 @@ export function workEditor(initial = [], changed) {
   }
   const label = (work, index) => (index + 1) + '. ' + (work.title.trim() || 'New work')
   const content = () => html`
-    <h2>Selected works</h2>
+    <h2>Selected works <small>(optional)</small></h2>
     <p>Choose up to three of your own works. Anyone who can see your profile can open these works and copy their APA references.</p>
     ${repeat(works, (work) => work, row)}
     ${works.length < maxWorks ? html`

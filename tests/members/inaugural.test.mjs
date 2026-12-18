@@ -77,6 +77,7 @@ test('Programme approval checks every role, preserves previous issues and never 
   await post('connectEvent', { match: match.id, agree: true, visibility: 'private' }, 400)
   await post('connectEvent', { match: match.id, agree: true })
   assert.equal((await post('state')).me.visibility, 'public')
+  assert.equal((await post('state')).profileGuide, 'linked')
   const result = await post('records')
   assert.deepEqual(
     result.records.map((r) => r.state),
@@ -109,6 +110,7 @@ test('Email matching is private and single use. Guests can check and download pr
   await post('connectEvent', { match: match.id, name: 'Altered', agree: true }, 400)
   await post('connectEvent', { match: match.id, agree: false }, 400)
   await post('connectEvent', { match: match.id, agree: true, visibility: 'public' })
+  assert.equal((await post('state')).profileGuide, undefined)
   await post('connectEvent', { match: match.id, agree: true }, 403)
   const { me } = await post('state')
   assert.equal(me.status, 'guest')

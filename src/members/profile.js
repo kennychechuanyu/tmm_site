@@ -17,6 +17,26 @@ import {
   external,
 } from './ui.js'
 
+export function profileReminder(connectedHeading = false) {
+  const { profileGuide, me } = app.state
+  if (!profileGuide || me?.status !== 'member' || app.reviewLater) return null
+  const linked = profileGuide === 'linked'
+  const title = linked ? 'Your profile is connected' : profileGuide === 'new' ? 'Welcome to TMM' : 'Review your profile'
+  const later = async () => {
+    app.reviewLater = true
+    await go(connectedHeading ? 'overview' : undefined)
+    note('You can finish this later under Profile.')
+  }
+  return html`<section class="profile-reminder">
+    ${!connectedHeading && html`<h2>${title}</h2>`}
+    <p>${linked
+      ? 'Check the details already listed in People and update anything that has changed. Your contributions and certificates are still linked to your account.'
+      : 'Help others find you in People. Check your name and add your affiliation, department or field, and research interests.'}</p>
+    <div class="actions"><a class="primary" href="#profile">Review my profile</a>
+      ${btn('Do this later', later, 'link')}</div>
+  </section>`
+}
+
 // Preview, profile and People search use the same wording and omit blank fields.
 export function profileFields(p) {
   const choices = Object.entries(openToOptions)
@@ -94,6 +114,12 @@ export async function profile() {
   const linked = records.filter((r) => r.link_expires).length
   const optional = (key, label, max = 360, type = 'text') =>
     text(key, label, p[key], { optional: true, max, type })
+  const useIndependent = () => {
+    const field = document.querySelector('.profile-edit input[name=institution]')
+    field.value = 'Independent'
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+    field.focus()
+  }
   const selectedInterests = () =>
     Array.from(document.querySelectorAll('.profile-edit .open-to input:checked'), (el) => el.value)
   const selection = workEditor(p.works, () => {
@@ -130,10 +156,16 @@ export async function profile() {
     )
     const status = editor.querySelector('[data-draft]')
     status.textContent = pending ? 'Reading photograph…' : app.dirty ? 'Unsaved changes' : ''
+    editor.querySelector('[data-independent]').hidden = !!institution.trim()
+    editor.querySelector('[data-remove-photo]').hidden = !(image === undefined ? me.photo : image)
   }
   const update = (e) => {
     const el = e.target
     if (el.name === 'portrait') return
+    if (el.required && el.name)
+      el.setCustomValidity(el.value.trim() ? '' : 'Please fill in this field before saving your profile.')
+    if (el.name === 'name' && /[<>]/.test(el.value))
+      el.setCustomValidity('Enter your name without angle brackets.')
     if (el.name === 'orcid')
       el.setCustomValidity(
         !el.value || validOrcid(el.value) ? '' : 'Check the ORCID iD, including its final digit.',
@@ -199,24 +231,38 @@ export async function profile() {
     await go()
     note('Profile saved.')
   }
-  return html`${heading('My profile', 'Everyone can see the details you save in People. Your sign-in email stays private.')}
+  const reviewing = app.state.profileGuide
+  const publicListing = me.visibility === 'public'
+  return html`${heading('My profile', html`${publicListing
+    ? 'Anyone can see the details you save in People.'
+    : 'Your current directory visibility stays the same.'} Your sign-in email stays private.`)}
     <div class="profile-grid">
       <section class="profile-edit" @input=${update}>
         ${form(
           'Save profile',
           html`
           <div class="save-bar"><span data-draft aria-live="polite"></span><button type="submit" class="primary">Save profile</button></div>
-          <h2>Academic details</h2>
+          <h2>Required details</h2>
+          <p>${reviewing === 'linked'
+            ? 'Check all four fields and fill in any gaps. Choose Save profile to confirm, even if nothing has changed.'
+            : 'Fill in all four fields to save your profile. You can add the other details later.'}</p>
           ${text('name', 'Full name', me.name, { max: 120 })}
-          ${text('institution', 'Institution', me.institution, { optional: true })}
-          ${optional('position', 'Position', 120)}${optional('group', 'Department or research group', 160)}
-          <label>Portrait · JPEG, PNG or WebP up to 580 KB
+          ${text('institution', 'Institution or organization', me.institution, { hint: 'University, employer or Independent' })}
+          <div class="field-help" data-independent>No affiliation? ${btn('Use “Independent”', useIndependent, 'link')}</div>
+          ${text('group', html`Department, team or field
+            <small>Use your department or research group, or give your team or professional field, such as clinical practice or data science.</small>`, p.group, { max: 160 })}
+          ${text('interests', html`Research interests
+            <small>List topics you study, use in your work or want to explore, such as decision making, psychometrics or assessment in schools.</small>`, p.interests, { max: 360 })}
+          <h2>Recommended</h2>
+          <p>A photo and a short introduction help others get to know you. Both are optional.</p>
+          <label>Portrait <small>JPEG, PNG or WebP up to 580 KB</small>
             <input type="file" name="portrait" accept="image/png,image/jpeg,image/webp" @change=${choosePhoto} />
           </label>
-          ${btn('Remove portrait', remove, 'link')}
-          <h2>Research & collaboration</h2>
-          ${area('bio', 'About my research', p.bio, 2400, true)}
-          ${optional('interests', 'Research interests')}
+          <div data-remove-photo>${btn('Remove portrait', remove, 'link')}</div>
+          ${area('bio', html`About my work
+            <small>In two or three sentences, describe your work or a question you’d like to explore with others.</small>`, p.bio, 2400, true)}
+          <h2>Work & collaboration <small>(optional)</small></h2>
+          ${optional('position', 'Position or role', 120)}
           <fieldset class="open-to">
             <legend>Open to <span>(optional)</span></legend>
             ${Object.entries(openToOptions).map(([key, label]) => html`
@@ -233,7 +279,7 @@ export async function profile() {
           </fieldset>
           ${timeZoneSelect(p.timezone)}
           ${selection.view}
-          <h2>Links & contact</h2>
+          <h2>Links & contact <small>(optional)</small></h2>
           ${text('orcid', 'ORCID iD', p.orcid, { optional: true, max: 19, pattern: orcidPattern, hint: '0000-0000-0000-0000' })}
           ${optional('website', 'Personal website', 400, 'url')}${optional('website2', 'Additional link', 400, 'url')}
           ${email('contact', 'Public contact email (optional)', p.contact, true)}
