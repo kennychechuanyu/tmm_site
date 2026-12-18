@@ -1,4 +1,4 @@
-export const maxProfileLinks = 10
+export const maxProfileLinks = 5
 
 export const openToOptions = {
   papers: 'Discussing papers',

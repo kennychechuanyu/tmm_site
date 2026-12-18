@@ -157,7 +157,9 @@ function linkEditor(p, changed) {
     render(html`${repeat(rows, (item) => item, row)}
       ${rows.length < maxProfileLinks
         ? html`<button type="button" class="link" data-add-link @click=${add}>Add another link</button>`
-        : html`<small>You can share up to ${maxProfileLinks} additional links.</small>`}`, root)
+        : rows.length === maxProfileLinks
+          ? html`<small>You can share up to ${maxProfileLinks} additional links.</small>`
+          : html`<small>Your existing links are saved. To change them, keep up to ${maxProfileLinks} links.</small>`}`, root)
   }
   return {
     view: html`<div class="profile-links" ${ref((el) => {
@@ -291,6 +293,9 @@ export async function profile() {
   const save = async ({ name, institution, portrait, ...profile }) => {
     if (pending) throw Error('Wait for your photograph to load.')
     selection.validate()
+    const additional = links.values()
+    if (additional.links?.length > maxProfileLinks)
+      throw Error(`Keep up to ${maxProfileLinks} additional links before saving these changes.`)
     if (
       profile.contact !== p.contact && profile.contact &&
       !confirm(
@@ -306,7 +311,7 @@ export async function profile() {
       image,
       name,
       institution,
-      profile: { ...profile, ...links.values(), openTo: selectedInterests(), works: selection.works },
+      profile: { ...profile, ...additional, openTo: selectedInterests(), works: selection.works },
     })
     app.dirty = false
     await go()

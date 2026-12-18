@@ -564,6 +564,16 @@ export const peopleActions = {
         'Choose a time zone from the list.',
         400,
       )
+      // The legacy second website counts toward the limit. Leave existing
+      // links alone when a member edits unrelated profile fields.
+      if (data.profile.links !== undefined || data.profile.website2 !== (c.me.profile.website2 || '')) {
+        const links = data.profile.links ?? c.me.profile.links ?? []
+        check(
+          links.length + (data.profile.website2 ? 1 : 0) <= maxProfileLinks,
+          `Choose up to ${maxProfileLinks} additional links.`,
+          400,
+        )
+      }
       // Accept older profile forms without saving retired fields.
       delete data.profile.languages
       delete data.profile.methods
