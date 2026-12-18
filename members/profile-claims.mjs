@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { action, check, digest, id, limit, missing, required, requireRecent, requireStaff } from './core.mjs'
+import { notifyApplicant } from './claim-mail.mjs'
 
-// A structured request is distinct from a free-text help ticket. Only this module
-// writes its detail. Closing it removes the address binding and private conversation.
+// Claim details are structured JSON. Closing a claim removes the private conversation
+// and its profile binding. Only the decision and any pending delivery metadata remain.
 const kind = 'profile claim'
 const stale = 'This request changed. Refresh My TMM and check its status.'
 const unavailable =
@@ -75,6 +76,7 @@ async function finish(c, ticket, status) {
 }
 
 async function update(c, ticket, detail) {
+  delete detail.notice
   detail.revision = randomUUID()
   await c.one('UPDATE request SET detail=$1 WHERE id=$2', JSON.stringify(detail), ticket)
   await c.audit('profile.claim.' + detail.status, ticket)
@@ -94,7 +96,7 @@ export async function profileClaimQueue(c) {
     c.me.id,
   )
   const claims = rows.map((row) => {
-    const { stamp, ...data } = JSON.parse(row.detail)
+    const { stamp, notice, ...data } = JSON.parse(row.detail)
     const valid = row.available && row.verified && stamp === binding(c, row.account, row.email, row)
     return {
       ticket: row.ticket,
@@ -178,7 +180,7 @@ export const profileClaims = {
         JSON.stringify(detail),
       )
       await c.audit('profile.claim.request', row.id)
-      return { note: 'Request received. Check My TMM for the decision.' }
+      return { note: 'Request received. We’ll email you when there’s an update.' }
     },
   ),
   respondProfile: action(
@@ -256,15 +258,15 @@ export const profileClaims = {
       )
       const data = JSON.parse(ticket.detail)
       check(data.revision === d.revision, stale, 409)
+      const current = p && row.verified && data.stamp === binding(c, row.id, row.email, p)
       if (d.decision.type === 'decline') {
         await finish(c, d.ticket, 'declined')
-        return { note: 'Request declined. No profile was changed.' }
+        const note = 'Request declined. No profile was changed.'
+        if (!current) return { note: note + ' Email skipped because the account or profile changed.' }
+        return notifyApplicant(c, d.ticket, row, note)
       }
       check(
-        p &&
-          row.verified &&
-          data.stamp === binding(c, row.id, row.email, p) &&
-          !(await c.one('SELECT 1 FROM person WHERE account=$1', row.id)),
+        current && !(await c.one('SELECT 1 FROM person WHERE account=$1', row.id)),
         stale,
         409,
       )
@@ -276,7 +278,7 @@ export const profileClaims = {
           question: d.decision.message,
           answer: undefined,
         })
-        return { note: 'Question added to the applicant’s My TMM account. No email sent.' }
+        return notifyApplicant(c, d.ticket, row, 'Question saved in My TMM.', p.profile_version)
       }
       missing(
         await c.one(
@@ -297,7 +299,7 @@ export const profileClaims = {
         row.id,
       )
       await c.audit('profile.connect', p.id)
-      return { note: 'Profile connected. Existing records are preserved. No email sent.' }
+      return notifyApplicant(c, d.ticket, row, 'Profile connected. Existing records are preserved.')
     },
   ),
   retireProfileMatch: action({ person: id, match: id, verified: z.literal(true) }, async (c, d) => {

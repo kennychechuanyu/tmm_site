@@ -4,9 +4,11 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { serve } from '../../scripts/members/http.mjs'
+import { sandbox } from '../../scripts/members/sandbox.mjs'
 import { sample, sampleAddress } from '../../scripts/members/sample.mjs'
 import { appointOwner } from '../../scripts/members/network-owner.mjs'
-import { queries } from '../../members/core.mjs'
+import { MemberError, queries } from '../../members/core.mjs'
+import { deliverPending } from '../../members/mail.mjs'
 import { recipientKey } from '../../members/event-claims.mjs'
 import { createClaimCode } from '../../members/people.mjs'
 import { account, client, code, password, totp } from './client.mjs'
@@ -14,8 +16,8 @@ import { account, client, code, password, totp } from './client.mjs'
 const oldAddress = 'former@example.test'
 const newAddress = 'current@example.test'
 const name = 'Niels Vanhasbroeck'
-const setup = async (t) => {
-  const c = await serve({ dist: '.members-dist', debug: true })
+const setup = async (t, config) => {
+  const c = await serve({ dist: '.members-dist', debug: true, config })
   t.after(() => c.stop())
   const db = queries(c.pool)
   const owner = await account(c, sampleAddress)
@@ -103,7 +105,13 @@ test('Only the owner can approve a verified profile claim. Other claims, links a
   await owner('resolve', { ticket: pending.ticket }, 404)
   await other('respondProfile', answer(pending), 404)
   await owner('reviewProfile', action(pending, { type: 'approve' }), 400)
-  await owner('reviewProfile', action(pending, { type: 'clarify', message: 'Which group did you organize?' }))
+  assert.equal(c.inbox.length, mail)
+  const clarification = await owner('reviewProfile', action(pending, { type: 'clarify', message: 'Which group did you organize?' }))
+  assert.match(clarification.note, /Email sent/)
+  assert.equal(c.inbox.length, mail + 1)
+  assert.equal(c.inbox.at(-1).to, newAddress)
+  assert.match(c.inbox.at(-1).subject, /question/)
+  assert.ok(c.inbox.at(-1).text.includes(c.origin + '/my-tmm/#claim/status'))
   await owner('reviewProfile', action(pending), 409)
   const question = (await post('claimOptions')).pending
   await owner('reviewProfile', action(question), 409)
@@ -111,7 +119,8 @@ test('Only the owner can approve a verified profile claim. Other claims, links a
   await post('respondProfile', answer(question), 409)
   const reply = (await owner('queue')).claims.find((r) => r.ticket === pending.ticket)
   assert.equal(reply.answer, 'The panel')
-  await owner('reviewProfile', action(reply))
+  const approval = await owner('reviewProfile', action(reply))
+  assert.match(approval.note, /Email sent/)
   await owner('reviewProfile', action(reply), 404)
   const state = await post('state')
   assert.equal(state.me.id, p.id)
@@ -132,7 +141,89 @@ test('Only the owner can approve a verified profile claim. Other claims, links a
     1,
   )
   assert.equal((await db.one('SELECT count(*)::int AS n FROM notification')).n, 0)
-  assert.equal(c.inbox.length, mail)
+  assert.equal(await deliverPending(c), 0)
+  assert.equal(c.inbox.length, mail + 2)
+  assert.equal(c.inbox.at(-1).to, newAddress)
+  assert.match(c.inbox.at(-1).subject, /profile is connected/)
+  assert.ok(c.inbox.at(-1).text.includes(c.origin + '/my-tmm/#profile'))
+  assert.ok(c.inbox.at(-1).text.includes(c.origin + '/my-tmm/#records'))
+  for (const { text } of c.inbox.slice(mail)) {
+    for (const value of [name, oldAddress, pending.ticket, pending.revision, 'Which group', 'The panel', '#claim='])
+      assert.ok(!text.includes(value))
+  }
+})
+
+test('Declining a valid request sends one decision with a private link to the applicant', async (t) => {
+  const { c, owner } = await setup(t)
+  const user = await account(c, newAddress)
+  const before = c.inbox.length
+  await user('requestProfile', await choice(user))
+  const pending = (await user('claimOptions')).pending
+  const decline = action(pending, { type: 'decline' })
+  await owner('reviewProfile', decline)
+  await owner('reviewProfile', decline, 404)
+  assert.equal(c.inbox.length, before + 1)
+  const mail = c.inbox.at(-1)
+  assert.equal(mail.to, newAddress)
+  assert.match(mail.subject, /declined/)
+  assert.ok(mail.text.includes(c.origin + '/my-tmm/#claim/status'))
+  assert.match(mail.text, /Ask for help or appeal/)
+  assert.equal((await user('claimOptions')).previous, 'declined')
+  assert.equal((await user('state')).me, undefined)
+})
+
+test('Delivery failures preserve decisions and retry only the latest notice for the same verified account', async (t) => {
+  const config = await sandbox()
+  const capture = config.mail
+  let failure
+  config.mail = async (...args) => {
+    if (failure) throw failure
+    await capture(...args)
+  }
+  const { c, db, owner } = await setup(t, config)
+  const user = await account(c, newAddress)
+  const other = await account(c, 'other@example.test')
+  const before = c.inbox.length
+  const submit = async (who) => {
+    await who('requestProfile', await choice(who))
+    return (await who('claimOptions')).pending
+  }
+  const due = (ticket) => db.one(
+    "UPDATE request SET detail=jsonb_set(detail::jsonb,'{notice,retryAt}','0')::text WHERE id=$1", ticket,
+  )
+  const notice = async (ticket) =>
+    (await db.one("SELECT detail::jsonb->'notice' AS item FROM request WHERE id=$1", ticket)).item
+  const first = await submit(other)
+  const pending = await submit(user)
+  failure = new MemberError(429, 'Budget full')
+  const declined = await owner('reviewProfile', action(first, { type: 'decline' }))
+  assert.match(declined.note, /queued for retry/)
+  assert.equal((await notice(first.ticket)).attempts, 0)
+  await db.one('UPDATE "user" SET email=$2 WHERE email=$1', 'other@example.test', 'changed@example.test')
+  await due(first.ticket)
+  failure = new Error('SMTP unavailable')
+  await owner('reviewProfile', action(pending, { type: 'clarify', message: 'Private question' }))
+  assert.equal((await notice(pending.ticket)).attempts, 1)
+  assert.ok(!JSON.stringify((await owner('queue')).claims).includes('recipient'))
+  assert.ok(!JSON.stringify((await user('export')).requests).includes('notice'))
+  const question = (await user('claimOptions')).pending
+  await user('respondProfile', answer(question, { type: 'reply', message: 'Private reply' }))
+  assert.equal(await notice(pending.ticket), null)
+  const reply = (await user('claimOptions')).pending
+  const approval = await owner('reviewProfile', action(reply))
+  assert.match(approval.note, /queued for retry/)
+  assert.ok((await user('state')).me)
+  assert.equal((await notice(pending.ticket)).attempts, 1)
+  failure = null
+  assert.equal(await deliverPending(c), 0)
+  assert.equal(await notice(first.ticket), null)
+  await due(pending.ticket)
+  const counts = await Promise.all([deliverPending(c), deliverPending(c)])
+  assert.equal(counts[0] + counts[1], 1)
+  assert.equal(await notice(pending.ticket), null)
+  assert.equal(c.inbox.length, before + 1)
+  assert.equal(c.inbox.at(-1).to, newAddress)
+  assert.match(c.inbox.at(-1).subject, /profile is connected/)
 })
 
 test('Stale addresses, withdrawn requests and expired owner sessions cannot grant access', async (t) => {
@@ -306,7 +397,13 @@ test('People and My TMM support search, questions and an owner decision on mobil
   await admin.locator('.claim-review textarea').fill('Which event did you organize?')
   await button(admin, 'Send question').click()
   await admin.getByText(/Waiting for reply/).waitFor()
-  await button(page, 'Check status').click()
+  assert.equal(c.inbox.length, mail + 1)
+  const link = c.inbox.at(-1).text.split('\n').find((line) => line.startsWith(c.origin))
+  const signedOut = await pageFor(360)
+  await signedOut.goto(link)
+  await signedOut.getByRole('heading', { name: 'Sign in', exact: true }).waitFor()
+  await signedOut.close()
+  await page.goto(link)
   await page.locator('textarea').fill('The inaugural event.')
   await button(page, 'Send reply').click()
   await page.getByText('Your reply', { exact: true }).waitFor()
@@ -320,6 +417,9 @@ test('People and My TMM support search, questions and an owner decision on mobil
   await page.getByRole('heading', { name: 'Your profile is connected' }).waitFor()
   await page.getByText('View certificates →', { exact: true }).click()
   await button(page, 'Accept certificate').waitFor()
-  assert.equal(c.inbox.length, mail)
+  assert.equal(c.inbox.length, mail + 2)
+  const profileLink = c.inbox.at(-1).text.split('\n').find((line) => line.startsWith(c.origin))
+  await page.goto(profileLink)
+  await page.getByRole('heading', { name: 'My profile', exact: true }).waitFor()
   assert.deepEqual(errors, [])
 })

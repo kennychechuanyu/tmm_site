@@ -583,7 +583,7 @@ export const peopleActions = {
         p,
       ),
       requests: await c.all(
-        `SELECT kind,CASE WHEN kind='profile claim' THEN (detail::jsonb-'stamp'-'revision')::text
+        `SELECT kind,CASE WHEN kind='profile claim' THEN (detail::jsonb-'stamp'-'revision'-'notice')::text
            ELSE detail END AS detail,created_at,resolved_at FROM request WHERE account=$1`,
         c.user.id,
       ),

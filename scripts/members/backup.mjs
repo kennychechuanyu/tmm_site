@@ -68,6 +68,10 @@ export async function saveBackup(config, path) {
           ? "to_jsonb(x)-'link_digest'-'link_expires'"
           : table === 'activity'
             ? "to_jsonb(x)-'meeting_url'"
+          : table === 'request'
+            ? `CASE WHEN x.kind='profile claim' THEN
+                jsonb_set(to_jsonb(x),'{detail}',to_jsonb((x.detail::jsonb-'notice')::text))
+              ELSE to_jsonb(x) END`
             : 'to_jsonb(x)'
       // Use JSON strings so timestamps and int8 values keep their original precision.
       const { items } = await db.one(

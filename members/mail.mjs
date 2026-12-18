@@ -1,4 +1,5 @@
 import { check, MemberError, transaction } from './core.mjs'
+import { retryClaimNotices } from './claim-mail.mjs'
 
 // A rolling budget is shared by all instances, including the maintenance CLI.
 // Count attempted deliveries to stay within the configured limit on SMTP retries.
@@ -41,8 +42,8 @@ export async function notifyRegistered(c, activity) {
   )
 }
 export async function deliverPending(config, deadline = Infinity) {
-  let sent = 0
-  for (let i = 0; i < 30 && Date.now() < deadline; i++) {
+  let sent = await retryClaimNotices(config, deadline)
+  for (let i = sent; i < 30 && Date.now() < deadline; i++) {
     const next = await transaction(config.pool, async ({ one }) => {
       const row = await one(`SELECT n.person,n.kind,n.created_at::text AS created,u.email FROM notification n
         JOIN person p ON n.person=p.id JOIN "user" u ON u.id=p.account

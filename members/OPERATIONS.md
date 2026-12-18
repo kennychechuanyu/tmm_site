@@ -59,8 +59,10 @@ Members can use a current email at `/my-tmm/#claim` or follow the link on their 
 
 1. As network owner, open **My TMM → Coordination → Profile claims** within 15 minutes of signing in with your authenticator. Check the name, institution, roles and verified email.
 2. Independently confirm the person and their new address through an established channel. Public biographical details or a reply from the new address alone are insufficient. Use **Request clarification** for questions. Keep credentials, verification codes and identity documents out of the conversation.
-3. Use **Approve claim** only after confirmation, or **Decline claim** if you cannot establish identity. The applicant sees the result in My TMM. No claim mail is sent. Approval preserves records, applies the requested audience, closes competing requests and disables earlier invitations and event matches for the profile. Staff and organizer permissions are separate.
+3. Use **Approve claim** only after confirmation, or **Decline claim** if you cannot establish identity. Approval preserves records, applies the requested audience, closes competing requests and disables earlier invitations and event matches for the profile. Staff and organizer permissions are separate.
 4. If a member confirms loss of their old event mailbox, **Retire a former event email** disables that match and outstanding invitations immediately. The profile remains available for a reviewed claim. Changing the email of an already linked account is a separate recovery process.
+
+My TMM saves your decision before emailing the applicant’s verified sign-in address. Approval links to Profile and Certificates. Questions and declines link to the request in My TMM. The email omits the private conversation. An outdated request, a withdrawal or an automatic closure does not trigger an email. If delivery is delayed, the daily job retries it. Do not repeat the review or send an invitation to trigger another message.
 
 ## Inaugural certificates
 

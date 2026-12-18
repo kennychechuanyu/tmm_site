@@ -74,8 +74,7 @@ export function confirmProfile(person, rules) {
     ${heading('Is this your profile?', 'Check the name and affiliation before submitting your request.')}
     <div class="panel">
       <h2>${person.name}</h2><p>${person.institution}</p>${publicPage(person.id)}
-      <p>The network owner will verify that <strong>${app.state.email}</strong> belongs to you.
-        Check My TMM for a question or decision. No invitation is needed.</p>
+      <p>The network owner will review your request. We’ll email <strong>${app.state.email}</strong> when there’s a decision or a question for you. You can also check My TMM at any time.</p>
       ${form(
         'Request to link this profile',
         html`
@@ -103,7 +102,9 @@ export function pendingProfile(p) {
           : 'Profile claim pending',
       outdated
         ? 'Your account or the profile changed. Withdraw this request and check the details before trying again.'
-        : 'You can leave this page and return to My TMM to check your request. No invitation email is needed.',
+        : needsReply
+          ? 'Read the question and reply here. Your conversation stays in My TMM.'
+          : 'We’ll email you when there’s an update. You can also return to My TMM to check your request.',
     )}
     ${
       !outdated &&
@@ -136,7 +137,7 @@ export function reviewProfiles({ claims, matches, ownerReady }) {
     ${
       claims.length > 0 &&
       html`<p>Confirm the new sign-in email with the person through a channel you already trust.
-      Decisions and questions appear in My TMM without email. Approval connects the existing profile and its records. It grants no staff access.</p>
+      TMM emails the applicant when you approve, decline or ask a question. The conversation stays in My TMM. Approval links the profile and its records without granting staff access.</p>
       ${!ownerReady && html`<p><strong>Sign out and sign in again with your authenticator to review claims.</strong></p>`}`
     }
     ${claims.map((p) => {
@@ -182,7 +183,7 @@ export function reviewProfiles({ claims, matches, ownerReady }) {
             )}`
           }
         `
-            : html`<p>This application is no longer valid. Decline it so the applicant can start again.</p>`
+          : html`<p>This application is no longer valid. Decline it so the applicant can start again. We won’t email an outdated request.</p>`
         }
         ${ownerReady && act('Decline claim', 'reviewProfile', { ...request, decision: { type: 'decline' } }, 'link', 'Decline the request for ' + p.name + '? The profile will stay unchanged.')}
       </article>`

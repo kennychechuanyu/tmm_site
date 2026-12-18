@@ -51,6 +51,11 @@ test('Persistent pilot survives a restart and an encrypted offline recovery with
   assert.equal((await member('state')).staff, true)
   await member('verify', { record: lead.id })
   await member('verifyLink', { key })
+  await current.pool.query(
+    `INSERT INTO request(kind,detail,resolved_at) VALUES
+      ('profile claim','{"status":"declined","notice":{"retryAt":0}}',now()),
+      ('appeal','Plain text',now())`,
+  )
   const path = await pilotBackup(current, home)
   const bytes = await readFile(path)
   assert.equal((await stat(path)).mode & 0o077, 0)
@@ -68,6 +73,9 @@ test('Persistent pilot survives a restart and an encrypted offline recovery with
   assert.equal((await queries(restore.pool).one('SELECT count(*)::int AS n FROM person')).n, 0)
   await restoreBackup(target, path)
   const restoredDB = queries(restore.pool)
+  const claim = await restoredDB.one("SELECT detail FROM request WHERE kind='profile claim'")
+  assert.deepEqual(JSON.parse(claim.detail), { status: 'declined' })
+  assert.equal((await restoredDB.one("SELECT detail FROM request WHERE kind='appeal'")).detail, 'Plain text')
   for (const table of [
     'staff',
     'organizer',

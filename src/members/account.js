@@ -96,7 +96,9 @@ const challenge = (enrollment = false) => html`
   }
 `
 export function login() {
-  const { step = app.invitation || app.next === 'join' || app.next?.split('/')[0] === 'claim' ? 'create' : 'login', address = '' } = app.auth || {}
+  const checkingClaim = app.next === 'claim/status'
+  const registering = app.invitation || app.next === 'join' || (app.next?.split('/')[0] === 'claim' && !checkingClaim)
+  const { step = registering ? 'create' : 'login', address = '' } = app.auth || {}
   const choices = { login: 'Sign in', create: 'Create account', code: 'Email code', reset: 'Reset password' }
   const destination = app.next?.split('/')[0]
   const claiming = destination === 'claim' && step === 'create'
@@ -113,7 +115,10 @@ export function login() {
         ? 'Sign in to propose an activity.'
         : 'Sign in to manage your registrations.',
     records: html`<span>Sign in to review your contributions and certificates.</span> <a href="/community/recognition/#inaugural">Attended the inaugural event?</a>`,
-    claim: 'Connect your existing profile with the email you use today.',
+    claim: checkingClaim
+      ? 'Sign in with the account you used to request your profile. You can read the decision or reply to a question here.'
+      : 'Connect your existing profile with the email you use today.',
+    profile: 'Sign in to review and edit your My TMM profile.',
   }
   const intent = Object.hasOwn(guidance, destination) ? guidance[destination] : ''
   let content
@@ -220,9 +225,10 @@ export async function connect() {
     </section>`
   }
   const [route, selected] = location.hash.slice(1).split('/')
-  const manual = route === 'claim' && selected
+  const checkingClaim = route === 'claim' && selected === 'status'
+  const manual = route === 'claim' && selected && !checkingClaim
   const requested = app.state.requests.some(r => r.kind === 'profile claim' && !r.resolved_at)
-  const found = app.invitation || requested || selected === 'search' ? null : (await api('eventMatch')).match
+  const found = app.invitation || requested || checkingClaim || selected === 'search' ? null : (await api('eventMatch')).match
   if (app.invitation || (found && (!manual || found.person === selected))) {
     const row = found || await api('previewInvite', { code: app.invitation })
     return html`${heading('Connect your record', 'Check the name and affiliation before confirming.')}
@@ -334,7 +340,7 @@ export function settings() {
         <p>Membership, a sign-in account and the <a href="https://groups.google.com/g/tmm-network" rel="noreferrer">Google Group</a> are separate. Manage newsletter subscriptions directly with Google Groups.</p>
         ${
           ['member', 'guest'].includes(me?.status) &&
-          html`<p>Optional email updates for registered events, changes to issued certificates and introductions are ${me.updates ? 'on' : 'off'}. New roles appear in My TMM without email. Codes and account security notices are separate.</p>
+          html`<p>Optional email updates for registered events, changes to issued certificates and introductions are ${me.updates ? 'on' : 'off'}. New roles appear in My TMM without email. Verification codes, security notices and profile claim emails are separate.</p>
           <div class="actions">${act(me.updates ? 'Turn off updates' : 'Email me about updates', 'updates', { enabled: !me.updates })}</div>`
         }
         ${btn('Download my data (JSON)', saveExport)}
@@ -400,7 +406,7 @@ export function privacy() {
     ${heading('Your data at TMM', 'What others can see and how to change it')}
     ${local && html`<p class="aside">Local trial. Use a disposable address and password. Codes appear in the terminal. Anyone with access to that terminal can see local messages. A persistent pilot keeps data and backups on this computer.</p>`}
     <h2>Account and directory</h2>
-    <p>To claim a public profile with another email, select it after signing in. The network owner checks your identity and verified address before connecting it. Questions and replies stay in My TMM and are removed from the request when it closes. You can withdraw a pending claim at any time.</p>
+    <p>To claim a public profile with another email, select it after signing in. The network owner checks your identity and verified address before connecting it. We email your verified sign-in address when your request is approved, declined or needs more information. Questions and replies stay in My TMM and are removed from the request when it closes. You can withdraw a pending claim at any time.</p>
     <p>Signing in, joining TMM and subscribing to the mailing list are separate choices. We use your sign-in address to verify access, send account messages and handle requests. Your sign-in address stays out of the directory unless you add it as a contact address.</p>
     <p>New member profiles are public by default. You can limit your profile to signed-in members or keep it private before joining and at any time in Profile. When you connect an existing entry, its current audience is preselected. Your choice covers your name, affiliation, portrait and other profile details. Published event programs and news are separate.</p>
     <p>Selected works and your notes have the same audience as your profile. When you choose <strong>Import from DOI</strong>, TMM sends the DOI to Crossref to retrieve publication details. We don’t send your profile or email. You can also add a work manually.</p>
