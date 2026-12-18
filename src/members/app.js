@@ -1,4 +1,4 @@
-import { html, app, api, act, heading, frame, render, nothing, note, date } from './ui.js'
+import { html, app, api, heading, frame, render, nothing, note } from './ui.js'
 import { login, connect, settings, privacy } from './account.js'
 import { profile } from './profile.js'
 import {
@@ -6,140 +6,16 @@ import {
   directory,
   certificate,
   loadArt,
-  roles,
   statement,
-  badge,
-  events as groupEvents,
-  series,
-  status,
-  awaitingReview,
 } from './records.js'
 import { verificationHome, publicId } from './verification.js'
 import { activities, activity, manage } from './events.js'
-import { board, queue } from './community.js'
+import { overview } from './home.js'
+import { nav } from './workspaces.js'
+import { board } from './community.js'
 import { organize, interest } from './open-call.js'
 
-function portrait(me) {
-  const initials = me.name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((s) => s[0])
-    .join('')
-    .toUpperCase()
-  return html`<div class="portrait-frame" aria-hidden="true">
-    ${me.photo ? html`<img class="portrait" src=${me.photo} alt="">` : html`<span class="portrait initials">${initials}</span>`}
-  </div>`
-}
-async function overview() {
-  const { me, reminder } = app.state
-  const [recognition, { events }] = await Promise.all([api('records'), api('calendar')])
-  const { records } = recognition
-  const offers = records.filter((r) => r.state === 'offered')
-  const issued = records.filter((r) => r.state === 'issued')
-  const listed = issued.filter((r) => r.visible).length
-  const limited = issued.filter((r) => r.link_expires).length
-  const active = events.filter((e) => new Date(e.ends) > new Date() && e.state === 'open').reverse()
-  const mine = active.filter(
-    (e) => e.assigned || ['waitlist', 'registered', 'interested'].includes(e.booking),
-  )
-  const upcoming = mine.length ? mine : active
-  return html`<section class="overview">
-    <div class="member-copy">
-      <p class="eyebrow">Theory, Model, Measurement · ${app.state.owner ? 'Network owner' : 'Member'}</p>
-      <h1>${me.name}</h1>
-      <p>${[me.profile.position, me.institution].filter(Boolean).join(' · ')}</p>
-      <div class="actions"><a href="#profile">Edit your profile →</a><a href="/community/">How TMM works →</a></div>
-    </div>
-    ${portrait(me)}
-  </section>
-  ${app.state.staff && html`<div class="actions"><a href="#queue">Coordination →</a><a href="#reminders">Team reminders →</a><a href="#finance">Finances →</a></div>`}
-  ${reminder?.due > 0 && html`<a class="attention" href="#reminders">
-    <span>${reminder.title} · Follow up ${date(reminder.followUp)}</span>
-    <b>${reminder.due === 1 ? 'Review reminder' : 'Review ' + reminder.due + ' reminders'} →</b></a>`}
-  ${app.state.claimCount > 0 && html`<a class="attention" href="#queue">
-    <span>${app.state.claimCount === 1 ? 'One profile claim needs your review.' : app.state.claimCount + ' profile claims need your review.'}</span>
-    <b>Review profile claims →</b></a>`}
-  ${
-    offers.length > 0 &&
-    html`<a href="#records" class="attention">
-    <span>${offers.length === 1 ? 'One role needs your review.' : offers.length + ' roles need your review.'} Check the details before accepting.</span>
-    <b>Review now →</b></a>`
-  }
-  <div class="home-columns">
-    <section>
-      <div class="section-top">
-        <h2>Certificates &amp; service record</h2>
-        <a href="#records">View certificates →</a>
-      </div>
-      ${awaitingReview(recognition)}
-      ${
-        issued.length
-          ? html`<div class="highlights">
-                ${groupEvents(issued).slice(0, 4).map((group) => html`<article class="brief">
-                  <a class="stamp" href=${group.length > 1 ? '#records' : '#certificate/' + group[0].id}
-                    aria-label=${'View certificates for ' + group[0].title}>${badge(group)}</a>
-                  <div>
-                    <p class="eyebrow">${series(group)} · ${date(group[0].starts)}</p>
-                    <h3>${group[0].title}</h3>
-                    ${group.map((r) => html`<div class="brief-role">
-                      <a href=${'#certificate/' + r.id}>${roles[r.role]} →</a>
-                      <span class=${'scope-label ' + (r.visible ? 'published' : '')}>${status(r)}</span>
-                    </div>`)}
-                  </div>
-                </article>`)}
-              </div>
-              <a class="line" href="#statement">Prepare service record →</a>`
-          : !offers.length &&
-            !recognition.pending?.length &&
-            html`<p>
-              No certificates yet. A coordinator checks your contribution first. Once you accept the offer,
-              you can download a certificate or prepare a service record.
-            </p>`
-      }
-      ${
-        !issued.length &&
-        html`<section class="next-links">
-          <h2>Take part in TMM</h2>
-          <a href="#directory">Find researchers by interest or method <span>→</span></a>
-          <a href="#board/post">Share a question or find a collaborator <span>→</span></a>
-          <a href="#activities/propose">Propose an activity <span>→</span></a>
-        </section>`
-      }
-    </section>
-    <section class="member-aside">
-      <h2>What others can see</h2>
-      <dl class="facts">
-        <div><dt>Directory profile</dt><dd>${{ private: 'Only me', members: 'Members', public: 'Everyone' }[me.visibility]}</dd></div>
-        <div><dt>Public certificates</dt><dd>${listed || 'None'}</dd></div>
-        <div><dt>Active review links</dt><dd>${limited || 'None'}</dd></div>
-      </dl>
-      <div class="actions">
-        <a href=${'/people/#person/' + me.id}>View in People →</a>
-        ${
-          (!!listed || !!limited) &&
-          act(
-            'Stop sharing certificates',
-            'hideCertificates',
-            { person: me.id },
-            'link',
-            'Disable all public and temporary certificate links? Your profile, event programs and downloaded copies will remain.',
-          )
-        }</div>
-      <h2>${mine.length ? 'My next activities' : 'Activities'}</h2>
-      ${
-        upcoming.length
-          ? upcoming
-              .slice(0, 3)
-              .map(
-                (e) =>
-                  html`<article class="row"><p class="eyebrow">${date(e.starts)} · ${e.assigned ? 'Organizer' : e.booking || 'Open'}</p><a href=${'#activities/' + e.id}>${e.title}</a></article>`,
-              )
-          : html`<p>No sessions scheduled yet. <a href="/activities/">Explore activities seeking organizers →</a></p>`
-      }
-      <div class="actions"><a href="#activities">My activities →</a><a href="#board">Community board →</a></div>
-    </section>
-  </div>`
-}
+const coordination = (view) => async (id) => (await import('./coordination.js'))[view](id)
 const views = {
   overview,
   settings,
@@ -148,35 +24,15 @@ const views = {
   activities,
   manage,
   board,
-  queue,
+  queue: coordination('inbox'),
+  access: coordination('access'),
+  planning: coordination('planning'),
+  changes: coordination('changes'),
   reminders: async () => (await import('./reminders.js')).reminders(),
   finance: async () => (await import('./finance.js')).finance(),
   directory,
   organize,
   interest,
-}
-function nav(route) {
-  const { email, me, staff } = app.state
-  if (app.directory || !email) return nothing
-  const tabs =
-    me?.status === 'member'
-      ? {
-          overview: 'My TMM',
-          profile: 'Profile',
-          records: 'Certificates',
-          activities: 'My activities',
-          directory: 'Directory',
-          board: 'Board',
-        }
-      : me
-        ? { records: 'Certificates' }
-        : { claim: 'Connect a record' }
-  if (staff) tabs.queue = 'Coordination'
-  tabs.settings = 'Settings'
-  return html`<nav class="tabs" aria-label="Member area">
-    ${Object.entries(tabs).map(([k, v]) => html`<a href=${'#' + k} aria-current=${route === k ? 'page' : nothing}>${v}</a>`)}
-    ${act('Sign out', 'logout', {}, 'link')}
-  </nav>`
 }
 let revision = 0,
   reviewKey = '',
@@ -228,9 +84,12 @@ app.load = async (proof) => {
     const reviewing = tab === 'review'
     const verifying = tab === 'verify'
     if (verifying || reviewing) render(nothing, frame)
+    const previousPane = frame.querySelector('.review-pane')
+    if (previousPane) previousPane.inert = true
+    const listTop = frame.querySelector('.review-list')?.scrollTop || 0
     const state = app.directory || reviewing || verifying ? {} : await api('state')
     if (current !== revision) return
-    if (app.state.view !== state.view) app.enroll = app.newAddress = null
+    if (app.state.view !== state.view) app.lastReview = app.enroll = app.newAddress = null
     app.state = state
     clearTimeout(sessionTimer)
     if (state.view) sessionTimer = setTimeout(app.expire, state.expiresIn)
@@ -290,20 +149,28 @@ app.load = async (proof) => {
     } else if (tab === 'person') content = await directory(id)
     else {
       if (!Object.hasOwn(views, tab)) tab = 'overview'
-      const withId = ['manage', 'activities', 'board', 'organize', 'interest'].includes(tab)
+      const withId = ['manage', 'activities', 'board', 'organize', 'interest', 'queue', 'planning'].includes(tab)
       content = await views[tab](withId ? id : undefined, selected)
-      if (tab === 'finance' || tab === 'reminders') tab = 'queue'
-      if (['organize', 'interest'].includes(tab)) tab = 'activities'
     }
     if (current !== revision) return
     render(nothing, frame)
     render(
       html` ${state.local && html`<div class="sample">Local preview · Mail is captured locally · Records are samples</div>`}
-      ${nav(['statement', 'certificate'].includes(tab) ? 'records' : tab)}${content}`,
+      ${nav(tab)}${content}`,
       frame,
     )
     loadArt()
 
+    const selectedReview = frame.querySelector('.review-entry[aria-current="true"]')
+    if (tab==='queue' && selectedReview && matchMedia('(min-width:781px)').matches) {
+      const list = frame.querySelector('.review-list')
+      list.scrollTop = listTop
+      if (id && selectedReview.id === 'request-'+id) {
+        const rect = selectedReview.getBoundingClientRect()
+        const bounds = list.getBoundingClientRect()
+        if (rect.top < bounds.top || rect.bottom > bounds.bottom) list.scrollTop += rect.top - bounds.top
+      }
+    }
     const previous = tab === 'directory' && app.peopleSearch?.returnTo
     const card = previous && document.getElementById(previous.id)
     if (tab !== 'person' && app.peopleSearch) delete app.peopleSearch.returnTo
@@ -311,6 +178,17 @@ app.load = async (proof) => {
       const top = window.scrollY + card.getBoundingClientRect().top - previous.top
       window.scrollTo({ top, behavior: 'instant' })
       card.querySelector('h3 a')?.focus({ preventScroll: true })
+    } else if (tab === 'queue' && id && document.querySelector('.focused .review-pane')) {
+      const pane = document.querySelector('.review-pane')
+      pane.focus({ preventScroll: true })
+      if (matchMedia('(max-width: 780px)').matches) pane.scrollIntoView({ block: 'start' })
+      else if (pane.getBoundingClientRect().top < 0) document.querySelector('.inbox-grid').scrollIntoView()
+    } else if (tab === 'queue' && !id && app.lastReview && document.getElementById(app.lastReview)) {
+      const row = document.getElementById(app.lastReview)
+      if (row.closest('details')) row.closest('details').open = true
+      row.focus({ preventScroll: true })
+      row.scrollIntoView({ block: 'nearest' })
+      app.lastReview = null
     } else if (tab === 'manage' && selected && document.getElementById('duty-' + selected))
       document.getElementById('duty-' + selected).scrollIntoView()
     else if (app.directory && route && !['directory', 'person'].includes(route))

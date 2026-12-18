@@ -95,7 +95,7 @@ test('On mobile a coordinator can add, follow up, edit, complete and reopen a re
   await page.locator('input[name=password]').fill(password)
   const click = (name) => page.getByText(name, { exact: true }).click()
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await click('Team reminders →')
+  await page.locator('a[href="#reminders"]').first().click()
   await page.getByLabel('What needs attention?').fill('Review new funding')
   await page.getByLabel('Responsible coordinator').selectOption({ label: 'Coordinator' })
   await click('Add reminder')

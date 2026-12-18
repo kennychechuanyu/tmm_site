@@ -43,6 +43,7 @@ export function proposeActivity() {
 }
 
 export function myResponses() {
+  const decisions = app.state.requests.filter(r => r.decision)
   const requests = app.state.requests.filter(pending)
   const ideas = app.state.requests.filter((r) => r.kind === ideaKind && !r.resolved_at)
   return html`<section class="panel">
@@ -51,6 +52,10 @@ export function myResponses() {
       <a href="#activities/propose">Propose an activity or research project</a>
       <a href="#activities/schedule">Submit a scheduled session</a>
     </div>
+    ${decisions.length>0 && html`<h2>Decisions</h2>
+      ${decisions.map(r=>html`<div class="row"><strong>${r.idea_title || callFor(r)?.name}</strong>
+      · ${r.kind===ideaKind?'Proposal':'Organizer application'} ${r.decision} · ${date(r.resolved_at)}
+      ${r.decision==='approved' && html`<p>Planning can begin. A session needs a separate date, review and team assignment before registration opens.</p>`}</div>`)}`}
     ${ideas.map(
       (r) => html`<div class="row">
       <strong>${r.idea_title}</strong> · Proposal pending ·
@@ -72,6 +77,10 @@ function responsePage(slug, kind) {
   if (!activity) return html`<a href="/activities/">Choose an activity →</a>`
   const volunteer = kind === volunteerKind
   const current = app.state.requests.find((r) => r.kind === kind && r.target === activity.id && pending(r))
+  const approved = volunteer && app.state.requests.find(r=>r.kind===kind && r.target===activity.id && r.decision==='approved')
+  if (approved && !current) return html`<section>
+    ${heading(activity.name,'Your organizer application has been approved for planning. Event access is assigned separately.')}
+    <a href="#activities">My activities →</a></section>`
   if (volunteer && !current && activity.stage !== 'recruiting') {
     return html`${heading(activity.name, 'The organizing team is preparing its first session.')}
       <a href=${'#interest/' + slug}>Notify me when registration opens →</a>`
@@ -144,69 +153,3 @@ function responsePage(slug, kind) {
 
 export const organize = (slug) => responsePage(slug, volunteerKind)
 export const interest = (slug) => responsePage(slug, interestKind)
-
-export function reviewIdeas(requests) {
-  const ideas = requests.filter((r) => r.kind === ideaKind)
-  if (!ideas.length) return false
-  return html`<h2>Activity proposals</h2>
-    <p>Check how each idea fits TMM. Agree on the next step privately with the member before publishing a call or approaching organizers.</p>
-    ${ideas.map((r) => {
-      const [title, role, ...description] = r.detail.split('\n')
-      return html`<article class="row">
-        <h3>${title}</h3>
-        <p>${[r.applicant, r.institution, r.email, date(r.created_at)].filter(Boolean).join(' · ')}</p>
-        <p><strong>${role}</strong></p>
-        <p class="prose-text">${description.join('\n')}</p>
-        ${act('Close proposal', 'resolve', { ticket: r.id }, 'line', 'Finished following up? Closing this proposal does not publish an activity.')}
-      </article>`
-    })}`
-}
-
-export function reviewCalls(requests) {
-  const responses = requests.filter(callFor)
-  if (!responses.length) return false
-  return html`<h2>Activity responses</h2>
-    <p>
-      Follow up privately before closing applications. Confirm permission with both people before an
-      introduction. Closing an application grants no event access.
-    </p>
-    ${activities.map((activity) => {
-      const rows = responses.filter((r) => r.target === activity.id)
-      if (!rows.length) return null
-      const volunteers = rows.filter((r) => r.kind === volunteerKind)
-      const notices = rows.filter((r) => r.kind === interestKind)
-      return fold(
-        activity.name + ' · Applications ' + volunteers.length + ' · Notices ' + notices.length,
-        html`
-          ${volunteers.map(
-            (r) =>
-              html`<article class="row">
-                <h3>${r.applicant}</h3>
-                <p>${[r.institution, r.email, date(r.created_at)].filter(Boolean).join(' · ')}</p>
-                <p class="prose-text">${r.detail}</p>
-                ${act('Close application', 'resolve', { ticket: r.id }, 'line', 'Have you followed up with the applicant?')}
-              </article>`,
-          )}
-          ${
-            notices.length > 0 &&
-            fold(
-              'Private notice list',
-              html`
-                <p>
-                  Refresh before contacting members. Send individual notices only when registration opens.
-                  This list is separate from the mailing list.
-                </p>
-                ${notices.map(
-                  (r) =>
-                    html`<p class="row">
-                      ${r.applicant} · ${r.email} ·
-                      ${act('Mark notified', 'resolve', { ticket: r.id }, 'link', 'Confirm you already sent this notice. This action sends no email.')}
-                    </p>`,
-                )}
-              `,
-            )
-          }
-        `,
-      )
-    })}`
-}

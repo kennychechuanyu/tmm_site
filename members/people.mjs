@@ -17,6 +17,7 @@ import {
   short,
   token,
 } from './core.mjs'
+import { checkReviewRevision, reviewCounts, reviewable, workQueue } from './coordination.mjs'
 import { nextReminder } from './reminders.mjs'
 import { cancelUpcoming } from './activities.mjs'
 import { records } from './recognition.mjs'
@@ -215,6 +216,7 @@ export const peopleActions = {
   state: action({}, async (c) => {
     if (!c.user) return { local: c.local }
     if (c.me) delete c.me.profile.methods
+    const counts = c.staff ? await reviewCounts(c) : null
     const roles =
       c.me?.status === 'member'
         ? await c.all('SELECT activity FROM organizer WHERE person=$1 AND expires>now()', c.me.id)
@@ -228,10 +230,14 @@ export const peopleActions = {
       staff: c.staff,
       owner: c.owner,
       reminder: c.staff ? await nextReminder(c) : undefined,
-      claimCount: c.owner
-        ? (await c.one(`SELECT count(*)::int AS n FROM request WHERE account IS NOT NULL
-            AND resolved_at IS NULL AND CASE WHEN kind='profile claim' THEN detail::jsonb->>'status' END IN ('pending','replied')`)).n
-        : undefined,
+      claimCount: c.owner ? counts.claims : undefined,
+      introductions: c.me?.status === 'member' ? (await c.one(
+        `SELECT count(*)::int AS n FROM introduction i JOIN post t ON t.id=i.post
+          WHERE t.person=$1 AND i.state='pending' AND t.state='open' AND t.expires>now()
+          AND NOT EXISTS (SELECT 1 FROM blocked WHERE (owner=$1 AND target=i.sender) OR (owner=i.sender AND target=$1))`,
+        c.me.id,
+      )).n : undefined,
+      inboxCount: counts ? counts.other + (counts.claims ?? 0) : undefined,
       strong: c.strong,
       enrolled: !!c.user.twoFactorEnabled,
       managementLogin: !!c.managementLogin,
@@ -239,6 +245,7 @@ export const peopleActions = {
       organizer: roles.length > 0,
       requests: await c.all(
         `SELECT id,kind,target,created_at,resolved_at,
+          (SELECT decision FROM request_review WHERE ticket=request.id) AS decision,
           CASE WHEN kind='profile claim' THEN detail::jsonb->>'status' END AS claim_status,
           CASE WHEN kind=$2 THEN split_part(detail,chr(10),1) END AS idea_title
           FROM request WHERE account=$1 ORDER BY created_at DESC`,
@@ -419,6 +426,11 @@ export const peopleActions = {
         'This activity already has an organizing team. You can still ask to be notified when registration opens.',
         409,
       )
+      check(!(await c.one(
+        `SELECT 1 FROM request r JOIN request_review w ON w.ticket=r.id
+         WHERE r.person=$1 AND r.account=$2 AND r.kind=$3 AND r.target=$4 AND w.decision='approved'`,
+        c.me.id, c.user.id, volunteerKind, activity.id,
+      )), 'Your application is already approved. See My activities.', 409)
       const detail = [
         activity.name + ' · ' + roles[response.role],
         teams[response.team],
@@ -616,19 +628,20 @@ export const peopleActions = {
     requireStaff(c)
     return {
       ...(await profileClaimQueue(c)),
+      ...(await workQueue(c)),
       people: await c.all(
         `SELECT id,name,institution,status,account IS NOT NULL AS linked FROM person ORDER BY name`,
       ),
       requests: await c.all(
-        `SELECT r.id,r.kind,r.detail,r.target,r.person,r.created_at,u.email,x.activity,x.role,a.title AS event_title,p.name AS applicant,p.institution,
+        `SELECT r.id,r.kind,r.detail,r.target,r.person,r.created_at,u.email,w.assignee,w.waiting,w.note,
+          coalesce(w.revision,0) AS revision,w.changed_at,x.activity,x.role,a.title AS event_title,p.name AS applicant,p.institution,
           CASE WHEN a.id IS NOT NULL THEN u."emailVerified" AND p.account=u.id AND p.status='member' AND a.starts>now() AND a.state='open' END AS eligible
         FROM request r LEFT JOIN "user" u ON u.id=r.account
+        LEFT JOIN request_review w ON w.ticket=r.id
         LEFT JOIN activity a ON a.id=r.target AND r.kind='organizer application'
         LEFT JOIN person p ON p.id=r.person AND (a.id IS NOT NULL OR r.kind IN ($3,$4,$5))
         LEFT JOIN recognition x ON x.id=r.target AND r.kind='record correction'
-        WHERE r.kind<>'profile claim' AND r.resolved_at IS NULL AND r.account IS DISTINCT FROM $1
-        AND r.person IS DISTINCT FROM $2
-        AND NOT EXISTS (SELECT 1 FROM post t WHERE t.id=r.target AND t.person=$2 AND r.kind='post report')
+        WHERE ${reviewable}
         ORDER BY r.created_at`,
         c.user.id,
         c.me.id,
@@ -640,7 +653,7 @@ export const peopleActions = {
     }
   }),
   separateProfile: action(
-    { ticket: id, name, institution: short(180), verified: z.literal(true) },
+    { ticket: id, revision: z.int().nonnegative().default(0), name, institution: short(180), verified: z.literal(true) },
     async (c, d) => {
       requireStaff(c)
       requireVerifiedSession(c)
@@ -653,6 +666,7 @@ export const peopleActions = {
           c.user.id,
         ),
       )
+      await checkReviewRevision(c, d.ticket, d.revision)
       check(!(await c.one('SELECT id FROM person WHERE account=$1', row.account)))
       await checkNoClaim(c, row.account)
       const person = await c.one(
@@ -691,20 +705,6 @@ export const peopleActions = {
     )
     await c.audit('guest', row.id)
     return { note: 'Guest record created.' }
-  }),
-  resolve: action({ ticket: id }, async (c, { ticket }) => {
-    requireStaff(c)
-    missing(
-      await c.one(
-        `UPDATE request r SET resolved_at=now() WHERE id=$1 AND kind<>'profile claim' AND resolved_at IS NULL AND account IS DISTINCT FROM $2
-        AND person IS DISTINCT FROM $3 AND NOT EXISTS (SELECT 1 FROM post t WHERE t.id=r.target AND t.person=$3 AND r.kind='post report') RETURNING id`,
-        ticket,
-        c.user.id,
-        c.me.id,
-      ),
-    )
-    await c.audit('resolve', ticket)
-    return {}
   }),
   suspend: action({ person: id }, async (c, { person }) => {
     requireStaff(c)

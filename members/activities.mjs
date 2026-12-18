@@ -1,3 +1,4 @@
+import { checkReviewRevision } from './coordination.mjs'
 import { notify, notifyRegistered } from './mail.mjs'
 import { z } from 'zod'
 import { action, check, id, missing, requireMember, requireVerifiedSession, required, requireStaff } from './core.mjs'
@@ -185,7 +186,7 @@ export const activityActions = {
     },
   ),
   grant: action(
-    { activity: id, person: id, expires: z.iso.datetime(), ticket: id.optional() },
+    { activity: id, person: id, expires: z.iso.datetime(), ticket: id.optional(), revision: z.int().nonnegative().default(0) },
     async (c, d) => {
       requireStaff(c)
       requireVerifiedSession(c)
@@ -219,6 +220,7 @@ export const activityActions = {
             d.activity,
           ),
         )
+        await checkReviewRevision(c, d.ticket, d.revision)
       }
       await c.one(
         `INSERT INTO organizer(activity,person,expires) VALUES($1,$2,$3)

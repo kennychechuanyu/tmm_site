@@ -8,9 +8,11 @@ import { recognitionActions } from './recognition.mjs'
 import { eventClaims } from './event-claims.mjs'
 import { profileClaims } from './profile-claims.mjs'
 import { financeActions } from './finance.mjs'
+import { coordinationActions } from './coordination.mjs'
 import { reminderActions } from './reminders.mjs'
 
 const actions = {
+  ...coordinationActions,
   ...reminderActions,
   ...financeActions,
   ...authActions,

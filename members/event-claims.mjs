@@ -1,3 +1,4 @@
+import { checkReviewRevision } from './coordination.mjs'
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { action, check, digest, id, missing, name, requireVerifiedSession, requireStaff } from './core.mjs'
 import { z } from 'zod'
@@ -130,7 +131,7 @@ export const eventClaims = {
       return { note: 'Record connected. Review each certificate before accepting it.' }
     },
   ),
-  attendanceReview: action({ ticket: id, verified: z.literal(true), name }, async (c, d) => {
+  attendanceReview: action({ ticket: id, revision: z.int().nonnegative().default(0), verified: z.literal(true), name }, async (c, d) => {
     requireStaff(c)
     requireVerifiedSession(c)
     const request = missing(
@@ -146,6 +147,7 @@ export const eventClaims = {
         c.user.id,
       ),
     )
+    await checkReviewRevision(c, d.ticket, d.revision)
     check(!request.person || request.name === d.name, 'Check the name against the linked profile.', 409)
     let person = request.person
     if (!person) {

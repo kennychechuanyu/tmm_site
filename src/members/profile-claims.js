@@ -128,11 +128,11 @@ export function pendingProfile(p) {
   </section>`
 }
 
-export function reviewProfiles({ claims, matches, ownerReady }) {
+export function reviewProfiles({ claims, matches, ownerReady, matchesOnly }) {
   if (!claims) return null
   return html`<section class="claim-review">
-    <h2>Profile claims (${claims.length})</h2>
-    ${!claims.length && html`<p>No profile claims awaiting review.</p>`}
+    ${!matchesOnly && html`<h2>Profile claim</h2>`}
+    ${!matchesOnly && !claims.length && html`<p>No profile claims awaiting review.</p>`}
     ${
       claims.length > 0 &&
       html`<p>Confirm the new sign-in email with the person through a channel you already trust.

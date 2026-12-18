@@ -84,9 +84,9 @@ export const approveOrganizer = (r) =>
     'Grant event access',
     html`<p>Approve ${r.applicant} for this activity only.</p>
     ${text('expires', 'Expires within one year · ' + zone, '', { type: 'datetime-local' })}`,
-    (d) => change('grant', { ticket: r.id, activity: r.target, person: r.person, expires: iso(d.expires) }),
+    (d) => change('grant', { ticket: r.id, revision: r.revision, activity: r.target, person: r.person, expires: iso(d.expires) }),
   )
-function calendarButton(event) {
+export function calendarButton(event) {
   return btn(
     'Add to calendar',
     () => {
@@ -99,7 +99,7 @@ function calendarButton(event) {
     'link',
   )
 }
-function meetingButton(activity) {
+export function meetingButton(activity) {
   return btn(
     'Join meeting',
     async () => {
@@ -136,15 +136,24 @@ export async function activities(selected) {
       ${eventForm()}
     </section>`
   }
-  const { events } = await api('calendar')
+  const { events: calendar } = await api('calendar')
+  const events = calendar.filter(e => !app.state.staff || e.mine || e.assigned || e.booking ||
+    e.id===selected || ['open','closed'].includes(e.state))
+  const rank = (e) => {
+    if (e.state === 'cancelled' || e.state === 'closed' || Date.parse(e.ends) <= Date.now()) return 3
+    if (e.assigned || e.booking === 'registered') return 0
+    return e.mine || ['interested', 'waitlist'].includes(e.booking) ? 1 : 2
+  }
+  events.sort((a,b) => rank(a)-rank(b) || (rank(a) === 3 ? -1 : 1)*(Date.parse(a.starts)-Date.parse(b.starts)))
   const visible = selected && events.find((e) => e.id === selected)
   if (visible) events.splice(0, 0, ...events.splice(events.indexOf(visible), 1))
   return html`${heading('My activities', 'Times are shown in ' + zone + '. Check here for schedule changes and waitlist promotions.')}
     ${!selected && myResponses()}
-    ${events.map((a) => {
+    ${!events.length && html`<p>No sessions yet. <a href="/activities/">Explore open calls →</a></p>`}
+    ${events.map((a,i) => {
       const upcoming = a.state === 'open' && new Date(a.starts) > new Date()
       const enrolled = ['registered', 'waitlist'].includes(a.booking)
-      return html`<article class=${visible === a ? 'row current-activity' : 'row'}>
+      return html`${!visible && (!i || rank(events[i-1])!==rank(a)) && html`<h2>${['Coming up','Following & proposed','Other sessions','Past & cancelled'][rank(a)]}</h2>`}<article class=${visible === a ? 'row current-activity' : 'row'}>
         ${eventSummary(a)}
         <p>${a.mine ? 'Your proposal · ' : ''}${a.assigned ? 'Organizer · ' : ''}${a.booking}${a.attended ? ' · Attendance confirmed' : ''}
         ${upcoming && html` · ${a.seats} of ${a.capacity} places taken`}</p>
@@ -155,7 +164,7 @@ export async function activities(selected) {
           ${upcoming && (!a.booking || a.booking === 'cancelled') && act('Interested', 'register', { activity: a.id, state: 'interested' })}
           ${upcoming && a.booking && a.booking !== 'cancelled' && act('Cancel', 'register', { activity: a.id, state: 'cancelled' }, 'line', 'Give up your place or remove your interest?')}
           ${['open', 'closed'].includes(a.state) && html`<a href=${eventUrl(a)}>Activity page ↗</a>`}
-          ${(app.state.staff || (a.assigned && app.state.managementLogin)) && html`<a class="line" href=${'#manage/' + a.id}>Manage activity</a>`}
+          ${(a.assigned && app.state.managementLogin) && html`<a class="line" href=${'#manage/' + a.id}>Manage activity</a>`}
         </div>
         ${a.assigned && !app.state.managementLogin && html`<p>Sign in with your password to manage this activity.</p>`}
         ${upcoming && !a.assigned && application(a.id)}
@@ -186,7 +195,7 @@ export async function manage(activity, selected) {
     filters.querySelector('output').textContent = count + ' of ' + duties.length + ' records'
   }
   const canEdit = !started && ['proposed', 'open'].includes(a.state)
-  return html`<a href="#activities">← All activities</a>
+  return html`<a href=${staff ? '#planning' : '#activities'}>← All activities</a>
     ${heading(a.title, stamp(a.starts) + ' · ' + a.state, 'Organizer dashboard')}
     <div class="actions">
       ${staff && a.proposer !== me.id && a.state === 'proposed' && !started && act('Approve and open', 'decideEvent', { activity, state: 'open' }, 'primary')}

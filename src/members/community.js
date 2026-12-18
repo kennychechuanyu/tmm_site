@@ -14,11 +14,6 @@ import {
   change,
   date,
 } from './ui.js'
-import { peopleList, approveOrganizer } from './events.js'
-import { callFor, ideaKind } from '../../members/open-call.mjs'
-import { reviewCalls, reviewIdeas } from './open-call.js'
-import { reviewProfiles } from './profile-claims.js'
-
 const categories = {
   collaboration: 'Research collaboration',
   methods: 'Methods question',
@@ -128,95 +123,4 @@ export async function board(selected) {
       </article>`
     })}
     <p class="aside">Ready to organize a TMM activity? <a href="/activities/">Propose an activity or volunteer to organize one →</a></p>`
-}
-export async function queue() {
-  const queue = await api('queue')
-  const { requests: all, people, log } = queue
-  const requests = all.filter((r) => !callFor(r) && r.kind !== ideaKind)
-  return html`${heading('Coordination', 'Review requests and manage access to TMM.', 'Restricted')}
-    <div class="actions"><a href="#reminders">Team reminders ${app.state.reminder?.due ? '(' + app.state.reminder.due + ' due) ' : ''}→</a><a href="#finance">Finances and reimbursements →</a></div>
-    ${reviewProfiles(queue)}
-    ${fold(
-      'Invite someone to connect a record',
-      form(
-        'Send invitation',
-        html`
-      ${select('person', 'Existing record', peopleList(people.filter((p) => !p.linked && p.status !== 'suspended' && (app.state.owner || p.status !== 'member'))))}
-      ${email('email', 'Verified recipient address')}
-      ${agree('I verified this address against the original application or trusted correspondence.')}
-    `,
-        ({ person, email, agree }) => change('invite', { person, email, verified: agree }),
-      ),
-    )}
-    ${fold(
-      'Add a guest contributor',
-      form(
-        'Create private record',
-        html`
-      ${text('name', 'Name', '', { max: 120 })}${text('institution', 'Institution', '', { optional: true })}`,
-        (d) => change('guest', d),
-      ),
-    )}
-    ${fold(
-      'Suspend or restore eligibility',
-      html`
-      ${form(
-        'Suspend membership',
-        select(
-          'person',
-          'Member',
-          peopleList(people.filter((p) => p.status === 'member' && p.id !== app.state.me.id)),
-        ),
-        (d) =>
-          confirm('End membership, roles and registrations, hide records and sign out this person?') &&
-          change('suspend', d),
-        'danger',
-      )}
-      ${form('Allow rejoining', select('person', 'Suspended person', peopleList(people.filter((p) => p.status === 'suspended'))), (d) => change('reinstate', d))}
-    `,
-    )}
-    ${reviewIdeas(all)}
-    ${reviewCalls(all)}
-    <h2>Requests awaiting review</h2>
-    <p>Use the original correspondence to verify sensitive changes. Closing a request records the decision only. Complete the requested work and notify the requester first.</p>
-    ${!requests.length && html`<p>No open requests.</p>`}
-    ${requests.map(
-      (r) => html`<article class="row">
-      <h3>${r.kind} · ${date(r.created_at)}</h3>
-      ${r.event_title && html`<h4><a href=${'#manage/' + r.target}>${r.event_title}</a></h4><p>${r.applicant} · ${r.institution}</p>`}
-      <p>${r.email || 'Closed account'} ${r.event_title ? '' : r.activity ? html`<a href=${'#manage/' + r.activity + '/' + r.target}>Review this ${r.role} record →</a>` : r.target}</p><p>${r.detail}</p>
-      ${r.kind === 'attendance review' && r.email && fold('Check inaugural attendance',
-        form('Approve attendance privately', html`
-          <p>Use the 15 October 2026 Teams attendance report. Resolve name conflicts and shared links before approving. Registration alone does not count.</p>
-          ${text('name', 'Verified certificate name', '', {max:120})}
-          ${agree('I verified this person’s identity and attendance during the event. This account may receive the certificate.')}
-        `, ({name, agree})=>change('attendanceReview',{ticket:r.id, name, verified:agree})))}
-      ${
-        r.kind === 'possible duplicate' &&
-        r.email &&
-        fold(
-          'Confirm a different person with the same name',
-          form(
-            'Create separate membership',
-            html`
-        ${text('name', 'Verified name', '', { max: 120 })}
-        ${text('institution', 'Institution', '', { optional: true })}
-        ${agree('I verified the applicant is a different person. Leave all existing records untouched.')}
-      `,
-            (d) =>
-              change('separateProfile', {
-                ticket: r.id,
-                name: d.name,
-                institution: d.institution,
-                verified: true,
-              }),
-          ),
-        )
-      }
-      ${r.event_title && (r.eligible ? fold('Approve as organizer', approveOrganizer(r)) : html`<p>Approval requires a current member with a verified account and an upcoming, open activity.</p>`)}
-      ${act('Mark reviewed', 'resolve', { ticket: r.id }, 'line', 'Confirm review is complete?')}
-    </article>`,
-    )}
-    ${fold('Recent changes', html`${log.map((r) => html`<p class="row">${date(r.at)} · ${r.action}<br/>${r.actor} → ${r.target}</p>`)}`)}
-  `
 }

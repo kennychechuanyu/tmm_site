@@ -1,0 +1,188 @@
+import { html, app, api, date } from './ui.js'
+import { roles, events as groupEvents, badge, status, awaitingReview } from './records.js'
+import { calendarButton, meetingButton } from './events.js'
+import { callFor, ideaKind, interestKind } from '../../members/open-call.mjs'
+
+const section = (title, body) => html`<section><h2>${title}</h2>${body}</section>`
+const line = (title, subtitle, action) => html`<div class="workspace-line">
+  <div><h3>${title}</h3><small>${subtitle}</small></div>${action}
+</div>`
+const jump = (href, label) =>
+  html`<a class="workspace-link" href=${href}>${label}<span aria-hidden="true">→</span></a>`
+const fullDate = (d, options) => new Date(d).toLocaleString('en-GB', options)
+function session(e) {
+  const organizer = e.assigned && app.state.managementLogin
+  const start = fullDate(e.starts, { weekday: 'long', hour: '2-digit', minute: '2-digit' })
+  const end = fullDate(e.ends, {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  })
+  return html`<div class="workspace-line next-session">
+    <div class="session-date" aria-hidden="true"><strong>${fullDate(e.starts, { month: 'short' })}</strong>${fullDate(e.starts, { day: 'numeric' })}</div>
+    <div><h3>${e.title}</h3><small>${start} – ${end}</small>
+    <p>${e.assigned ? 'Organizer' : 'Registered'}${e.assigned && !organizer ? ' · Sign in with a password to manage this session.' : ''}</p>
+    <div class="actions">
+      ${e.joining && meetingButton(e.id)}
+      <a href=${(organizer ? '#manage/' : '#activities/') + e.id}>${organizer ? 'Manage session' : 'Session details'} →</a>
+      ${calendarButton(e)}
+    </div></div></div>`
+}
+
+export async function overview() {
+  const { me, requests, reminder, introductions, staff } = app.state
+  const [recognition, { events }] = await Promise.all([api('records'), api('calendar')])
+  const offers = groupEvents(recognition.records.filter((r) => r.state === 'offered'))
+  const issued = groupEvents(recognition.records.filter((r) => r.state === 'issued'))
+  const now = Date.now()
+  const next = events
+    .filter(
+      (e) => (e.assigned || e.booking === 'registered') && e.state === 'open' && Date.parse(e.ends) > now,
+    )
+    .sort((a, b) => Date.parse(a.starts) - Date.parse(b.starts))[0]
+  const live = next && Date.parse(next.starts) <= now
+  const applications = requests.filter(
+    (r) =>
+      r.kind !== interestKind &&
+      (r.decision || !r.resolved_at) &&
+      (r.kind === ideaKind || callFor(r) || r.kind === 'organizer application'),
+  )
+  const fresh = !me.profile.interests && !issued.length && !offers.length && !next && !applications.length
+  const review = offers[0]
+  const latest = issued[0]
+  const sub = live
+    ? 'Your session is in progress.'
+    : review
+      ? 'You have a certificate to review.'
+      : introductions
+        ? 'You have an introduction to review.'
+        : next
+          ? 'Your next session is on ' + fullDate(next.starts, { day: 'numeric', month: 'long' }) + '.'
+          : fresh && me.visibility === 'public'
+            ? 'Your profile is listed in People.'
+            : me.institution
+  return html`<section class="workspace-title">
+    <p class="eyebrow">My TMM</p><h1>${me.name}</h1>${sub && html`<p>${sub}</p>`}
+  </section>
+  <div class="workspace-grid">
+    <div>
+      ${live && section('In progress', session(next))}
+      ${
+        fresh &&
+        section(
+          'Start here',
+          html`
+        ${line('Add your research interests', 'Help members find you in People.', html`<a class="primary" href="#profile">Edit profile</a>`)}
+        ${line('Explore open calls', 'Apply to organize or request a registration notice.', html`<a href="/activities/">View calls →</a>`)}`,
+        )
+      }
+      ${
+        review &&
+        section(
+          'For your review',
+          html`
+        ${line(
+          review[0].title,
+          date(review[0].starts) + ' · ' + review.map((r) => roles[r.role]).join(' · '),
+          html`<a class="primary" href="#records">Review</a>`,
+        )}
+        ${offers.length > 1 && jump('#records', 'Review all ' + offers.length + ' events')}`,
+        )
+      }
+      ${
+        introductions > 0 &&
+        section(
+          'Introductions',
+          jump(
+            '#board/introductions',
+            introductions === 1 ? 'Review one introduction' : 'Review ' + introductions + ' introductions',
+          ),
+        )
+      }
+      ${!live && next && section('Next session', session(next))}
+      ${awaitingReview(recognition)}
+      ${
+        applications.length > 0 &&
+        section(
+          'Applications',
+          html`${applications
+            .slice(0, 2)
+            .map((r) =>
+              line(
+                callFor(r)?.name ||
+                  r.idea_title ||
+                  events.find((e) => e.id === r.target)?.title ||
+                  'Organizer application',
+                (r.kind === ideaKind ? 'Proposal' : 'Organizer application') +
+                  ' · ' +
+                  (r.decision === 'approved'
+                    ? 'Approved'
+                    : r.decision === 'declined'
+                      ? 'Declined'
+                      : 'Awaiting review'),
+                html`<a href="#activities">Status →</a>`,
+              ),
+            )}
+        ${applications.length > 2 && jump('#activities', 'All applications')}`,
+        )
+      }
+      ${
+        latest &&
+        section(
+          'Latest certificate',
+          html`<article class="brief">
+        <a class="stamp" href=${latest.length > 1 ? '#records' : '#certificate/' + latest[0].id}
+          aria-label=${'View certificates for ' + latest[0].title}>${badge(latest)}</a>
+        <div><small>${date(latest[0].starts)}</small><h3>${latest[0].title}</h3>
+        ${latest.map(
+          (r) => html`<div class="brief-role"><a href=${'#certificate/' + r.id}>${roles[r.role]} →</a>
+          <small>${status(r)}</small></div>`,
+        )}</div></article>
+          <div class="actions"><a href="#records">All certificates →</a><a href="#statement">Prepare service record →</a></div>`,
+        )
+      }
+      ${
+        !review &&
+        !latest &&
+        !recognition.pending?.length &&
+        section('Attended a TMM event?', jump('#records', 'Find an attendance certificate'))
+      }
+      ${!fresh && !next && !applications.length && section('Activities', jump('#activities', 'Browse activities and registrations'))}
+    </div>
+    <aside>
+      ${section(
+        'My profile',
+        html`<div class="workspace-identity">
+          ${me.photo && html`<img alt="" width="50" height="50" src=${me.photo}>`}
+          <p>${[me.name, me.institution].filter(Boolean).join(' · ')}</p>
+        </div>
+        <small>${me.visibility === 'public' ? 'Listed in People' : 'Directory access limited'} · Sign-in email private</small>
+        <div class="actions">${!fresh && html`<a href="#profile">Edit profile</a>`}${
+          me.visibility === 'public' && html`<a href=${'/people/#person/' + me.id}>Public view ↗</a>`
+        }</div>`,
+      )}
+      ${section(
+        'Get involved',
+        html`
+        ${!fresh && jump('/activities/', 'Explore open calls')}
+        ${jump('#activities/propose', 'Propose an activity')}
+        ${jump('#directory', 'Find people')}
+        ${jump('#board', 'Community board')}`,
+      )}
+      ${
+        staff &&
+        section(
+          'Coordination',
+          html`
+        ${jump('#queue', 'Review inbox (' + app.state.inboxCount + ')')}
+        ${reminder?.due > 0 && html`<a class="attention" href="#reminders">${reminder.due === 1 ? 'One follow-up due' : reminder.due + ' follow-ups due'} →</a>`}
+        ${jump('#reminders', 'Team reminders')}
+        ${jump('#finance', 'Finances')}`,
+        )
+      }
+      ${jump('/community/', 'How TMM works')}
+    </aside>
+  </div>`
+}

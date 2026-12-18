@@ -74,15 +74,15 @@ The public instructions are at `/community/recognition/#inaugural`. A contributo
 - For attendance, check the Teams participants and in-meeting activity sections against the final registration export. Confirm a positive interval within 15:30–19:30 CEST on 15 October 2026. A registration, duration outside the programme or an unverified name alone is insufficient. Leave ambiguous names, reused links, conflicting accounts and missing addresses for individual review. The certificate makes no claim to hours or completion.
 - `prepareInaugural` in `scripts/members/inaugural.mjs` takes verified organizer contacts, screened attendees and the authorizing owner address from the private operator environment. It defaults to a read-only check. Its one-time transaction logs operator offers without sending mail. Keep input files, addresses and reports outside the checkout.
 - Existing profiles receive private offers. For other attendees a single-use match holds an encrypted name until they consent to a private guest profile. Only an operator may create matches. The web service may read and consume them. Unclaimed matches expire after 180 days and daily maintenance clears them. Like invitation tokens, matches are omitted from recovery snapshots. After recovery reconcile unresolved eligibility with the original reports before making new offers. Never replay the original batch.
-- In **Coordination**, open **Check inaugural attendance** for an attendance review request. Independently confirm the account, person and attendance. Check for an existing profile first. Choose **Approve attendance privately** only after verification. A request alone cannot issue a certificate. Communicate unresolved cases individually when authorized.
+- In **Coordination → Inbox**, open the request and choose **Check inaugural attendance** for an attendance review request. Independently confirm the account, person and attendance. Check for an existing profile first. Choose **Approve attendance privately** only after verification. A request alone cannot issue a certificate. Communicate unresolved cases individually when authorized.
 
 ## Activity calls
 
 The public overview at `/activities/` explains the process. Each entry in `members/open-call.mjs` has a stable request ID. Keep it separate from every scheduled meeting or round.
 
-Members can submit an idea at `/my-tmm/#activities/propose` without dates, an organizing commitment or a capacity. Review it under **Coordination → Activity proposals** and agree with the member on what may be shared. A proposal may wait for a willing Lead. Closing the request does not publish it, grant access or reserve a place. For a dated meeting use `/my-tmm/#activities/schedule`.
+Members can submit an idea at `/my-tmm/#activities/propose` without dates, an organizing commitment or a capacity. Review it under **Coordination → Inbox** and agree with the member on what may be shared. A proposal may wait for a willing Lead. Closing the request does not publish it, grant access or reserve a place. For a dated meeting use `/my-tmm/#activities/schedule`.
 
-1. In **Coordination → Activity responses**, review the volunteer's preferred role, idea and support needs. Agree privately on a lead organizer, who will do what and when to review the arrangement. Get permission from both parties before making introductions. An application or a notice request gives no access, place or credit.
+1. In **Coordination → Activities**, review the volunteer's preferred role, idea and support needs. Agree privately on a lead organizer, who will do what and when to review the arrangement. Get permission from both parties before making introductions. An application or a notice request gives no access, place or credit.
 2. When a lead organizer has agreed and the team is ready, change that entry's stage from `recruiting` to `preparing` in the site release. This closes new applications for that activity. Follow up with pending applicants before closing their requests. If the team steps down, reopen recruitment by restoring `recruiting`.
 3. Use a separate dated proposal for each session with agreed timing, capacity and participation criteria. A coordinator other than the proposer approves it. Grant any event access separately to eligible organizers for that event only.
 4. Once registration opens, refresh the private notice list. Contact only current requesters individually and mark each notice sent. The site does not send recruitment mail, copy addresses to the mailing list or transfer interest into registration.
@@ -109,8 +109,18 @@ Management requires a verified password session or an authenticator sign-in. Ema
 
 ## Coordination reminders
 
-In **My TMM → Coordination → Team reminders**, a coordinator can set the next follow-up, assign a current coordinator, and optionally record a separate deadline. Mark dates from unconfirmed calls as provisional. An item stays on the team overview from its follow-up date in Brussels until someone reschedules or completes it. Reopen a completed item to continue tracking it. Reassign work after a coordinator leaves.
+In **My TMM → Coordination → Reminders**, a coordinator can set the next follow-up, assign a current coordinator, and optionally record a separate deadline. Mark dates from unconfirmed calls as provisional. An item stays on the team overview from its follow-up date in Brussels until someone reschedules or completes it. Reopen a completed item to continue tracking it. Reassign work after a coordinator leaves.
 
 Only coordinators can read or update reminders. Changes use a revision check and are recorded in the audit log. No messages are sent. Calendar downloads copy the title and follow-up date to a personal calendar and do not sync later edits. Keep credentials, applicant data and sensitive financial details out of reminders.
 
 Apply the reminder table and runtime grants before deploying the matching web service. Include reminders in encrypted backups. Restoring an older snapshot starts with an empty reminder list.
+
+## Review inbox and handoffs
+
+Use **Coordination → Inbox** for member requests, proposed sessions, community posts and service records. The network owner also reviews profile claims here. A request waiting for a reply is kept separate from actionable work. Registration notices are listed under **Activities**. Follow-up dates are under **Reminders**.
+
+For a member request, **Manage follow-up** assigns a coordinator and saves a short team note. Omit sensitive information. The note stays within the team and the assignment does not change permissions. A stale revision must be reloaded before saving. Existing profile claims use their dedicated question and reply process.
+
+Approve or decline activity proposals and open-call applications after review. Members see their decisions under **Activities**. These decisions send no email, publish no session and grant no organizer permissions. Previous requests closed without a decision stay closed. Use **People** for invitations, guest records and eligibility changes. Use **Recent changes** for the audit log.
+
+Install the request review table before releasing the web service. Apply only SELECT, INSERT and UPDATE to the web role for this table. Older encrypted snapshots restore with an empty review table.

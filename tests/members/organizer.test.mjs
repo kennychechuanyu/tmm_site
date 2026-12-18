@@ -35,7 +35,7 @@ test('An organizer can manage one assigned event but cannot approve their own co
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await page.locator('input[name=code]').first().fill(totp(setup.key))
   await page.getByRole('button', { name: 'Verify authenticator' }).click()
-  await page.getByRole('navigation', { name: 'Member area' }).getByText('My activities', { exact: true }).click()
+  await page.getByRole('navigation', { name: 'Member area' }).getByText('Activities', { exact: true }).click()
   await page.getByText('Manage activity').click()
   await page.getByText('Recognition review').waitFor()
   assert.equal(await page.getByText('Assign to profile').count(), 0)

@@ -385,7 +385,7 @@ export async function directory(person) {
     </section>`
     )
   }
-  return html`${!publicOnly && heading('Find members', 'Search public and members-only profiles.')}
+  return html`${!publicOnly && heading('Find members', 'Search by research interest, institution or activity.')}
     <div class="directory-tools" @keydown=${(e) => {
       if (e.key === 'Escape' && search.open && e.target.type !== 'search') toggle()
     }}>
@@ -802,6 +802,10 @@ export async function records() {
             <a href="/contact/">Ask about a missing contribution →</a>
           </section>`
     }
+    ${active.some(r => r.visible || r.link_expires) && fold('Manage certificate sharing',html`
+      <p>${active.filter(r=>r.visible).length} public certificates · ${active.filter(r=>r.link_expires).length} active review links</p>
+      ${act('Stop sharing certificates','hideCertificates',{person:app.state.me.id},'link',
+        'Disable all public and temporary certificate links? Your profile, event programs and downloaded copies will remain.')}`)}
     ${history.length > 0 && fold('Declined and revoked records', years(history))}
     ${!rows.some((r) => r.inaugural) && ['member', 'guest'].includes(app.state.me.status) && attendanceHelp()}
     ${app.state.me.status === 'guest' && html`<p>You can keep these records as a guest. To take part in member activities, <a href="#join">join TMM for free</a>.</p>`}
