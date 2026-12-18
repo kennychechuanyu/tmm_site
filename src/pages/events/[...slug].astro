@@ -105,6 +105,13 @@ const groupedPanels = talks.some((t) => (t.panel?.length ?? 0) > 0);
 
 <PageLayout
   title={event.data.title}
+  detail={d ? {
+    kind: "event",
+    start: eventSpan?.start ?? d.toISOString().slice(0, 10),
+    end: event.data.endDate?.toISOString().slice(0, 10) ?? eventSpan?.end,
+    location: event.data.location,
+    speakers: speakers.map(({ name }) => name),
+  } : undefined}
   description={event.data.description}
   subtitle={event.data.deck}
   eyebrow={eyebrow}

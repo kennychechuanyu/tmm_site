@@ -1,6 +1,7 @@
 ---
 title: "TMM Founding Discussion: Bridging Theory, Modeling & Measurement"
 description: "The first time we all sat down together."
+summary: "Researchers at TMM’s founding discussion examined how theory shapes measurement, where cognitive and statistical models overlap, and how findings accumulate."
 date: 2025-11-14
 type: meeting-notes
 featured: true

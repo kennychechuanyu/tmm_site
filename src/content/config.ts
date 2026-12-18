@@ -8,6 +8,7 @@ const news = defineCollection({
     title: z.string(),
     description: z.string(),
     date: z.coerce.date(),
+    summary: z.string().optional(),
     author: z.string().optional(),
     type: z.enum(["meeting-notes", "announcement", "update"]).default("update"),
     featured: z.boolean().default(false),

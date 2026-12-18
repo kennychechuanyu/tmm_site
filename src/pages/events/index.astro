@@ -25,7 +25,7 @@ const pastEvents = allEvents
 
 <BaseLayout
   title="Events & registration"
-  description="TMM conferences, workshops, webinars, and meetups on psychological theory, modeling, and measurement."
+  description="Find TMM events on psychological theory, modeling and measurement. Check session dates, register and browse past talks and panel discussions."
   image="/images/share/events.png"
 >
   <ActivitiesHeader current="events" />
@@ -52,7 +52,7 @@ const pastEvents = allEvents
           return (
             <li>
               <a
-                href={`/events/${event.id}`}
+                href={`/events/${event.id}/`}
                 data-local-date={startsAt}
                 data-tz={event.data.timezone}
                 class="group grid grid-cols-[5.5rem_1fr] items-start gap-x-6 py-6 sm:grid-cols-[7rem_1fr] md:gap-x-10 md:py-7"
@@ -115,7 +115,7 @@ const pastEvents = allEvents
           return (
             <li>
               <a
-                href={`/events/${event.id}`}
+                href={`/events/${event.id}/`}
                 data-local-date={startsAt}
                 data-tz={event.data.timezone}
                 class="group grid grid-cols-[5.5rem_1fr] items-start gap-x-6 py-6 sm:grid-cols-[7rem_1fr] md:gap-x-10 md:py-7"

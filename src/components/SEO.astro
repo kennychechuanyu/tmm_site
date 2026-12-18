@@ -1,10 +1,11 @@
 ---
+import { searchMetadata, type Detail } from "../utils/search";
+
 interface Props {
+  detail?: Detail;
   title: string;
   description: string;
   image?: string;
-  canonicalURL?: string;
-  type?: "website" | "article";
   noindex?: boolean;
 }
 
@@ -12,20 +13,22 @@ const {
   title,
   description,
   image = "/images/share/home.png",
-  canonicalURL = Astro.url.href,
-  type = "website",
+  detail,
   noindex = false,
 } = Astro.props;
 
-const siteTitle = "TMM — Theory, Model, Measurement";
-const fullTitle = title === siteTitle || title.includes("TMM") ? title : `${title} | TMM`;
+const url = new URL(Astro.url.pathname, Astro.site);
+const canonicalURL = url.href;
+const type = detail?.kind === "article" ? "article" : "website";
 const imageURL = new URL(image, Astro.site).href;
+const { fullTitle, siteName, json } = searchMetadata(url, title, description, imageURL, detail);
 ---
 
 <title>{fullTitle}</title>
 <meta name="title" content={fullTitle} />
 <meta name="description" content={description} />
-<link rel="canonical" href={canonicalURL} />
+{!noindex && <link rel="canonical" href={canonicalURL} />}
+{!noindex && <script type="application/ld+json" is:inline set:html={json} />}
 {noindex && <meta name="robots" content="noindex" />}
 
 <meta property="og:type" content={type} />
@@ -36,7 +39,7 @@ const imageURL = new URL(image, Astro.site).href;
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content={fullTitle} />
-<meta property="og:site_name" content={siteTitle} />
+<meta property="og:site_name" content={siteName} />
 
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:url" content={canonicalURL} />

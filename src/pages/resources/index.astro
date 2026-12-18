@@ -23,7 +23,7 @@ const resources: { title: string; type: string; source: string; year: number; de
 
 <PageLayout
   title="Resources"
-  description="Curated resources on theory, modeling, and measurement in psychological science."
+  description="Explore readings on data versus phenomena, theory testing and the limits of scientific understanding, with references and questions for discussion."
   subtitle="Curated resources on theory, modeling, and measurement in psychological science"
   image="/images/share/resources.png"
 >
@@ -37,7 +37,7 @@ const resources: { title: string; type: string; source: string; year: number; de
       <div class="mt-10 grid gap-10 sm:grid-cols-2">
         {collections.map((c) => (
           <a
-            href={`/resources/${c.slug}`}
+            href={`/resources/${c.slug}/`}
             class="group flex flex-col border-t border-slate-900 pt-5 dark:border-slate-100"
           >
             <span class="font-sans text-sm font-semibold text-accent-800 dark:text-accent-300">

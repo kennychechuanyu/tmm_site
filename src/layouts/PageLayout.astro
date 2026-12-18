@@ -1,7 +1,10 @@
 ---
 import BaseLayout from "./BaseLayout.astro";
 
+import type { Detail } from "../utils/search";
+
 interface Props {
+  detail?: Detail;
   title: string;
   description: string;
   subtitle?: string;
@@ -11,10 +14,10 @@ interface Props {
   noindex?: boolean;
 }
 
-const { title, description, subtitle, eyebrow, compact = false, image, noindex } = Astro.props;
+const { title, description, subtitle, eyebrow, compact = false, image, noindex, detail } = Astro.props;
 ---
 
-<BaseLayout title={title} description={description} image={image} noindex={noindex}>
+<BaseLayout title={title} description={description} image={image} noindex={noindex} detail={detail}>
   <section class:list={["page-head", compact && "is-compact"]}>
     <div class="container-wide">
       {eyebrow && <p class="page-kicker"><slot name="parent" />{eyebrow}</p>}
