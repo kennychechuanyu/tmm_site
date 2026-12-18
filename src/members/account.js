@@ -140,7 +140,7 @@ export function login() {
     content = form(
       'Sign in with code',
       html`
-      <p>Check ${address}. An account using an authenticator requires your password.</p>${deliveryHelp}${otp()}
+      <p>Check ${address}. Network owners and accounts with two-step sign-in must use a password.</p>${deliveryHelp}${otp()}
     `,
       async (d) => {
         await api('codeLogin', { ...d, email: address })
@@ -157,7 +157,7 @@ export function login() {
     content = form(
       'Send verification code',
       html`
-      <p>${step === 'code' ? 'For an existing, verified account without an authenticator.' : step === 'reset' ? 'Set a new password with your verified email.' : 'Use an email you expect to keep. We’ll send you a code to set your password. After signing in, join for free or connect an existing record.'}</p>
+      <p>${step === 'code' ? 'For verified accounts without two-step sign-in. Network owners use a password.' : step === 'reset' ? 'Set a new password with your verified email.' : 'Use an email you expect to keep. We’ll send you a code to set your password. After signing in, join for free or connect an existing record.'}</p>
       ${email('email', 'Sign-in email', address)}
     `,
       async ({ email }) => {
@@ -301,7 +301,7 @@ export function settings() {
                   form(
                     'Generate setup key',
                     html`
-            <p>Required for coordinators and organizers. After setup, email codes alone can no longer sign you in.</p>
+            <p>${app.state.owner ? 'Optional for this account. After setup, each sign-in will require your password and a six-digit code.' : 'Required for coordinators and organizers. After setup, email codes alone can no longer sign you in.'}</p>
             <p>Enter your current My TMM password. You’ll scan a QR code with an authenticator app in the next step.</p>
             ${password('password', 'My TMM password')}`,
                     async (d) => {

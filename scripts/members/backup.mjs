@@ -119,12 +119,21 @@ export async function restoreBackup(config, path) {
   return transaction(config.pool, async (db) => {
     const columns = await schema(db)
     // Older backups have no owner grant. Both fields restore as NULL.
-    const beforeFinance = columns.filter((c) => c.table_name !== 'finance_entry')
+    const beforePassword = columns.filter(
+      (c) =>
+        !(c.table_name === 'staff' && c.column_name === 'owner_password_since') &&
+        !(c.table_name === 'session' && c.column_name === 'owner_password'),
+    )
+    const beforeFinance = beforePassword.filter((c) => c.table_name !== 'finance_entry')
     const beforeClaims = beforeFinance.filter((c) => c.table_name !== 'event_claim')
     const previous = beforeClaims.filter(
       (c) => c.table_name !== 'staff' || !['owner_account', 'owner_since'].includes(c.column_name),
     )
-    if (![columns, beforeFinance, beforeClaims, previous].some((shape) => JSON.stringify(data.columns) === JSON.stringify(shape)))
+    if (
+      ![columns, beforePassword, beforeFinance, beforeClaims, previous].some(
+        (shape) => JSON.stringify(data.columns) === JSON.stringify(shape),
+      )
+    )
       throw Error('Backup schema mismatch.')
     for (const table of [...tables, ...transient]) {
       await db.one(`LOCK TABLE tmm."${table}" IN ACCESS EXCLUSIVE MODE NOWAIT`)

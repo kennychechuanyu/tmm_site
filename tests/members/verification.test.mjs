@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { serve } from '../../scripts/members/http.mjs'
 import { sample, sampleAddress } from '../../scripts/members/sample.mjs'
-import { appointOwner, installOwnerPolicy } from '../../scripts/members/network-owner.mjs'
+import { appointOwner, installOwnerPolicy, useOwnerPassword } from '../../scripts/members/network-owner.mjs'
 import { account, client, password, totp } from './client.mjs'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -297,4 +297,70 @@ test('The verifier checks original bytes, scope and live status without uploadin
   assert.equal(await page.locator('.certificate').count(), 0)
   await page.goto(path)
   await capture(page, 'lookup-mobile')
+})
+
+test('Password sign-in is scoped to the current owner and a newly issued session', async (t) => {
+  const { c, owner, records, page } = await preview(t)
+  const { me } = await owner('state')
+  const record = records.find((r) => r.role === 'lead').id
+  await c.pool.query("UPDATE recognition SET state='draft',approved_by=NULL,issued_name=NULL WHERE id=$1", [
+    record,
+  ])
+  const setup = await owner('enroll', { password })
+  await owner('challenge', { code: totp(setup.key), recovery: false })
+  await c.pool.query('INSERT INTO staff(person) VALUES ($1)', [me.id])
+  await assert.rejects(useOwnerPassword(c.pool, me.id, sampleAddress), {
+    status: 403,
+  })
+  await appointOwner(c.pool, me.id, sampleAddress, true)
+  const pending = client(c)
+  const credentials = { email: sampleAddress, password }
+  assert.equal((await pending('login', credentials)).challenge, true)
+  await assert.rejects(useOwnerPassword(c.runtime, me.id, sampleAddress), {
+    status: 403,
+  })
+  await assert.rejects(useOwnerPassword(c.pool, me.id, 'other@example.test'), {
+    status: 403,
+  })
+  await useOwnerPassword(c.pool, me.id, sampleAddress)
+  assert.equal((await owner('state')).me, undefined)
+  assert.equal((await c.pool.query('SELECT 1 FROM "twoFactor" WHERE "userId"=$1', [me.account])).rowCount, 0)
+  await pending('challenge', { code: setup.backupCodes[0], recovery: true }, 400)
+  await c.pool.query('DELETE FROM "rateLimit"')
+  const post = client(c)
+  const sent = c.inbox.length
+  await post('sendCode', { email: sampleAddress })
+  assert.equal(c.inbox.length, sent)
+  await post('codeLogin', { email: sampleAddress, otp: '01234567' }, 400)
+  await post('login', { ...credentials, password: 'wrong-password' }, 400)
+  assert.deepEqual(await post('login', credentials), { challenge: false })
+  const state = await post('state')
+  assert.equal(state.enrolled, false)
+  assert.equal(state.strong, false)
+  assert.equal(state.owner, true)
+  assert.equal((await post('finance')).canWrite, true)
+  assert.equal((await post('queue')).ownerReady, true)
+  await post('approveOwnRecord', {
+    record,
+    profileVersion: me.profile_version,
+  })
+  await c.pool.query('UPDATE session SET owner_password=false WHERE "userId"=$1', [me.account])
+  await post('finance', {}, 403)
+  await page.goto(c.origin + '/my-tmm/')
+  await page.locator('input[name=email]').fill(sampleAddress)
+  await page.locator('input[name=password]').fill(password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.locator('a[href="#finance"]').first().click()
+  await page.getByRole('heading', { name: 'Finances', exact: true }).waitFor()
+  await appointOwner(c.pool, me.id, null, false)
+  assert.equal(
+    (await c.pool.query('SELECT owner_password_since FROM staff WHERE person=$1', [me.id])).rows[0]
+      .owner_password_since,
+    null,
+  )
+  await c.pool.query('DELETE FROM "rateLimit"')
+  const after = client(c)
+  await after('login', credentials)
+  assert.equal((await after('state')).staff, false)
+  await after('finance', {}, 403)
 })

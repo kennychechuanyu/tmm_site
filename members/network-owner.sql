@@ -3,6 +3,8 @@
 SET LOCAL lock_timeout = '4s';
 ALTER TABLE tmm.staff ADD COLUMN IF NOT EXISTS owner_account text REFERENCES tmm."user"(id) ON DELETE CASCADE;
 ALTER TABLE tmm.staff ADD COLUMN IF NOT EXISTS owner_since timestamptz;
+ALTER TABLE tmm.staff ADD COLUMN IF NOT EXISTS owner_password_since timestamptz;
+ALTER TABLE tmm.session ADD COLUMN IF NOT EXISTS owner_password boolean NOT NULL DEFAULT false;
 CREATE UNIQUE INDEX IF NOT EXISTS one_network_owner ON tmm.staff ((true)) WHERE owner_account IS NOT NULL;
 
 CREATE OR REPLACE FUNCTION tmm.guard_recognition_approval() RETURNS trigger
@@ -36,9 +38,13 @@ BEGIN
        JOIN tmm.activity a ON a.id=NEW.activity AND a.ends<=now() AND a.state IN ('open','closed')
        JOIN tmm."user" u ON u.id=p.account
        JOIN tmm.session s ON s."userId"=u.id
-       JOIN tmm.strong_session m ON m.id=s.id AND NOT m.recovery
+       LEFT JOIN tmm.strong_session m ON m.id=s.id
        WHERE f.person=NEW.person AND p.status='member' AND p.name=NEW.issued_name
-         AND u."emailVerified" AND u."twoFactorEnabled"
+         AND u."emailVerified" AND (
+           (u."twoFactorEnabled" AND NOT m.recovery)
+           OR (u."twoFactorEnabled" IS FALSE AND m.id IS NULL AND s.owner_password
+               AND f.owner_password_since>=f.owner_since AND s."createdAt">=f.owner_password_since)
+         )
          AND s.id=current_setting('tmm.approval_session',true)
          AND s."createdAt">=f.owner_since AND s."createdAt">clock_timestamp()-interval '15 minutes'
          AND s."expiresAt">clock_timestamp()

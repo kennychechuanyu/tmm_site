@@ -138,7 +138,7 @@ export function reviewProfiles({ claims, matches, ownerReady }) {
       claims.length > 0 &&
       html`<p>Confirm the new sign-in email with the person through a channel you already trust.
       TMM emails the applicant when you approve, decline or ask a question. The conversation stays in My TMM. Approval links the profile and its records without granting staff access.</p>
-      ${!ownerReady && html`<p><strong>Sign out and sign in again with your authenticator to review claims.</strong></p>`}`
+      ${!ownerReady && html`<p><strong>Sign out and sign in again to review claims.</strong></p>`}`
     }
     ${claims.map((p) => {
       const request = { ticket: p.ticket, revision: p.revision }
@@ -212,7 +212,7 @@ export function reviewProfiles({ claims, matches, ownerReady }) {
               },
               'danger',
             )
-          : html`<p>Sign out and sign in again with your authenticator first.</p>`
+          : html`<p>Sign out and sign in again first.</p>`
       }
     `,
       )

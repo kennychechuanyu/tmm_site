@@ -677,7 +677,7 @@ export const peopleActions = {
     check(email !== c.user.email)
     if (await c.one(`SELECT 1 FROM person WHERE id=$1 AND status='member'
         AND EXISTS (SELECT 1 FROM staff WHERE owner_account IS NOT NULL)`, person)) {
-      check(c.ownerReady, 'Member profile connections require the network owner with a recent authenticator sign-in.')
+      check(c.ownerReady, 'Member profile connections require the network owner with a recent sign-in.')
     }
     await limit(c.db, c.secret, 'invite', email, 3, 86400)
     c.after.push(await makeInvite(c, person, email))

@@ -76,7 +76,7 @@ export const recognitionActions = {
     requireStaff(c)
     check(c.owner)
     requireRecent(c)
-    check(c.ownerReady, 'Sign out and sign in again with your authenticator to approve this role.')
+    check(c.ownerReady, 'Sign out and sign in again to approve this role.')
     check(c.me.profile_version === d.profileVersion, 'Your profile changed. Reload and review your name.', 409)
     // The trigger independently checks this session against the active owner grant.
     await c.one("SELECT set_config('tmm.approval_session',$1,true)", c.session.id)

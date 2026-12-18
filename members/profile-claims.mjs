@@ -35,7 +35,7 @@ function requireOwner(c) {
   requireStaff(c)
   check(c.owner)
   requireRecent(c)
-  check(c.ownerReady, 'Sign out and sign in again with your authenticator before reviewing claims.')
+  check(c.ownerReady, 'Sign out and sign in again before reviewing claims.')
 }
 
 export async function checkNoClaim(c, account) {

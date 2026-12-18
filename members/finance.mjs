@@ -19,9 +19,9 @@ const active = "NOT EXISTS (SELECT 1 FROM finance_entry v WHERE v.kind='void' AN
 
 async function authorize(c, write = false) {
   requireStaff(c)
-  check(c.strong && !c.recovery)
+  check((c.strong || c.owner) && !c.recovery)
   if (write) {
-    check(c.ownerReady, 'Sign in again with your authenticator to record a transaction.')
+    check(c.ownerReady, 'Sign in again to record a transaction.')
     // Serialize the duplicate, remaining-balance and correction checks across tabs.
     await c.one('SELECT pg_advisory_xact_lock(930058)')
   }

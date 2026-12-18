@@ -57,7 +57,7 @@ One existing coordinator may hold the network owner role. This adds permission t
 
 Members can use a current email at `/my-tmm/#claim` or follow the link on their People page. A verified event match still offers direct connection. Other applicants select a public profile and its audience. No invitation is needed. A private profile, guest record or existing sign-in needs individual assistance through Settings.
 
-1. As network owner, open **My TMM → Coordination → Profile claims** within 15 minutes of signing in with your authenticator. Check the name, institution, roles and verified email.
+1. As network owner, open **My TMM → Coordination → Profile claims** within 15 minutes of signing in. Check the name, institution, roles and verified email.
 2. Independently confirm the person and their new address through an established channel. Public biographical details or a reply from the new address alone are insufficient. Use **Request clarification** for questions. Keep credentials, verification codes and identity documents out of the conversation.
 3. Use **Approve claim** only after confirmation, or **Decline claim** if you cannot establish identity. Approval preserves records, applies the requested audience, closes competing requests and disables earlier invitations and event matches for the profile. Staff and organizer permissions are separate.
 4. If a member confirms loss of their old event mailbox, **Retire a former event email** disables that match and outstanding invitations immediately. The profile remains available for a reviewed claim. Changing the email of an already linked account is a separate recovery process.
@@ -100,3 +100,9 @@ Members can submit an idea at `/my-tmm/#activities/propose` without dates, an or
 2. Grant the incoming maintainer independent access to the [Supabase organization](https://supabase.com/docs/guides/platform/access-control), mail and domain controls and source. If ownership changes, follow the [repository transfer](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository), [Vercel project transfer](https://vercel.com/docs/projects/transferring-projects) and [database transfer](https://supabase.com/docs/guides/platform/project-transfer) procedures as needed. Check target membership, payment requirements and integration support before initiating any transfer. Reconnect integrations separately and update the scope in the setup tool after a verified change.
 3. Verify that the incoming maintainer can deploy privately, roll back, receive a test message and administer a test record. Confirm member sessions, public links and previously hidden records behave as expected.
 4. Revoke outgoing access and old sessions, then rotate SMTP and role credentials with corresponding configuration updates. Preserve the authentication secret until a tested rotation procedure exists. Record the date, deployment ID and outcome outside the public repository.
+
+## Owner sign-in
+
+By default, appointment requires an authenticator. At the verified owner's explicit request, a schema operator can use `useOwnerPassword` in `scripts/members/network-owner.mjs` with the current person's UUID and independently checked email. This removes that account's authenticator and recovery codes, ends its sessions and records the change. The password alone then permits administration, so use a unique password and protect the recovery mailbox. Email codes cannot sign the owner in. The 15-minute window still applies to sensitive actions.
+
+The exception ends at handover. An outgoing coordinator needs two-step sign-in to keep using coordination tools. The owner can enable an authenticator again in Settings.

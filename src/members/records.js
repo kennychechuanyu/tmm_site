@@ -743,7 +743,7 @@ export function awaitingReview({ pending, needsReviewer, ownerReady }, showActio
       <h3>Review your own service</h3>
       <p>As network owner, you can approve each role yourself or leave it for another coordinator.
         Self-approval is shown on the certificate, service record and verification page.</p>
-      ${!ownerReady && html`<p><strong>Sign out and sign in again with your authenticator.</strong>
+      ${!ownerReady && html`<p><strong>Sign out and sign in again.</strong>
         You can approve your roles within 15 minutes of signing in.</p>`}
       ${events(pending).map((group) => html`<div class="owner-event">
         <p><a href=${eventUrl(group[0])}>${group[0].title}</a> · ${date(group[0].starts)}</p>

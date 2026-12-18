@@ -25,7 +25,7 @@ const event = async (c, activity) =>
   missing(await c.one('SELECT * FROM activity WHERE id=$1 FOR UPDATE', activity))
 export async function managed(c, activity) {
   requireMember(c)
-  check(c.strong)
+  check(c.staff || c.strong)
   const row = await event(c, activity)
   check(
     c.staff ||

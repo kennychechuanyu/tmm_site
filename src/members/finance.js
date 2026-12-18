@@ -181,7 +181,7 @@ export async function finance() {
       Expenses include costs paid personally. Reimbursing someone reduces cash and the amount owed without
       counting the expense twice.
     </p>
-    ${app.state.owner && !canWrite && html`<p class="aside">Sign out and sign in again with your authenticator to record a transaction.</p>`}
+    ${app.state.owner && !canWrite && html`<p class="aside">Sign out and sign in again to record a transaction.</p>`}
     ${
       outstanding.length > 0 &&
       html`<h2>Awaiting reimbursement</h2>

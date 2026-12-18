@@ -129,6 +129,9 @@ async function call(ctx, path, body, verify = false) {
   return data
 }
 
+const emailLoginAllowed = `SELECT 1 FROM "user" u WHERE u.email=$1 AND u."emailVerified"
+  AND NOT coalesce(u."twoFactorEnabled",false)
+  AND NOT EXISTS (SELECT 1 FROM staff f WHERE f.owner_account=u.id)`
 const password = z.string().min(1).max(credentialLimit)
 const newPassword = password.regex(newPasswordPattern)
 const otp = z.string().regex(/^\d{8}$/)
@@ -158,22 +161,29 @@ export const authActions = {
   login: action({ email: address, password }, async (c, input) => {
     check(!c.user)
     const data = await call(c, 'sign-in/email', { ...input, rememberMe: false })
+    // Only the session just issued by password sign-in can use the operator's opt-in.
+    // An email code, recovery code or older cookie never marks a session.
+    if (!data.twoFactorRedirect && data.token && data.user?.id) {
+      await c.one(
+        `UPDATE session s SET owner_password=true
+         FROM staff f JOIN "user" u ON u.id=f.owner_account
+         WHERE s."userId"=u.id AND u.id=$1 AND s.token=$2 AND u."emailVerified"
+           AND u."twoFactorEnabled" IS FALSE AND f.owner_password_since>=f.owner_since
+           AND s."createdAt">=f.owner_password_since AND s."expiresAt">now()`,
+        data.user.id,
+        data.token,
+      )
+    }
     return { challenge: Boolean(data.twoFactorRedirect) }
   }),
   sendCode: action({ email: address }, async (c, { email }) => {
     check(!c.user)
-    const allowed = await c.one(
-      'SELECT 1 FROM "user" WHERE email=$1 AND "emailVerified" AND NOT coalesce("twoFactorEnabled",false)',
-      email,
-    )
+    const allowed = await c.one(emailLoginAllowed, email)
     return allowed ? send(c, email, 'sign-in') : { note }
   }),
   codeLogin: action({ email: address, otp }, async (c, input) => {
     check(!c.user)
-    const allowed = await c.one(
-      'SELECT 1 FROM "user" WHERE email=$1 AND "emailVerified" AND NOT coalesce("twoFactorEnabled",false)',
-      input.email,
-    )
+    const allowed = await c.one(emailLoginAllowed, input.email)
     check(allowed, 'Unable to verify your details. Try password sign-in.', 400)
     await call(c, 'sign-in/email-otp', input)
     return {}
