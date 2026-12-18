@@ -1,5 +1,6 @@
 import { ref } from 'lit-html/directives/ref.js'
-import { openToOptions } from '../../members/profile-options.mjs'
+import { repeat } from 'lit-html/directives/repeat.js'
+import { maxProfileLinks, openToOptions } from '../../members/profile-options.mjs'
 import { selectedWorks, workEditor } from './works.js'
 import {
   html,
@@ -49,6 +50,15 @@ export function profileFields(p) {
   ].filter(([, value]) => value)
 }
 
+function linkLabel({ label, url }) {
+  if (label) return label
+  try {
+    return new URL(url).hostname.replace(/^www\./i, '')
+  } catch {
+    return ''
+  }
+}
+
 export const profileDetails = ({ name, institution, photo, profile: p }) => html`
   <article class="profile-view">
     ${
@@ -60,7 +70,7 @@ export const profileDetails = ({ name, institution, photo, profile: p }) => html
       <p class="prose-text">${p.bio}</p>
       ${profileFields(p).map(([label, value]) => html`<p><b>${label}</b> · ${value}</p>`)}
       <div class="actions">
-        ${external(p.website, 'Website')}${external(p.website2, 'Other work')}${p.links?.map((l) => external(l.url, l.label))}
+        ${external(p.website, 'Website')}${external(p.website2, 'Other work')}${p.links?.map((l) => external(l.url, linkLabel(l)))}
         ${p.orcid && external('https://orcid.org/' + encodeURIComponent(p.orcid), 'ORCID')}
         ${p.contact && html`<a href=${'mailto:' + encodeURIComponent(p.contact)}>${p.contact}</a>`}
       </div>
@@ -106,6 +116,67 @@ async function readPhoto(input) {
     reader.readAsDataURL(file)
   })
 }
+function linkEditor(p, changed) {
+  const rows = (p.links || []).map((link) => ({ ...link }))
+  if (p.website2) rows.unshift({ url: p.website2, label: 'Other work' })
+  let root
+  let edited = false
+  const add = () => {
+    if (rows.length >= maxProfileLinks) return
+    rows.push({ url: '', label: '' })
+    draw()
+    root.querySelector('fieldset:last-of-type input').focus()
+  }
+  const remove = (index) => {
+    const [row] = rows.splice(index, 1)
+    draw()
+    if (row.url || row.label) {
+      edited = true
+      changed()
+    }
+    const next = root.querySelectorAll('fieldset')[index]?.querySelector('input')
+    const target = next || root.querySelector('[data-add-link]')
+    target?.focus()
+  }
+  const row = (item, index) => html`<fieldset>
+    <legend>Additional link ${index + 1}</legend>
+    <label>URL<input type="url" maxlength="400" placeholder="https://…" .value=${item.url}
+      ?required=${!!item.label.trim()} @input=${(e) => {
+        item.url = e.target.value
+        edited = true
+      }} /></label>
+    <label>Link name (optional)<input maxlength="80" placeholder="e.g. Google Scholar or OSF"
+      .value=${item.label} @input=${(e) => {
+        item.label = e.target.value
+        edited = true
+        e.target.closest('fieldset').querySelector('input[type=url]').required = !!item.label.trim()
+      }} /></label>
+    ${btn('Remove link', () => remove(index), 'link')}
+  </fieldset>`
+  function draw() {
+    render(html`${repeat(rows, (item) => item, row)}
+      ${rows.length < maxProfileLinks
+        ? html`<button type="button" class="link" data-add-link @click=${add}>Add another link</button>`
+        : html`<small>You can share up to ${maxProfileLinks} additional links.</small>`}`, root)
+  }
+  return {
+    view: html`<div class="profile-links" ${ref((el) => {
+      if (el) {
+        root = el
+        draw()
+      }
+    })}></div>`,
+    values() {
+      // Older profiles may store one URL separately. Keep it intact until a link is edited.
+      if (!edited) return { website2: p.website2 || '' }
+      const links = rows
+        .filter((item) => item.url.trim())
+        .map(({ url, label }) => ({ url: url.trim(), label: label.trim() }))
+      return { website2: '', links }
+    },
+  }
+}
+
 export async function profile() {
   const me = app.state.me,
     p = me.profile
@@ -122,10 +193,12 @@ export async function profile() {
   }
   const selectedInterests = () =>
     Array.from(document.querySelectorAll('.profile-edit .open-to input:checked'), (el) => el.value)
-  const selection = workEditor(p.works, () => {
+  const changed = () => {
     app.dirty = true
     refresh()
-  })
+  }
+  const selection = workEditor(p.works, changed)
+  const links = linkEditor(p, changed)
   let image,
     pending = false,
     revision = 0
@@ -143,7 +216,7 @@ export async function profile() {
     const editor = document.querySelector('.profile-edit form')
     if (!editor) return
     const { name, institution, portrait, ...profile } = Object.fromEntries(new FormData(editor))
-    const result = { ...p, ...profile, openTo: selectedInterests(), works: selection.works }
+    const result = { ...p, ...profile, ...links.values(), openTo: selectedInterests(), works: selection.works }
     if (image !== undefined) delete result.credit
     render(
       preview({
@@ -170,10 +243,18 @@ export async function profile() {
       el.setCustomValidity(
         !el.value || validOrcid(el.value) ? '' : 'Check the ORCID iD, including its final digit.',
       )
-    if (el.type === 'url')
-      el.setCustomValidity(
-        !el.value || /^https?:\/\//i.test(el.value) ? '' : 'Use a link starting with https:// or http://.',
-      )
+    if (el.type === 'url') {
+      let message = ''
+      if (el.value) {
+        if (!/^https?:\/\//i.test(el.value) || !URL.canParse(el.value))
+          message = 'Use a link starting with https:// or http://.'
+        else {
+          const url = new URL(el.value)
+          if (url.username || url.password) message = 'Remove the username and password from this link.'
+        }
+      }
+      el.setCustomValidity(message)
+    }
     app.dirty = true
     refresh()
   }
@@ -225,7 +306,7 @@ export async function profile() {
       image,
       name,
       institution,
-      profile: { ...profile, openTo: selectedInterests(), works: selection.works },
+      profile: { ...profile, ...links.values(), openTo: selectedInterests(), works: selection.works },
     })
     app.dirty = false
     await go()
@@ -281,7 +362,8 @@ export async function profile() {
           ${selection.view}
           <h2>Links & contact <small>(optional)</small></h2>
           ${text('orcid', 'ORCID iD', p.orcid, { optional: true, max: 19, pattern: orcidPattern, hint: '0000-0000-0000-0000' })}
-          ${optional('website', 'Personal website', 400, 'url')}${optional('website2', 'Additional link', 400, 'url')}
+          ${optional('website', 'Personal website', 400, 'url')}
+          ${links.view}
           ${email('contact', 'Public contact email (optional)', p.contact, true)}
         `,
           save,

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { serve } from '../../scripts/members/http.mjs'
 import { account, client, password } from './client.mjs'
+import { maxProfileLinks } from '../../members/profile-options.mjs'
 import { doiFrom, workLink } from '../../members/work-links.mjs'
 import { asWork, lookupWork } from '../../members/work-lookup.mjs'
 
@@ -40,6 +41,74 @@ const profile = {
   timezone: '',
 }
 const mockResponse = () => Response.json({ message: metadata })
+
+test('Additional profile links are optional, editable and separate from the personal website', async (t) => {
+  const c = await serve({ dist: '.members-dist' })
+  t.after(() => c.stop())
+  const email = 'links@example.test'
+  const member = await account(c, email)
+  await member('join', { name: 'Link Example', institution: 'Independent', agree: true })
+  const { me } = await member('state')
+  const website = 'https://example.test/'
+  const website2 = 'https://example.test/other'
+  const existing = { label: 'Lab', url: 'https://example.test/lab' }
+  const save = { person: me.id, name: me.name, institution: me.institution, version: me.profile_version }
+  const submit = (links, status) =>
+    member('saveProfile', { ...save, profile: { ...profile, website, website2, links } }, status)
+  for (const url of ['', 'javascript:alert(1)', 'https://user:pass@example.test/'])
+    await submit([{ ...existing, url }], 400)
+  await submit(Array(maxProfileLinks + 1).fill(existing), 400)
+  await submit([existing], 200)
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 360, height: 800 } })
+  page.setDefaultTimeout(6000)
+  await page.route('**/*', (r) => new URL(r.request().url()).origin === c.origin ? r.continue() : r.abort())
+  await page.goto(c.origin + '/my-tmm/#profile')
+  await page.locator('[name=email]').fill(email)
+  await page.locator('[name=password]').fill(password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  const rows = page.locator('.profile-links fieldset')
+  const url = (i) => rows.nth(i).getByLabel('URL')
+  const label = (i) => rows.nth(i).getByLabel('Link name')
+  const add = page.getByRole('button', { name: 'Add another link' })
+  const remove = (i) => rows.nth(i).getByRole('button', { name: 'Remove link' }).click()
+  const saveForm = async () => {
+    await page.getByRole('button', { name: 'Save profile' }).first().click()
+    await page.getByText('Profile saved.').waitFor()
+  }
+  assert.equal(await url(0).inputValue(), website2)
+  assert.equal(await label(1).inputValue(), 'Lab')
+  await saveForm()
+  assert.equal((await member('state')).me.profile.website2, website2)
+  await add.click()
+  await label(2).fill('Public work')
+  assert.equal(await url(2).evaluate((el) => el.validity.valueMissing), true)
+  await url(2).fill('javascript:alert(1)')
+  assert.equal(await url(2).evaluate((el) => el.checkValidity()), false)
+  await url(2).fill('https://osf.io/example/')
+  await add.click()
+  await url(3).fill('https://www.example.org/archive')
+  await remove(0)
+  await page.locator('.live-preview').getByRole('link', { name: 'Public work' }).waitFor()
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await saveForm()
+  assert.equal(await rows.count(), 3)
+  assert.equal(await url(0).inputValue(), existing.url)
+  await page.goto(c.origin + '/people/#person/' + me.id)
+  const link = (name) => page.locator('.profile-view').getByRole('link', { name, exact: true })
+  assert.equal(await link('Website').getAttribute('href'), website)
+  assert.equal(await link('Lab').getAttribute('href'), existing.url)
+  assert.equal(await link('Public work').getAttribute('href'), 'https://osf.io/example/')
+  assert.equal(await link('example.org').getAttribute('href'), 'https://www.example.org/archive')
+  assert.equal(await link('Other work').count(), 0)
+  await page.goto(c.origin + '/my-tmm/#profile')
+  for (let i = 0; i < 3; i++) await remove(0)
+  await saveForm()
+  assert.equal(await rows.count(), 0)
+  assert.ok(await add.isVisible())
+  assert.deepEqual((await member('state')).me.profile.links, [])
+})
 
 test('DOI imports use a fixed host, preserve the publication title and prepare an editable APA reference', async () => {
   assert.equal(doiFrom('https://doi.org/10.1234%2FMemory.1?source=example'), doi)

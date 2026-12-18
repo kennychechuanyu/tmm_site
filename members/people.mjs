@@ -22,7 +22,7 @@ import { nextReminder } from './reminders.mjs'
 import { cancelUpcoming } from './activities.mjs'
 import { records } from './recognition.mjs'
 import { recipientKey } from './event-claims.mjs'
-import { openToOptions } from './profile-options.mjs'
+import { maxProfileLinks, openToOptions } from './profile-options.mjs'
 import { doiFrom, maxWorks, workKey, workLink } from './work-links.mjs'
 import { checkNoClaim, closeClaims, profileClaimEligible, profileClaimQueue } from './profile-claims.mjs'
 import { activities, ideaKind, interestKind, involvement, roles, teams, volunteerKind } from './open-call.mjs'
@@ -65,6 +65,10 @@ const profile = z.strictObject({
     .optional(),
   website: web,
   website2: web,
+  links: z.array(z.strictObject({
+    label: short(80),
+    url: web.refine((value) => /^https?:\/\//i.test(value)),
+  })).max(maxProfileLinks).optional(),
   orcid,
   contact: z.union([z.literal(''), address]),
   interests: required(360),

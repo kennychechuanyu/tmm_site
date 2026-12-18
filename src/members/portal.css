@@ -862,6 +862,23 @@
 .portal .profile-edit form {
   margin: 0;
 }
+.portal .profile-links {
+  margin: -.5rem 0 1.25rem;
+}
+.portal .profile-links fieldset {
+  min-width: 0;
+  margin: 1.25rem 0 .75rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: .85rem;
+}
+.portal .profile-links legend {
+  font-weight: 600;
+  margin-bottom: .65rem;
+}
+.portal .profile-links label {
+  font-weight: 400;
+  margin-bottom: .65rem;
+}
 .portal .profile-reminder {
   margin: 0 0 2rem;
   padding: 1.2rem 0;
