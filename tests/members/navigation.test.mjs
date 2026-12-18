@@ -33,7 +33,7 @@ test('Both menus group open calls and scheduled events under Activities', async 
     await views.getByRole('link', { name: 'Events & registration' }).click()
     await checkLocation('/events/', 'Events & registration')
     await page.locator('main a[href^="/events/interpretability-panel"]').click()
-    await page.waitForURL('**/events/interpretability-panel*')
+    await page.waitForURL(c.origin + '/events/interpretability-panel/')
     assert.deepEqual(await activeSection.allTextContents(), ['Activities', 'Activities'])
     await page.locator('.page-kicker a').click()
     await checkLocation('/events/', 'Events & registration')
