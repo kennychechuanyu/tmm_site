@@ -15,7 +15,7 @@ npm run members:dev
 
 ### Keep test progress
 
-Run `npm run members:pilot` from this checkout. The pilot listens on `http://127.0.0.1:4329`. Open the invitation in the terminal and create a local account with `kenny@example.test`. Use the eight-digit code printed in the terminal, choose a disposable password of at least 15 characters, then sign in and confirm the profile. Accept the Lead Organizer and Moderator records separately. Opening a new invitation invalidates the previous one. After the profile has been connected, the next launch prints the sign-in page.
+Run `npm run members:pilot` from this checkout. The pilot listens on `http://127.0.0.1:4329`. Open the invitation in the terminal and create a local account with `kenny@example.test`. Use the eight-digit code printed in the terminal, choose a disposable password of 6 to 15 characters, then sign in and confirm the profile. Accept the Lead Organizer and Moderator records separately. Opening a new invitation invalidates the previous one. After the profile has been connected, the next launch prints the sign-in page.
 
 On macOS this uses a private folder at `~/Library/Application Support/TMM/Pilot`. Other supported Unix systems use `~/.local/share/TMM/Pilot`. Use synthetic data on a trusted, single-user computer. Mail and invitations appear in terminal history. Local HTTP cookies are scoped by host, so avoid other untrusted services on the same loopback host. Do not copy this cluster into a production database. The pilot uses its own keys and test roles and never reads production credentials.
 

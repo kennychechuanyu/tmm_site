@@ -39,7 +39,7 @@ export function client(config) {
   return post
 }
 export const code = (config, email) => config.inbox.findLast((m) => m.to === email).text.match(/\b\d{8}\b/)[0]
-export const password = 'Test-only example passphrase!'
+export const password = 'Test-only!42'
 export async function account(config, email) {
   // Each test account represents a different network, all on the same loopback address.
   await config.pool.query('DELETE FROM "rateLimit"')

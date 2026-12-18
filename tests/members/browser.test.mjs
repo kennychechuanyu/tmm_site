@@ -62,11 +62,27 @@ test('Kenny Yu connects an invitation, controls two records and prints a private
     await page.getByText('Junk or Spam', { exact: true }).waitFor()
     await page.getByText('Your TMM verification code', { exact: true }).waitFor()
     await field('otp').fill(code(c, sampleAddress))
+    assert.equal(await field('password').getAttribute('maxlength'), null)
+    assert.equal(await field('password').getAttribute('minlength'), '6')
+    await page.getByText('Choose a password (6–15 characters)').waitFor()
+    for (const [value, valid] of [
+      ['short', false],
+      ['abcd🌿', false],
+      ['abcde🌿', true],
+      ['abcdef', true],
+      ['🌿'.repeat(15), true],
+      ['a'.repeat(16), false],
+    ]) {
+      await field('password').fill(value)
+      assert.equal(await field('password').inputValue(), value)
+      assert.equal(await field('password').evaluate((input) => input.validity.valid), valid)
+    }
     await field('password').fill(password)
     await button('Save password').click()
     await page.getByText('Password saved. Sign in to continue.').waitFor()
     await field('password').waitFor()
     await button('Sign in').waitFor()
+    assert.equal(await field('password').getAttribute('maxlength'), null)
     await field('password').fill(password)
     await button('Sign in').click()
     await page.getByText('Kenny Yu', { exact: true }).first().waitFor()
@@ -260,6 +276,10 @@ test('Kenny Yu connects an invitation, controls two records and prints a private
     await page.getByText('Write a post', { exact: true }).waitFor()
     await nav('Settings').click()
     await page.getByText('Change your password').waitFor()
+    assert.equal(await page.getByText('New password (6–15 characters)').count(), 1)
+    assert.equal(await field('currentPassword').getAttribute('maxlength'), null)
+    assert.equal(await field('newPassword').getAttribute('maxlength'), null)
+    assert.equal(await field('newPassword').getAttribute('minlength'), '6')
     const other = await page.context().newPage()
     other.setDefaultTimeout(5000)
     await other.goto(c.origin + '/my-tmm/#records')

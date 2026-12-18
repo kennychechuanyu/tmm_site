@@ -3,6 +3,10 @@ import { emailOTP, twoFactor } from 'better-auth/plugins'
 import QRCode from 'qrcode'
 import { z } from 'zod'
 import { action, address, check, limit, requireRecent, token } from './core.mjs'
+import { minPasswordLength, newPasswordPattern } from './password-policy.mjs'
+
+// Existing credentials and the random signup placeholder can exceed the new-password limit.
+const credentialLimit = 128
 
 const purposes = {
   'sign-in': 'sign in',
@@ -31,8 +35,8 @@ export function authentication({ pool, origin, secret, mail }) {
       enabled: true,
       autoSignIn: false,
       requireEmailVerification: true,
-      minPasswordLength: 15,
-      maxPasswordLength: 128,
+      minPasswordLength,
+      maxPasswordLength: credentialLimit,
       revokeSessionsOnPasswordReset: true,
     },
     emailVerification: { sendOnSignUp: false, sendOnSignIn: false, autoSignInAfterVerification: false },
@@ -125,7 +129,8 @@ async function call(ctx, path, body, verify = false) {
   return data
 }
 
-const password = z.string().min(15).max(128)
+const password = z.string().min(1).max(credentialLimit)
+const newPassword = password.regex(newPasswordPattern)
 const otp = z.string().regex(/^\d{8}$/)
 const note = 'If this address is eligible, your code should arrive shortly.'
 const send = async (c, email, type) => {
@@ -145,12 +150,12 @@ export const authActions = {
     await call(c, 'email-otp/request-password-reset', { email })
     return { note }
   }),
-  setPassword: action({ email: address, otp, password }, async (c, input) => {
+  setPassword: action({ email: address, otp, password: newPassword }, async (c, input) => {
     check(!c.user)
     await call(c, 'email-otp/reset-password', input)
     return { note: 'Password saved. Sign in to continue.' }
   }),
-  login: action({ email: address, password: z.string().max(128) }, async (c, input) => {
+  login: action({ email: address, password }, async (c, input) => {
     check(!c.user)
     const data = await call(c, 'sign-in/email', { ...input, rememberMe: false })
     return { challenge: Boolean(data.twoFactorRedirect) }
@@ -181,7 +186,7 @@ export const authActions = {
     check(c.user)
     return endSessions(c)
   }),
-  changePassword: action({ currentPassword: password, newPassword: password }, async (c, input) => {
+  changePassword: action({ currentPassword: password, newPassword }, async (c, input) => {
     requireRecent(c)
     await call(c, 'change-password', { ...input, revokeOtherSessions: true })
     return endSessions(c)

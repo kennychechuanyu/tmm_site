@@ -3,8 +3,10 @@ import { findProfile, confirmProfile, pendingProfile } from './profile-claims.js
 import { attendanceHelp } from './attendance.js'
 import roles from '../../members/roles.json'
 import { activities, callFor } from '../../members/open-call.mjs'
+import { minPasswordLength, maxNewPasswordLength, newPasswordPattern } from '../../members/password-policy.mjs'
 import {
   html,
+  nothing,
   app,
   api,
   btn,
@@ -32,11 +34,16 @@ function password(key = 'password', label = 'Password', fresh = false) {
     button.textContent = visible ? 'Hide' : 'Show'
     button.setAttribute('aria-label', visible ? 'Hide password' : 'Show password')
   }
-  return html`<div class="secret-field">
-    ${text(key, label, '', {
+  const range = `${minPasswordLength}–${maxNewPasswordLength} characters`
+  const validate = ({ target }) =>
+    target.setCustomValidity(target.validity.patternMismatch ? `Use ${range} for your password.` : '')
+  return html`<div class="secret-field" @input=${fresh ? validate : nothing}>
+    ${text(key, fresh ? `${label} (${range})` : label, '', {
       type: 'password',
-      min: fresh ? 15 : 1,
-      max: 128,
+      min: fresh ? minPasswordLength : nothing,
+      pattern: fresh ? newPasswordPattern.source : nothing,
+      // Validate the full value instead of silently cutting off a pasted password.
+      max: nothing,
       auto: fresh ? 'new-password' : 'current-password',
     })}
     <button type="button" class="link" aria-label="Show password" @click=${toggle}>Show</button>
@@ -116,7 +123,7 @@ export function login() {
       'Save password',
       html`
       <p>Check ${address} for your code.</p>${deliveryHelp}
-      ${otp()}${password('password', 'Choose a password of 15 to 128 characters', true)}
+      ${otp()}${password('password', 'Choose a password', true)}
     `,
       async (d) => {
         const r = await api('setPassword', { ...d, email: address })
@@ -303,7 +310,7 @@ export function settings() {
           form(
             'Save and sign out everywhere',
             html`
-          ${password('currentPassword', 'Current password')}${password('newPassword', 'New password (at least 15 characters)', true)}
+          ${password('currentPassword', 'Current password')}${password('newPassword', 'New password', true)}
         `,
             (d) => change('changePassword', d),
           ),
