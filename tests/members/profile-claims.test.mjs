@@ -74,6 +74,8 @@ test('Only the owner can approve a verified profile claim. Other claims, links a
   await anon('claimOptions', {}, 401)
   const options = await post('claimOptions')
   const p = options.people.find((p) => p.id === person.id)
+  const publicProfile = async () => (await anon('person', { person: p.id, publicOnly: true })).person
+  assert.equal((await publicProfile()).claimable, true)
   assert.deepEqual(Object.keys(p).sort(), ['id', 'institution', 'name', 'stamp'])
   assert.ok(!JSON.stringify(options).includes('Marcel Binz'))
   const input = await choice(post)
@@ -135,6 +137,9 @@ test('Only the owner can approve a verified profile claim. Other claims, links a
   assert.equal((await old('eventMatch')).match, null)
   await old('claim', { code: invitation, agree: true }, 404)
   assert.equal((await anon('person', { person: p.id, publicOnly: true })).records.length, 0)
+  const linked = await publicProfile()
+  assert.equal(linked.claimable, false)
+  assert.ok(!('account' in linked || 'email' in linked))
   const records = (await post('records')).records
   assert.equal(records.length, 2)
   assert.ok(records.every((r) => !r.visible && r.state === 'offered'))
@@ -348,6 +353,7 @@ test('People and My TMM support search, questions and an owner decision on mobil
   await page.locator('#kenny-yu h3 a').click()
   const lead = page.locator('.profile-view .lead')
   await lead.waitFor()
+  assert.equal(await page.locator('.profile-actions a[href*="#claim/"]').count(), 0)
   await screen(page, 'claim-affiliation')
   assert.equal(
     await lead.evaluate((el) => Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight))),
@@ -416,6 +422,12 @@ test('People and My TMM support search, questions and an owner decision on mobil
   admin.once('dialog', (dialog) => dialog.accept())
   await button(admin, 'Approve claim').click()
   await admin.getByText(/Profile connected. Existing records/).waitFor()
+  const visitor = await pageFor(360)
+  await visitor.goto(c.origin + '/people/')
+  await visitor.locator('#niels-vanhasbroeck h3 a').click()
+  await visitor.locator('.profile-view .lead').waitFor()
+  assert.equal(await visitor.locator('.profile-actions a[href*="#claim/"]').count(), 0)
+  await visitor.close()
   await button(page, 'Check status').click()
   await page.getByRole('heading', { name: 'Your profile is connected' }).waitFor()
   await page.getByText('View certificates →', { exact: true }).click()

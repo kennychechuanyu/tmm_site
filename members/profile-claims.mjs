@@ -10,7 +10,7 @@ const stale = 'This request changed. Refresh My TMM and check its status.'
 const unavailable =
   'This profile cannot be claimed here. If you have an account, sign in with it or request help in Settings.'
 const publicMember = "p.status='member' AND p.visibility='public'"
-const eligible = `${publicMember} AND p.account IS NULL
+export const profileClaimEligible = `${publicMember} AND p.account IS NULL
   AND NOT EXISTS (SELECT 1 FROM staff f WHERE f.person=p.id)
   AND NOT EXISTS (SELECT 1 FROM organizer o WHERE o.person=p.id AND o.expires>now())`
 
@@ -26,7 +26,7 @@ function binding(c, account, email, p) {
 async function candidate(c, person) {
   return c.one(
     `SELECT p.id,p.name,p.institution,p.profile_version FROM person p
-    WHERE p.id=$1 AND ${eligible} FOR UPDATE OF p`,
+    WHERE p.id=$1 AND ${profileClaimEligible} FOR UPDATE OF p`,
     person,
   )
 }
@@ -87,7 +87,7 @@ export async function profileClaimQueue(c) {
   const rows = await c.all(
     `SELECT r.id AS ticket,r.created_at,r.account,r.detail,u.email,u."emailVerified" AS verified,
       p.id,p.name,p.institution,p.profile_version,
-      (${eligible} AND NOT EXISTS (SELECT 1 FROM person a WHERE a.account=u.id)) AS available,
+      (${profileClaimEligible} AND NOT EXISTS (SELECT 1 FROM person a WHERE a.account=u.id)) AS available,
       ARRAY(SELECT DISTINCT x.role FROM recognition x WHERE x.person=p.id AND x.state IN ('offered','issued') ORDER BY x.role) AS roles
     FROM request r JOIN "user" u ON u.id=r.account JOIN person p ON p.id=r.target
     WHERE r.kind=$1 AND r.resolved_at IS NULL AND r.account<>$2 AND p.id<>$3 ORDER BY r.created_at`,
@@ -110,7 +110,7 @@ export async function profileClaimQueue(c) {
     }
   })
   const matches = await c.all(`SELECT p.id,p.name,p.institution,m.id AS match FROM person p
-    JOIN event_claim m ON m.person=p.id WHERE ${eligible} AND m.expires>now() ORDER BY p.name`)
+    JOIN event_claim m ON m.person=p.id WHERE ${profileClaimEligible} AND m.expires>now() ORDER BY p.name`)
   return { claims, matches, ownerReady: c.ownerReady }
 }
 
@@ -209,7 +209,7 @@ export const profileClaims = {
         return { note: 'Request withdrawn. The profile is unchanged.' }
       }
       const p = await c.one(
-        `SELECT p.id,p.name,p.institution,p.profile_version FROM person p WHERE p.id=$1 AND ${eligible}`,
+        `SELECT p.id,p.name,p.institution,p.profile_version FROM person p WHERE p.id=$1 AND ${profileClaimEligible}`,
         row.target,
       )
       check(

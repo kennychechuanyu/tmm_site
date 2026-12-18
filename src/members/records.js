@@ -234,7 +234,7 @@ export async function directory(person) {
     ])
     const groups = publicEvents(records, programmeFor(profile, programme))
     return html`<div class="profile-actions"><a href="#directory">← All people</a>
-      ${publicOnly && html`<a href=${'/my-tmm/#claim/' + profile.id}>Claim this profile →</a>`}</div>
+      ${publicOnly && profile.claimable === true && html`<a href=${'/my-tmm/#claim/' + profile.id}>Claim this profile →</a>`}</div>
       ${profileDetails(profile)}
       ${groups.length > 0 && html`<h2>Contributions to TMM</h2>
         ${groups.length > 3 ? publicHistory(groups) : publicYears(groups)}`}`

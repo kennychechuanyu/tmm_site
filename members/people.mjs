@@ -24,7 +24,7 @@ import { records } from './recognition.mjs'
 import { recipientKey } from './event-claims.mjs'
 import { openToOptions } from './profile-options.mjs'
 import { doiFrom, maxWorks, workKey, workLink } from './work-links.mjs'
-import { checkNoClaim, closeClaims, profileClaimQueue } from './profile-claims.mjs'
+import { checkNoClaim, closeClaims, profileClaimEligible, profileClaimQueue } from './profile-claims.mjs'
 import { activities, ideaKind, interestKind, involvement, roles, teams, volunteerKind } from './open-call.mjs'
 
 const publicListing = z.literal('public').optional()
@@ -293,7 +293,9 @@ export const peopleActions = {
   person: action({ person: id, publicOnly: z.boolean() }, async (c, input) => {
     const person = missing(
       await c.one(
-        `SELECT id,legacy_key,name,institution,profile - 'languages' - 'methods' AS profile,photo FROM person WHERE ${listed} AND id=$2`,
+        `SELECT id,legacy_key,name,institution,profile - 'languages' - 'methods' AS profile,photo,
+          (${profileClaimEligible}) AS claimable
+        FROM person p WHERE ${listed} AND id=$2`,
         includeMembers(c, input.publicOnly),
         input.person,
       ),
