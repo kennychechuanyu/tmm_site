@@ -52,10 +52,12 @@ export function badge(records, format = 'seal') {
   return html`<img class=${format} data-art=${group.map((item) => item.id).join(',')} data-format=${format}
     alt=${'TMM ' + series(group) + ' ' + year(r) + ' · ' + names + ' · ' + r.title} />`
 }
+const loadingArt = new WeakSet()
 export function loadArt(root = document) {
   const images = [...root.querySelectorAll('[data-art]:not([src])')].filter(
-    (img) => !img.closest('details:not([open])'),
+    (img) => !loadingArt.has(img) && !img.closest('details:not([open])'),
   )
+  images.forEach((img) => loadingArt.add(img))
   const assets = new Map()
   async function next() {
     const img = images.shift()
@@ -69,6 +71,8 @@ export function loadArt(root = document) {
       await img.decode()
     } catch {
       img.alt = 'Badge unavailable'
+    } finally {
+      loadingArt.delete(img)
     }
     await next()
   }
@@ -698,8 +702,7 @@ function certificateGroup(group) {
   const first = group[0]
   const issued = group.filter((r) => r.state === 'issued')
   return html`<div class="event-heading">
-      <p class="eyebrow">${first.inaugural ? 'TMM Inaugural Event' : 'TMM'} · ${date(first.starts)}</p>
-      <h3><a href=${eventUrl({ ...first, session_no: null })}>${first.title} ↗</a></h3>
+      <a href=${eventUrl({ ...first, session_no: null })}>${first.inaugural ? 'Inaugural event programme' : 'Activity page'} ↗</a>
     </div>
     <div class="record">
       <div class="record-art">
@@ -729,12 +732,91 @@ function certificateGroup(group) {
       </div>
     </div>`
 }
-function years(rows) {
-  return displayYear(rows).map((y) => html`<section class="service-year">
-    <h2 class="year">${y}</h2>
-    <div>${events(rows.filter((r) => year(r) === y)).map(certificateGroup)}</div>
-  </section>`)
+function years(rows, active = false) {
+  const multiple = events(rows).length > 1
+  return displayYear(rows).map((y) => {
+    const groups = events(rows.filter((r) => year(r) === y))
+    return html`<section class="service-year">
+      <div><h2 class="year">${y}</h2>
+      ${active && groups.some((g) => g.some((r) => r.state === 'issued')) && html`<a class="year-export" href=${'#statement/' + y}>Export ${y} →</a>`}</div>
+      <div>${groups.map((group) => {
+        const review = group.some((r) => r.state === 'offered')
+        return html`<details class="record-group" data-event=${group[0].activity} ?open=${!multiple || review}
+          @toggle=${(e) => {
+            if (e.currentTarget.open) loadArt(e.currentTarget)
+          }}>
+          <summary>${group[0].title}
+            <small>${date(group[0].starts)} · ${roleNames(group.map((r) => r.role))}${review ? ' · For review' : ''}</small>
+          </summary>
+          ${certificateGroup(group)}
+        </details>`
+      })}</div>
+    </section>`
+  })
 }
+function archive(rows) {
+  const grouped = events(rows)
+  if (grouped.length < 2) return years(rows, true)
+  const types = {
+    reading: 'Reading group',
+    event: 'Event',
+    challenge: 'Challenge',
+    project: 'Research project',
+  }
+  function filter(e) {
+    const root = e.currentTarget.closest('.certificate-archive')
+    const values = Object.fromEntries(
+      [...root.querySelectorAll('.archive-filters select')].map((el) => [el.name, el.value]),
+    )
+    const matches = grouped.filter((group) =>
+      group.some(
+        (r) =>
+          (!values.period || Number(values.period) === year(r)) &&
+          (!values.role || r.role === values.role) &&
+          (!values.kind || r.kind === values.kind) &&
+          (!values.category || (participation(r.role) ? 'participation' : 'service') === values.category),
+      ),
+    )
+    const ids = new Set(matches.map((group) => group[0].activity))
+    for (const entry of root.querySelectorAll('.record-group')) entry.hidden = !ids.has(entry.dataset.event)
+    for (const section of root.querySelectorAll('.service-year'))
+      section.hidden = !section.querySelector('.record-group:not([hidden])')
+    root.querySelector('output').textContent = ids.size + ' of ' + grouped.length + ' activities'
+  }
+  return html`<div class="certificate-archive">
+    <div class="archive-filters" @change=${filter}>
+      ${select('period', 'Year', { '': 'All years', ...Object.fromEntries(displayYear(rows).map((y) => [y, y])) }, '')}
+      ${select('category', 'Record', { '': 'All records', service: 'Academic service', participation: 'Participation' })}
+      ${select('role', 'Role', { '': 'All roles', ...Object.fromEntries(orderedRoles(rows.map((r) => r.role)).map((k) => [k, roles[k]])) })}
+      ${select('kind', 'Activity type', { '': 'All types', ...Object.fromEntries(rows.map((r) => [r.kind, types[r.kind]])) })}
+    </div>
+    <p><output>${grouped.length} activities</output> · Matching activities show all roles together. Choose which roles to export on the next page.</p>
+    ${years(rows, true)}
+  </div>`
+}
+
+function combinedCitation(group) {
+  const first = group[0]
+  if (group.length === 1 || group.some((r) => r.issued_name !== first.issued_name))
+    return group.map(bibliography).join('\n')
+  const self = group.filter((r) => r.self_approved)
+  const links = group.filter((r) => r.visible).map(url)
+  return [
+    first.issued_name +
+      ' (' +
+      year(first) +
+      '). ' +
+      roleNames(group.map((r) => r.role)) +
+      ', ' +
+      first.title +
+      '. Theory, Model, Measurement Network.',
+    self.length ? 'Self-approved by the TMM network owner (' + roleNames(self.map((r) => r.role)) + ').' : '',
+    ...links,
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
 export function awaitingReview({ pending, needsReviewer, ownerReady }, showActions = false) {
   if (!pending?.length) return null
   if (app.state.owner) {
@@ -779,7 +861,7 @@ export function awaitingReview({ pending, needsReviewer, ownerReady }, showActio
   </section>`
 }
 
-export async function records() {
+export async function records(selected) {
   const recognition = await api('records')
   const { records: rows } = recognition
   const active = rows.filter((r) => r.state === 'issued' || r.state === 'offered')
@@ -792,7 +874,7 @@ export async function records() {
     ${awaitingReview(recognition, true)}
     ${
       active.length
-        ? years(active)
+        ? archive(active)
         : !recognition.pending?.length &&
           html`<section class="aside">
             <h2>No certificates ready yet</h2>
@@ -807,7 +889,7 @@ export async function records() {
       <p>${active.filter(r=>r.visible).length} public certificates · ${active.filter(r=>r.link_expires).length} active review links</p>
       ${act('Stop sharing certificates','hideCertificates',{person:app.state.me.id},'link',
         'Disable all public and temporary certificate links? Your profile, event programs and downloaded copies will remain.')}`)}
-    ${history.length > 0 && fold('Declined and revoked records', years(history))}
+    ${history.length > 0 && fold('Declined and revoked records', years(history),history.some(r=>r.id===selected))}
     ${!rows.some((r) => r.inaugural) && ['member', 'guest'].includes(app.state.me.status) && attendanceHelp()}
     ${app.state.me.status === 'guest' && html`<p>You can keep these records as a guest. To take part in member activities, <a href="#join">join TMM for free</a>.</p>`}
     <p class="separated">
@@ -821,9 +903,10 @@ const print = async (root) => {
   await Promise.all(images.map((img) => img.decode()))
   window.print()
 }
-export async function statement() {
+export async function statement(period) {
   const { records } = await api('records')
-  const issued = records.filter((r) => r.state === 'issued')
+  const issued = records.filter((r) => r.state === 'issued' && (!period || String(year(r))===period))
+  let combine=true
   if (!issued.length) throw Error('You have no issued records yet.')
   const selected = new Set(issued.map((r) => r.id))
   const rows = () => issued.filter((r) => selected.has(r.id))
@@ -862,6 +945,7 @@ export async function statement() {
   }
   return html`<a href="#records">← Certificates</a>
     ${heading('Prepare a service record', 'Choose which confirmed roles to include. This selection does not change what is public.')}
+    ${period && html`<p>${period} · <a href="#statement">Include other years →</a></p>`}
     <div class="statement-tools">
       <fieldset><legend>Include in this copy</legend>${issued.map(
         (r) => html`<label class="agree">
@@ -869,17 +953,18 @@ export async function statement() {
       )}
       </fieldset>
       <div><p>Only public certificates include a verification link. Private entries will be visible to anyone who receives your copy.</p>
+        ${events(issued).some(g=>g.length>1) && html`<label class="agree"><input type="checkbox" checked @change=${e=>{combine=e.target.checked}}><span>Combine roles at the same activity in copied CV entries</span></label>`}
         <div class="actions">
           ${btn('Print or save PDF', () => print('.statement .entry:not([hidden])'), 'primary')}
           ${btn('Copy CV entries', async () => {
-            await navigator.clipboard.writeText(rows().map(bibliography).join('\n\n'))
+            await navigator.clipboard.writeText((combine?events(rows()).map(combinedCitation):rows().map(bibliography)).join('\n\n'))
             note('Selected CV entries copied.')
           })}
         </div></div>
     </div>
     <article class="statement">
       <p class="eyebrow">${app.state.local ? 'Local sample · ' : ''}Theory, Model, Measurement Network</p>
-      <h2>Service and participation record</h2>
+      <h2>Service and participation record${period?' · '+period:''}</h2>
       <p>Selected by the recipient. Check each public entry online or ask for a temporary link for a private entry.</p>
       <p class="statement-empty" hidden>Select at least one role to continue.</p>
       <div ${ref((el) => { if (el) { entries = el; drawEntries() } })}></div>

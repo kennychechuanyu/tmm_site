@@ -452,6 +452,7 @@ export function privacy() {
       <p>Sign-in cookies expire within 24 hours. Verification codes expire after 10 minutes and unused invitations after 48 hours. Daily maintenance removes expired sign-in data and unclaimed, unverified accounts more than seven days old. These time limits apply to TMM’s database. Email providers and recipients may keep their own copies.</p>`
     }
     <h2>Account controls</h2>
+    <p>Notifications are private to your account. We store the type of update, the related record and when the update was created and read. Closing your account removes these notifications. Email preferences are separate.</p>
     <p>Settings lets you download your data, change sign-in details, opt out of optional email, request help, leave TMM or close your account. Closing an account removes the login. Historical credits, case records and the administrative log can remain for review. Request deletion separately in Settings. Backups can contain earlier versions.</p>
     <p>To recover access or discuss a record, ${local ? 'use the test request form in Settings.' : html`<a href="/contact/">contact the coordinating team</a>.`} Never send a password, verification code or recovery key.</p>
     <p><a href=${app.state.email ? '#settings' : '/my-tmm/'}>${app.state.email ? 'Account settings' : 'Return to My TMM'} →</a></p>

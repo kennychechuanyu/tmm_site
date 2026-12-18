@@ -1,3 +1,4 @@
+import { connected } from './workspace.mjs'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { action, check, digest, id, limit, missing, required, requireVerifiedSession, requireStaff } from './core.mjs'
@@ -298,6 +299,7 @@ export const profileClaims = {
       AND kind IN ('claim','possible duplicate') AND resolved_at IS NULL`,
         row.id,
       )
+      await connected(c, p.id)
       await c.audit('profile.connect', p.id)
       return notifyApplicant(c, d.ticket, row, 'Profile connected. Existing records are preserved.')
     },

@@ -1,3 +1,4 @@
+import { connected, notice } from './workspace.mjs'
 import { checkReviewRevision } from './coordination.mjs'
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { action, check, digest, id, missing, name, requireVerifiedSession, requireStaff } from './core.mjs'
@@ -79,6 +80,7 @@ export async function offerAttendance(c, person, activity, approver, recipient) 
     name.parse(recipient),
   )
   check(result, 'This attendance record already exists.', 409)
+  await notice(c, person, 'offer', result.id)
   return result.id
 }
 
@@ -127,6 +129,7 @@ export const eventClaims = {
         c.user.id,
       )
       await closeClaims(c, c.user.id, person)
+      await connected(c, person)
       await c.audit('event.connect', person)
       return { note: 'Record connected. Review each certificate before accepting it.' }
     },

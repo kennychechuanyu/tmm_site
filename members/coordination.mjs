@@ -1,3 +1,4 @@
+import { notice } from './workspace.mjs'
 import { z } from 'zod'
 import { action, check, id, missing, requireStaff, short } from './core.mjs'
 import { ideaKind, volunteerKind, interestKind } from './open-call.mjs'
@@ -41,13 +42,14 @@ export async function workQueue(c) {
         b.expires AS stamp,NULL::text AS role FROM post b JOIN person p ON p.id=b.person WHERE ${board('$1')}
       UNION ALL SELECT 'session',a.id,a.title,a.notes,NULL,p.name,a.id,a.starts,NULL
         FROM activity a LEFT JOIN person p ON p.id=a.proposer WHERE ${sessions('$1')}
-      UNION ALL SELECT 'service',x.id,a.title,x.detail,NULL,p.name,a.id,a.starts,x.role
+      UNION ALL SELECT 'service',x.id,a.title,x.detail,x.affiliation,p.name,a.id,a.starts,x.role
         FROM recognition x JOIN person p ON p.id=x.person JOIN activity a ON a.id=x.activity
         WHERE ${drafts('$1')} ORDER BY stamp,id`,
     c.me.id,
   )
   const decisions = await c.all(
-    `SELECT r.kind,r.target,r.person,p.name,w.decision,w.changed_at,
+    `SELECT r.id,ARRAY(SELECT activity FROM plan_session WHERE ticket=r.id AND active) AS session_ids,
+      r.kind,r.target,r.person,p.name,w.decision,w.changed_at,
       split_part(r.detail,chr(10),1) AS title
       FROM request_review w JOIN request r ON w.ticket=r.id JOIN person p ON p.id=r.person
       WHERE w.decision IS NOT NULL AND r.resolved_at IS NOT NULL AND p.status='member'
@@ -55,7 +57,9 @@ export async function workQueue(c) {
     ideaKind,
     volunteerKind,
   )
-  return { coordinators, reviews, decisions }
+  const deadlines = await c.all(`SELECT title,deadline::text,provisional FROM reminder
+    WHERE NOT done AND deadline IS NOT NULL ORDER BY deadline,title LIMIT 3`)
+  return { coordinators, reviews, decisions, deadlines }
 }
 
 async function current(c, ticket, revision) {
@@ -137,12 +141,14 @@ export const coordinationActions = {
         d.decision,
       )
       await c.one('UPDATE request SET resolved_at=now() WHERE id=$1', d.ticket)
+      await notice(c, r.person, d.decision, d.ticket)
       await c.audit('review.' + d.decision, d.ticket)
       return { note: 'Decision visible in My activities. No email sent or management access granted.' }
     },
   ),
   resolve: action({ ticket: id, revision: revision.default(0) }, async (c, d) => {
-    await current(c, d.ticket, d.revision)
+    const r = await current(c, d.ticket, d.revision)
+    if (r.kind === 'organizer application') await notice(c, r.person, 'applicationClosed', r.target)
     await c.one('UPDATE request SET resolved_at=now() WHERE id=$1', d.ticket)
     await c.audit('resolve', d.ticket)
     return {}

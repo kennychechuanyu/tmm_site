@@ -130,7 +130,7 @@ export function workEditor(initial = [], changed) {
       work[key] = e.target.value
       redraw()
     }
-    return html`<details class="work-entry">
+    return html`<div class="work-entry"><details>
       <summary>${label(work, i)}</summary>
       <label>Title<textarea required rows="2" maxlength="500" .value=${work.title} @input=${update('title')}></textarea></label>
       <label>Year and source (optional)<input maxlength="300" placeholder="2026 · Theory & Psychology"
@@ -145,8 +145,6 @@ export function workEditor(initial = [], changed) {
       <small>Check author names, dates and capitalization, especially proper names. Use *italics* for the journal and volume. The link is added automatically.</small>
       <p class="work-reference">${reference(work)}</p>
       <div class="work-tools">
-        ${i > 0 && html`<button type="button" class="link" @click=${() => changeOrder(i, i - 1)}>Move up</button>`}
-        ${i + 1 < works.length && html`<button type="button" class="link" @click=${() => changeOrder(i, i + 1)}>Move down</button>`}
         <button type="button" class="link" @click=${() => {
           if (work.title && !confirm('Remove this work from your profile?')) return
           works.splice(i, 1)
@@ -154,7 +152,11 @@ export function workEditor(initial = [], changed) {
           doiField()?.focus()
         }}>Remove work</button>
       </div>
-    </details>`
+    </details>
+    <div class="work-tools">
+        ${i > 0 && html`<button type="button" class="link" @click=${() => changeOrder(i, i - 1)}>Move up</button>`}
+        ${i + 1 < works.length && html`<button type="button" class="link" @click=${() => changeOrder(i, i + 1)}>Move down</button>`}
+    </div></div>`
   }
   const label = (work, index) => (index + 1) + '. ' + (work.title.trim() || 'New work')
   const content = () => html`
@@ -179,7 +181,12 @@ export function workEditor(initial = [], changed) {
     <p role="status">${error}</p>`
   return {
     works,
-    view: html`<div class="work-editor" ${ref((el) => { if (el) { root = el; redraw() } })}></div>`,
+    view: html`<div class="work-editor" ${ref((el) => {
+      if (el) {
+        root = el
+        redraw()
+      }
+    })}></div>`,
     validate() {
       if (busy) throw Error('Wait for the DOI lookup to finish.')
       if (doi.trim()) {
@@ -188,7 +195,7 @@ export function workEditor(initial = [], changed) {
       }
       const seen = new Set()
       works.forEach((work, index) => {
-        const row = root.querySelectorAll('.work-entry')[index]
+        const row = root.querySelectorAll('.work-entry details')[index]
         if (!work.title.trim() || !work.reference.trim()) {
           row.open = true
           row.querySelectorAll('textarea[required]')[work.title.trim() ? 1 : 0].focus()

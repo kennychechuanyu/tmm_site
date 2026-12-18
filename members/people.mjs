@@ -1,3 +1,4 @@
+import { connected } from './workspace.mjs'
 import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import { z } from 'zod'
@@ -248,6 +249,15 @@ export const peopleActions = {
       view: c.view,
       expiresIn: Math.max(0, new Date(c.session.expiresAt).getTime() - Date.now()),
       me: c.me,
+      ...(['guest', 'member'].includes(c.me?.status)
+        ? await c.one(
+            `SELECT
+        (SELECT started FROM membership WHERE person=$1 AND ended IS NULL) AS since,
+        (SELECT count(*)::int FROM member_notice WHERE person=$1 AND account=$2 AND read_at IS NULL) AS unread`,
+            c.me.id,
+            c.user.id,
+          )
+        : {}),
       profileGuide: await profileGuide(c),
       staff: c.staff,
       owner: c.owner,
@@ -267,12 +277,21 @@ export const peopleActions = {
       organizer: roles.length > 0,
       requests: await c.all(
         `SELECT id,kind,target,created_at,resolved_at,
+          EXISTS(SELECT 1 FROM request_review WHERE ticket=request.id) AS under_review,
+          EXISTS(SELECT 1 FROM request_review WHERE ticket=request.id AND waiting) AS awaiting_reply,
+          EXISTS(SELECT 1 FROM plan_session WHERE ticket=request.id AND active AND request.person=$3) AS linked_session,
+          EXISTS(SELECT 1 FROM plan_session s JOIN activity a ON a.id=s.activity
+            WHERE s.ticket=request.id AND s.active AND request.person=$3 AND a.state='cancelled') AS cancelled_session,
+          ARRAY(SELECT s.activity FROM plan_session s JOIN activity a ON a.id=s.activity
+            WHERE s.ticket=request.id AND s.active AND request.person=$3 AND (a.proposer=$3 OR a.state IN ('open','closed')
+            OR EXISTS (SELECT 1 FROM organizer o WHERE o.activity=a.id AND o.person=$3 AND o.expires>now()))) AS session_ids,
           (SELECT decision FROM request_review WHERE ticket=request.id) AS decision,
           CASE WHEN kind='profile claim' THEN detail::jsonb->>'status' END AS claim_status,
           CASE WHEN kind=$2 THEN split_part(detail,chr(10),1) END AS idea_title
           FROM request WHERE account=$1 ORDER BY created_at DESC`,
         c.user.id,
         ideaKind,
+        c.me?.id ?? null,
       ),
     }
   }),
@@ -381,6 +400,7 @@ export const peopleActions = {
         `UPDATE request SET resolved_at=now() WHERE account=$1 AND kind IN ('claim','possible duplicate')`,
         c.user.id,
       )
+      await connected(c, row.id)
       await c.audit('claim', row.id)
       return { note: 'Record connected. Certificate sharing is managed separately.' }
     },
@@ -609,6 +629,11 @@ export const peopleActions = {
     return {
       email: c.user.email,
       person: c.me,
+      notifications: await c.all(
+        'SELECT kind,target,created_at,read_at FROM member_notice WHERE account=$1 AND person=$2 ORDER BY created_at DESC',
+        c.user.id,
+        p,
+      ),
       memberships: await c.all('SELECT started,ended FROM membership WHERE person=$1', p),
       registrations: await c.all(
         'SELECT r.*,a.title FROM registration r JOIN activity a ON a.id=r.activity WHERE r.person=$1',

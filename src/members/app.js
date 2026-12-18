@@ -11,11 +11,15 @@ import {
 import { verificationHome, publicId } from './verification.js'
 import { activities, activity, manage } from './events.js'
 import { overview } from './home.js'
+import { updates } from './updates.js'
 import { nav } from './workspaces.js'
 import { board } from './community.js'
 import { organize, interest } from './open-call.js'
 
-const coordination = (view) => async (id) => (await import('./coordination.js'))[view](id)
+const coordination =
+  (view) =>
+  async (...args) =>
+    (await import('./coordination.js'))[view](...args)
 const views = {
   overview,
   settings,
@@ -141,7 +145,9 @@ app.load = async (proof) => {
         (tab === 'activities' && ['propose', 'schedule'].includes(id)))
     )
       content = await connect()
-    else if (tab === 'statement') content = await statement()
+    else if (tab === 'records' && id) content = await records(id)
+    else if (tab === 'updates' && ['guest', 'member'].includes(state.me.status)) content = await updates(id)
+    else if (tab === 'statement') content = await statement(id)
     else if (tab === 'certificate') content = await certificate(id, false)
     else if (state.me.status !== 'member') {
       tab = 'records'
@@ -171,6 +177,10 @@ app.load = async (proof) => {
         if (rect.top < bounds.top || rect.bottom > bounds.bottom) list.scrollTop += rect.top - bounds.top
       }
     }
+    const selectedRecord =
+      tab === 'records' &&
+      id &&
+      [...frame.querySelectorAll('[data-record]')].find((el) => el.dataset.record === id)
     const previous = tab === 'directory' && app.peopleSearch?.returnTo
     const card = previous && document.getElementById(previous.id)
     if (tab !== 'person' && app.peopleSearch) delete app.peopleSearch.returnTo
@@ -178,6 +188,9 @@ app.load = async (proof) => {
       const top = window.scrollY + card.getBoundingClientRect().top - previous.top
       window.scrollTo({ top, behavior: 'instant' })
       card.querySelector('h3 a')?.focus({ preventScroll: true })
+    } else if (selectedRecord) {
+      selectedRecord.closest('.record-group').open = true
+      selectedRecord.scrollIntoView({ block: 'center' })
     } else if (tab === 'queue' && id && document.querySelector('.focused .review-pane')) {
       const pane = document.querySelector('.review-pane')
       pane.focus({ preventScroll: true })

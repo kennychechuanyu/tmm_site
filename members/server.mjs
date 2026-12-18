@@ -10,8 +10,10 @@ import { profileClaims } from './profile-claims.mjs'
 import { financeActions } from './finance.mjs'
 import { coordinationActions } from './coordination.mjs'
 import { reminderActions } from './reminders.mjs'
+import { workspaceActions } from './workspace.mjs'
 
 const actions = {
+  ...workspaceActions,
   ...coordinationActions,
   ...reminderActions,
   ...financeActions,

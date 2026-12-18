@@ -3,6 +3,7 @@ import {
   app,
   api,
   act,
+  btn,
   form,
   fold,
   select,
@@ -14,6 +15,7 @@ import {
   change,
   date,
 } from './ui.js'
+import { sessionProgress } from './open-call.js'
 import { peopleList, approveOrganizer } from './events.js'
 import { activities, callFor, ideaKind, interestKind, volunteerKind } from '../../members/open-call.mjs'
 import { reviewProfiles } from './profile-claims.js'
@@ -121,7 +123,7 @@ function requestActions(r, coordinators) {
 
     ${
       (!application || !r.email) &&
-      html`<p>Complete any required follow-up before closing. Closing alone sends no message and grants no access.</p>
+      html`<p>Complete any required follow-up before closing. Closing grants no access. ${r.event_title?'The applicant will see a notification in My TMM.':'No message is sent.'}</p>
       ${act('Mark reviewed', 'resolve', request, 'line', 'Close this request without another action?')}`
     }
   `
@@ -138,14 +140,15 @@ function reviewTask(r) {
       ${act('Approve post', 'moderate', { post: r.id, decision: 'open' }, 'primary')}
       ${act('Close post', 'moderate', { post: r.id, decision: 'closed' }, 'line', 'Close this post?')}
     `
-        : html`<a class="primary" href=${'#manage/' + r.activity + (r.type === 'service' ? '/' + r.id : '')}>${r.type === 'service' ? 'Review record' : 'Review session'} →</a>`
+        : html`<a class="primary" href=${'#manage/' + r.activity}>Review session →</a>`
     }</div>`
 }
 
-function tasks(data) {
+function tasks(data, filter) {
   const claims = (data.claims || []).map((r) => ({
     id: r.ticket,
     kind: 'Profile claim',
+    assignee: app.state.me.id,
     title: r.name,
     meta: date(r.created_at),
     waiting: r.status === 'clarification',
@@ -157,6 +160,7 @@ function tasks(data) {
       id: r.id,
       kind: label[r.kind] || capitalize(r.kind),
       waiting: r.waiting,
+      assignee: r.assignee,
       title:
         r.event_title ||
         callFor(r)?.name ||
@@ -170,31 +174,67 @@ function tasks(data) {
     id: r.id,
     kind: label[r.type],
     service: r.type === 'service',
+    activity: r.activity,
     title: r.title,
     meta: [r.name, roles[r.role], date(r.stamp)].filter(Boolean).join(' · '),
-    body: () => reviewTask(r),
+    body: () => (r.type === 'service' ? serviceBatch(data.reviews, r, filter) : reviewTask(r)),
   }))
   return [...claims, ...requests, ...reviews]
 }
 
-export async function inbox(id) {
+function serviceBatch(reviews, selected, filter) {
+  const group = reviews.filter((r) => r.type === 'service' && r.activity === selected.activity)
+  const offer = async (r) => {
+    if (!confirm('Offer ' + roles[r.role] + ' to ' + r.name + ' for ' + r.title + '?')) return
+    const next = group.find((item) => item !== r)
+    const suffix = filter === 'all' ? '' : '/' + filter
+    await change('review', { record: r.id, decision: 'offer' }, 'queue/' + (next?.id || '') + suffix)
+  }
+  return html`<p class="eyebrow">Service records · ${date(selected.stamp)}</p>
+    <h2>${selected.title}</h2><p>Check each role before offering it. Recipients choose whether to accept.</p>
+    ${[selected, ...group.filter((r) => r !== selected)].map(
+      (r) => html`
+      <section class="row"><h3>${r.name} · ${roles[r.role]}</h3>
+        ${r.commitment && html`<small>${r.commitment}</small>`}<p>${r.details}</p><div class="actions">
+        ${btn('Offer certificate', () => offer(r))}
+        <a href=${'#manage/' + r.activity + '/' + r.id}>Review record →</a></div>
+      </section>`,
+    )}`
+}
+
+export async function inbox(id, filter) {
   const data = await team()
-  const items = tasks(data)
+  const filters = {
+    all: ['All requests', () => true],
+    mine: ['Assigned to me', (r) => r.assignee === app.state.me.id],
+    free: ['Unassigned', (r) => !r.assignee],
+    waiting: ['Waiting for a reply', (r) => r.waiting],
+  }
+  if (!Object.hasOwn(filters, filter)) filter = 'all'
+  const path = (key, row = '') =>
+    '#queue' + (row || key !== 'all' ? '/' + row : '') + (key !== 'all' ? '/' + key : '')
+  const all = tasks(data, filter)
+  const items = all.filter(filters[filter][1])
   const ready = items.filter((r) => !r.waiting)
   const service = ready.filter((r) => r.service)
   const waiting = items.filter((r) => r.waiting)
   const current = items.find((r) => r.id === id) || ready.find((r) => !r.service) || ready[0] || waiting[0]
+  const groups = new Map()
+  for (const item of service) {
+    if (item === current || !groups.has(item.activity)) groups.set(item.activity, item)
+  }
   const focused = !!id && current?.id === id
   const reminder = app.state.reminder
   const list = (rows) =>
     rows.map(
       (r) => html`
-    <a class="review-entry" id=${'request-' + r.id} href=${'#queue/' + r.id}
+    <a class="review-entry" id=${'request-' + r.id} href=${path(filter, r.id)}
       @click=${() => {
         app.lastReview = 'request-' + r.id
       }}
       aria-current=${r === current ? 'true' : 'false'}>
-      <small>${r.kind}</small><strong>${r.title}</strong><small>${r.meta}</small>
+      <small>${r.kind}</small><strong>${r.title}</strong>
+      <small>${r.service ? service.filter((item) => item.activity === r.activity).length + ' to review' : r.meta}</small>
     </a>`,
     )
   return html`
@@ -205,11 +245,14 @@ export async function inbox(id) {
         (waiting.length ? ' Awaiting replies (' + waiting.length + ').' : ''),
       app.state.owner ? 'Network owner' : 'Coordinating team',
     )}
+    <nav class="hub-filters" aria-label="Filter requests">
+      ${Object.entries(filters).map(([key, [name, test]]) => html`<a href=${path(key)} aria-current=${key === filter ? 'page' : 'false'}>${name} (${all.filter(test).length})</a>`)}
+    </nav>
     <div class=${'workspace-grid inbox-grid' + (focused ? ' focused' : '')}>
       <div class="review-list">
         <h2>To review</h2>
         ${ready.length ? list(ready.filter((r) => !r.service)) : html`<p>All caught up.</p>`}
-        ${service.length > 0 && fold('Service records (' + service.length + ')', list(service), !!current?.service)}
+        ${service.length > 0 && fold('Service records (' + service.length + ')', list([...groups.values()]), !!current?.service)}
         ${waiting.length > 0 && fold('Waiting for a reply (' + waiting.length + ')', list(waiting), !!current?.waiting)}
         <section>
           <h2>Follow-up</h2>
@@ -218,11 +261,16 @@ export async function inbox(id) {
             html`<a class="workspace-link" href="#reminders">${reminder.title} →</a>
             <small>${date(reminder.followUp)} · ${reminder.due} due</small>`
           }
+          ${
+            data.deadlines.length > 0 &&
+            html`<h3>Deadlines</h3>
+            ${data.deadlines.map((d) => html`<p>${d.title}<br><small>${date(d.deadline)}${d.provisional ? ' · Provisional' : ''}</small></p>`)}`
+          }
           <div class="actions"><a href="#reminders">Team reminders →</a></div>
         </section>
       </div>
       <aside class="review-pane" tabindex="-1">
-        ${focused && html`<a class="back-inbox" href="#queue">← All requests</a>`}
+        ${focused && html`<a class="back-inbox" href=${path(filter)}>← ${filters[filter][0]}</a>`}
         ${
           current
             ? current.body()
@@ -295,6 +343,7 @@ export async function planning(selected) {
   const data = await team()
   const { events } = await api('calendar')
   const ideas = data.requests.filter((r) => r.kind === ideaKind)
+  const plans=data.decisions.filter(r=>r.decision==='approved')
   const stages = [
     ['Proposed sessions', (a) => a.state === 'proposed'],
     ['Scheduled', (a) => a.state === 'open' && Date.parse(a.ends) > Date.now()],
@@ -313,6 +362,18 @@ export async function planning(selected) {
       <a class="workspace-link" href=${'#queue/' + r.id}>${r.detail.split('\n')[0]} →</a>`,
       )}`
     }
+    ${plans.length>0 && html`<h2>Planning teams</h2>
+      <p>Link approved plans to one or more sessions. Assign organizer access separately under Manage.</p>
+      ${plans.map(r=>{
+        const linked=events.filter(a=>r.session_ids.includes(a.id))
+        const available=events.filter(a=>!r.session_ids.includes(a.id) && a.state!=='cancelled')
+        return fold([r.title,r.name,linked.length?linked.length+(linked.length===1?' session':' sessions'):'Preparing · needs a date'].join(' · '),html`
+          ${linked.map(a=>html`<div class="workspace-line"><div><a href=${'#manage/'+a.id}>${a.title} · Manage →</a>
+            <small>${date(a.starts)} · ${sessionProgress({...a,recognized:false})}</small></div>
+            ${act('Unlink','linkSession',{ticket:r.id,activity:a.id,active:false},'link','Remove this link? The session and access will stay unchanged.')}</div>`)}
+          ${available.length>0 && form('Link session',select('activity','Session',{'':'Choose a session',...Object.fromEntries(available.map(a=>[a.id,a.title+' · '+date(a.starts)]))}),({activity})=>change('linkSession',{ticket:r.id,activity,active:true}),'line')}
+          ${!linked.length && !available.length && html`<p>Agree on a date with the applicant and submit a session for review.</p>`}`)
+      })}`}
     <h2>Open calls</h2>
     <p>Requests for a registration notice do not reserve places. Contact each person privately when registration opens.</p>
     ${activities.map((a) => {

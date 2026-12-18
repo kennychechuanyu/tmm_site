@@ -1,3 +1,4 @@
+import { notice } from './workspace.mjs'
 import { notify } from './mail.mjs'
 import { z } from 'zod'
 import { action, address, check, id, limit, missing, required, requireMember, requireStaff } from './core.mjs'
@@ -94,6 +95,7 @@ export const communityActions = {
         d.message,
         d.address,
       )
+      await notice(c, row.person, 'intro', d.post)
       await notify(c, row.person, 'board')
       return { note: 'Introduction requested. Contact details remain hidden until acceptance.' }
     },
@@ -117,6 +119,7 @@ export const communityActions = {
         d.decision,
         d.decision === 'accepted' ? d.address : null,
       )
+      if (d.decision !== 'withdrawn') await notice(c, row.sender, 'reply', row.post)
       if (d.decision === 'accepted') await notify(c, row.sender, 'board')
       return {}
     },

@@ -57,6 +57,7 @@ export function nav(route) {
       }
       ${links(tabs, current)}
       <div class="workspace-account">
+        ${['guest', 'member'].includes(me?.status) && !team && html`<a href="#updates" aria-current=${route === 'updates' ? 'page' : nothing}>Notifications${app.state.unread ? ' (' + app.state.unread + ')' : ''}</a>`}
         <a href="#settings" aria-current=${route === 'settings' ? 'page' : nothing}>Settings</a>
         ${act('Sign out', 'logout', {}, 'link')}
       </div>

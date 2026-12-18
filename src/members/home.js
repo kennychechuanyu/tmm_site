@@ -2,6 +2,7 @@ import { html, app, api, date } from './ui.js'
 import { roles, events as groupEvents, badge, status, awaitingReview } from './records.js'
 import { calendarButton, meetingButton } from './events.js'
 import { profileReminder } from './profile.js'
+import { progress } from './open-call.js'
 import { callFor, ideaKind, interestKind } from '../../members/open-call.mjs'
 
 const section = (title, body) => html`<section><h2>${title}</h2>${body}</section>`
@@ -36,7 +37,8 @@ export async function overview() {
   const { me, requests, reminder, introductions, staff } = app.state
   const [recognition, { events }] = await Promise.all([api('records'), api('calendar')])
   const offers = groupEvents(recognition.records.filter((r) => r.state === 'offered'))
-  const issued = groupEvents(recognition.records.filter((r) => r.state === 'issued'))
+  const confirmed = recognition.records.filter((r) => r.state === 'issued')
+  const issued = groupEvents(confirmed)
   const now = Date.now()
   const next = events
     .filter(
@@ -47,7 +49,7 @@ export async function overview() {
   const applications = requests.filter(
     (r) =>
       r.kind !== interestKind &&
-      (r.decision || !r.resolved_at) &&
+      (!r.resolved_at || (r.decision === 'approved' && !r.linked_session)) &&
       (r.kind === ideaKind || callFor(r) || r.kind === 'organizer application'),
   )
   const reminderView = profileReminder()
@@ -69,7 +71,7 @@ export async function overview() {
   <div class="workspace-grid">
     <div>
       ${live && section('In progress', session(next))}
-      ${reminderView}
+
       ${fresh && section('Get started', line('Explore open calls', 'Apply to organize or request a registration notice.', html`<a href="/activities/">View calls →</a>`))}
       ${
         review &&
@@ -79,7 +81,7 @@ export async function overview() {
         ${line(
           review[0].title,
           date(review[0].starts) + ' · ' + review.map((r) => roles[r.role]).join(' · '),
-          html`<a class="primary" href="#records">Review</a>`,
+          html`<a class="primary" href=${'#records/' + review[0].id}>Review</a>`,
         )}
         ${offers.length > 1 && jump('#records', 'Review all ' + offers.length + ' events')}`,
         )
@@ -94,6 +96,7 @@ export async function overview() {
           ),
         )
       }
+      ${reminderView}
       ${!live && next && section('Next session', session(next))}
       ${awaitingReview(recognition)}
       ${
@@ -108,13 +111,7 @@ export async function overview() {
                   r.idea_title ||
                   events.find((e) => e.id === r.target)?.title ||
                   'Organizer application',
-                (r.kind === ideaKind ? 'Proposal' : 'Organizer application') +
-                  ' · ' +
-                  (r.decision === 'approved'
-                    ? 'Approved'
-                    : r.decision === 'declined'
-                      ? 'Declined'
-                      : 'Awaiting review'),
+                (r.kind === ideaKind ? 'Proposal' : 'Organizer application') + ' · ' + progress(r),
                 html`<a href="#activities">Status →</a>`,
               ),
             )}
@@ -145,13 +142,23 @@ export async function overview() {
       ${!fresh && !next && !applications.length && section('Activities', jump('#activities', 'Browse activities and registrations'))}
     </div>
     <aside>
+      ${
+        issued.length > 0 &&
+        section(
+          'My contributions',
+          html`<a class="workspace-link" href="#records">
+            ${issued.length} ${issued.length === 1 ? 'activity' : 'activities'} ·
+            ${confirmed.length} ${confirmed.length === 1 ? 'confirmed role' : 'confirmed roles'} →
+          </a>`,
+        )
+      }
       ${section(
         'My profile',
         html`<div class="workspace-identity">
           ${me.photo && html`<img alt="" width="50" height="50" src=${me.photo}>`}
           <p>${[me.name, me.institution].filter(Boolean).join(' · ')}</p>
         </div>
-        <small>${me.visibility === 'public' ? 'Listed in People' : 'Directory access limited'} · Sign-in email private</small>
+        <small>${me.visibility === 'public' ? 'Listed in People' : 'Directory access limited'} · Sign-in email private${app.state.since ? ' · Member since ' + new Date(app.state.since).getUTCFullYear() : ''}</small>
         <div class="actions">${!reminderView && html`<a href="#profile">Edit profile</a>`}${
           me.visibility === 'public' && html`<a href=${'/people/#person/' + me.id}>Public view ↗</a>`
         }</div>`,

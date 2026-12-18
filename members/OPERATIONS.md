@@ -80,11 +80,11 @@ The public instructions are at `/community/recognition/#inaugural`. A contributo
 
 The public overview at `/activities/` explains the process. Each entry in `members/open-call.mjs` has a stable request ID. Keep it separate from every scheduled meeting or round.
 
-Members can submit an idea at `/my-tmm/#activities/propose` without dates, an organizing commitment or a capacity. Review it under **Coordination → Inbox** and agree with the member on what may be shared. A proposal may wait for a willing Lead. Closing the request does not publish it, grant access or reserve a place. For a dated meeting use `/my-tmm/#activities/schedule`.
+Members can submit an idea at `/my-tmm/#activities/propose` without dates, an organizing commitment or a capacity. Review it under **Coordination → Inbox** and agree with the member on what may be shared. A proposal may wait for a willing Lead. Closing the request does not publish it, grant access or reserve a place. For an approved plan the applicant can use **My TMM → Activities → Submit a session** under the decision. For an independent dated meeting use `/my-tmm/#activities/schedule`.
 
 1. In **Coordination → Activities**, review the volunteer's preferred role, idea and support needs. Agree privately on a lead organizer, who will do what and when to review the arrangement. Get permission from both parties before making introductions. An application or a notice request gives no access, place or credit.
 2. When a lead organizer has agreed and the team is ready, change that entry's stage from `recruiting` to `preparing` in the site release. This closes new applications for that activity. Follow up with pending applicants before closing their requests. If the team steps down, reopen recruitment by restoring `recruiting`.
-3. Use a separate dated proposal for each session with agreed timing, capacity and participation criteria. A coordinator other than the proposer approves it. Grant any event access separately to eligible organizers for that event only.
+3. Use a separate dated proposal for each session with agreed timing, capacity and participation criteria. Under **Planning teams**, link the same session to each approved organizer application. Check the date and title. Unlinking corrects the association without cancelling the session or revoking access. A coordinator other than the proposer approves it. Grant any event access separately to eligible organizers for that event only.
 4. Once registration opens, refresh the private notice list. Contact only current requesters individually and mark each notice sent. The site does not send recruitment mail, copy addresses to the mailing list or transfer interest into registration.
 
 ## Release and rollback
@@ -124,3 +124,11 @@ For a member request, **Manage follow-up** assigns a coordinator and saves a sho
 Approve or decline activity proposals and open-call applications after review. Members see their decisions under **Activities**. These decisions send no email, publish no session and grant no organizer permissions. Previous requests closed without a decision stay closed. Use **People** for invitations, guest records and eligibility changes. Use **Recent changes** for the audit log.
 
 Install the request review table before releasing the web service. Apply only SELECT, INSERT and UPDATE to the web role for this table. Older encrypted snapshots restore with an empty review table.
+
+### Planning and private updates
+
+Install `workspace.sql` after `request-review.sql` before releasing the portal. The web role needs SELECT, INSERT and UPDATE on `plan_session` and `member_notice`. Both tables are included in encrypted snapshots. Earlier snapshots restore with both tables empty. Leave the tables in place during an application rollback.
+
+Use **Assigned to me**, **Unassigned** and **Waiting for a reply** to narrow the inbox. Profile claims stay with the owner. Service records are grouped by event. Check each recipient, role and contribution separately before choosing **Offer certificate**. For corrections, open **Review record**.
+
+**Notifications** is private to the account that held the profile at delivery. Updates appear when the member opens a page in My TMM. No background polling or additional email is required. Existing email preferences and the separate registration notice list still apply.

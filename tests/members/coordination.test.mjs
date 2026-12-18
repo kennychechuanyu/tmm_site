@@ -145,6 +145,27 @@ test('Coordinators can review and hand off work on desktop and mobile, and switc
   await page.locator('.back-inbox').click()
   await page.locator('.review-entry').filter({ hasText: idea.title }).waitFor()
   await shot('inbox-mobile')
+  const filter = page.getByRole('navigation', { name: 'Filter requests' })
+  await filter.getByText(/Assigned to me/).click()
+  await filter.locator('[aria-current=page]').filter({ hasText: 'Assigned to me' }).waitFor()
+  await page.locator('.review-list summary').filter({ hasText: 'Waiting for a reply' }).waitFor()
+  assert.equal(await page.locator('.review-entry').count(), 1)
+  await filter.getByText(/Unassigned/).click()
+  await filter.locator('[aria-current=page]').filter({ hasText: 'Unassigned' }).waitFor()
+  await page.locator('.review-entry').filter({ hasText: idea.title }).waitFor()
+  assert.equal(await page.locator('.review-entry').filter({ hasText: 'Reading Group' }).count(), 0)
+  await filter.getByText(/All requests/).click()
+  await filter.locator('[aria-current=page]').filter({ hasText: 'All requests' }).waitFor()
+  await page.locator('.review-list summary').filter({ hasText: 'Service records' }).click()
+  await page.locator('.review-entry').filter({ hasText: 'Service record' }).first().click()
+  await button('Offer certificate').first().waitFor()
+  const pending = await button('Offer certificate').count()
+  assert.ok(pending > 1)
+  page.once('dialog', (dialog) => dialog.accept())
+  await button('Offer certificate').first().click()
+  await page.getByText(/Assigned to the profile/).waitFor()
+  assert.equal(await button('Offer certificate').count(), pending - 1)
+  await page.locator('.back-inbox').click()
   await page.locator('.review-entry').filter({ hasText: idea.title }).click()
   await button('Approve').waitFor()
   await shot('review-mobile')
@@ -153,6 +174,28 @@ test('Coordinators can review and hand off work on desktop and mobile, and switc
   await page.getByText(/Decision visible in My activities/).waitFor()
   assert.equal((await user('state')).requests.find((r) => r.kind === 'activity idea').decision, 'approved')
   await link('planning').click()
+  await page.getByText('Planning teams', { exact: true }).waitFor()
+  const member = await browser.newPage({ viewport: { width: 360, height: 800 } })
+  member.setDefaultTimeout(7500)
+  await member.route('**/*', (r) =>
+    new URL(r.request().url()).origin === c.origin ? r.continue() : r.abort(),
+  )
+  await member.goto(c.origin + '/my-tmm/#updates')
+  await member.locator('[name=email]').fill('applicant@example.test')
+  await member.locator('[name=password]').fill(password)
+  await member.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await member.getByRole('link', { name: /Approved for planning/ }).click()
+  await member.getByRole('link', { name: 'Submit a session →', exact: true }).click()
+  await member.getByText(/Linked plan/).waitFor()
+  await member.getByRole('textbox', { name: 'Title', exact: true }).fill('Joint workshop')
+  await member.locator('[name=notes]').fill('Compare measures')
+  await member.locator('[name=starts]').fill('2099-12-01T10:00')
+  await member.locator('[name=ends]').fill('2099-12-01T11:00')
+  await member.getByRole('button', { name: 'Submit session', exact: true }).click()
+  await member.getByRole('link', { name: 'Joint workshop', exact: true }).waitFor()
+  assert.equal(await member.getByRole('link', { name: 'Manage activity' }).count(), 0)
+  assert.equal((await user('state')).requests.find((r) => r.kind === 'activity idea').session_ids.length, 1)
+  await member.close()
   await page.getByText(/Reading Group · 1 pending/).click()
   await page.getByText('Private notice list').waitFor()
   await shot('planning-mobile')
@@ -165,4 +208,62 @@ test('Coordinators can review and hand off work on desktop and mobile, and switc
   await page.getByRole('heading', { name: 'Community board' }).waitFor()
   await page.getByRole('link', { name: 'Find people', exact: true }).click()
   await page.getByRole('heading', { name: 'Find members' }).waitFor()
+})
+
+test('Planning links never grant access and private updates follow the recipient and booking', async (t) => {
+  const c = await serve({ debug: true })
+  t.after(() => c.stop())
+  const { post: team } = await participant(c, 'Team', true)
+  const { post: author } = await participant(c, 'Author')
+  const { post: other } = await participant(c, 'Other')
+  const later = (n) => new Date(Date.now() + n * 86400000).toISOString()
+  await author('suggestActivity', idea)
+  const ticket = (await author('state')).requests[0].id
+  const draft = {
+    ticket,
+    title: 'Measurement workshop',
+    kind: 'event',
+    notes: 'Discuss results.',
+    capacity: 1,
+    starts: later(3),
+    ends: later(4),
+  }
+  await author('propose', draft, 404)
+  await team('decideRequest', { ticket, decision: 'approved', revision: 0 })
+  await other('propose', draft, 403)
+  const { activity } = await author('propose', draft)
+  const links = async () => (await author('state')).requests.find((r) => r.id === ticket).session_ids
+  assert.deepEqual(await links(), [activity])
+  await author('dashboard', { activity }, 403)
+  await author('linkSession', { ticket, activity, active: false }, 403)
+  await team('linkSession', { ticket, activity, active: false })
+  assert.deepEqual(await links(), [])
+  await team('linkSession', { ticket, activity, active: true })
+  assert.deepEqual((await team('queue')).decisions.find((r) => r.id === ticket).session_ids, [activity])
+  await team('decideEvent', { activity, state: 'open' })
+  await author('register', { activity, state: 'registered' })
+  await other('register', { activity, state: 'registered' })
+  const updates = async (post) => (await post('notices')).items
+  assert.deepEqual(
+    (await updates(author)).map((n) => n.kind),
+    ['opened', 'approved'],
+  )
+  assert.deepEqual(await updates(other), [])
+  await author('register', { activity, state: 'cancelled' })
+  const [promotion] = await updates(other)
+  assert.equal(promotion.kind, 'promoted')
+  await author('readNotices', { ids: [promotion.id] })
+  assert.equal((await other('state')).unread, 1)
+  await other('readNotices', { ids: [promotion.id] })
+  assert.equal((await other('state')).unread, 0)
+  const { ticket: ignored, ...session } = draft
+  await team('editEvent', { ...session, activity, starts: later(2) })
+  await team('decideEvent', { activity, state: 'cancelled' })
+  assert.deepEqual(
+    (await updates(other)).map((n) => n.kind),
+    ['cancelled', 'rescheduled', 'promoted'],
+  )
+  assert.equal((await other('state')).unread, 2)
+  await assert.rejects(c.runtime.query('DELETE FROM member_notice'), { code: '42501' })
+  await assert.rejects(c.runtime.query('DELETE FROM plan_session'), { code: '42501' })
 })

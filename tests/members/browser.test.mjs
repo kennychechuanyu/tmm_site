@@ -50,6 +50,32 @@ test('A new member can defer review and complete an independent profile with jus
   await button('Save profile').click()
   assert.equal(await page.evaluate(() => document.activeElement.name), 'group')
   await input('group').fill('Educational consulting')
+  const photo = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1200
+    canvas.height = 800
+    const ctx = canvas.getContext('2d')
+    for (let i = 0; i < 800; i++) {
+      ctx.fillStyle = i < 400 ? 'navy' : 'white'
+      ctx.fillRect(0, i, 1200, 1)
+    }
+    return canvas.toDataURL().split(',')[1]
+  })
+  await input('portrait').setInputFiles({
+    name: 'portrait.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(photo, 'base64'),
+  })
+  const crop = page.locator('[data-crop]')
+  await crop.waitFor()
+  const original = await crop.locator('img').getAttribute('src')
+  await crop.getByLabel('Zoom').press('End')
+  await crop.getByLabel('Vertical position').press('Home')
+  assert.notEqual(await crop.locator('img').getAttribute('src'), original)
+  await page.context().grantPermissions(['clipboard-write', 'clipboard-read'])
+  await button('Copy profile link').click()
+  await page.getByText('Public profile link copied.').waitFor()
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /people\/#person\//)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
   await button('Save profile').click()
   await page.getByText('Profile saved.').waitFor()
@@ -60,6 +86,7 @@ test('A new member can defer review and complete an independent profile with jus
   const row = people.find((p) => p.name === 'Example Consultant')
   assert.equal(row.institution, 'Independent')
   assert.equal(row.group, 'Educational consulting')
+  assert.equal(row.uploaded, true)
   assert.equal(row.interests, 'Assessment in schools')
   assert.ok(!JSON.stringify(row).includes(address))
 })
@@ -147,6 +174,17 @@ test('Kenny Yu connects an invitation, controls two records and prints a private
     assert.equal(await visibility.count(), 0)
     await field('agree').check()
     await button('Link to my account').click()
+    await button('Accept certificate').waitFor()
+    await page.locator('.workspace-nav a[href="#updates"]').click()
+    await page.getByText('Your profile is connected', { exact: false }).first().waitFor()
+    await button('Mark as read').click()
+    await page.getByRole('link', { name: /Notifications \(2\)/ }).waitFor()
+    await button('Mark this page as read').click()
+    await page.getByRole('link', { name: 'Notifications', exact: true }).waitFor()
+    await page
+      .getByRole('link', { name: /A certificate was offered/ })
+      .first()
+      .click()
     await button('Accept certificate').waitFor()
     await shot('02-claim')
     await button('Accept certificate').click()
@@ -252,6 +290,13 @@ test('Kenny Yu connects an invitation, controls two records and prints a private
     await page.locator('.statement .entry img[src]').waitFor()
     assert.equal(await page.locator('.statement .entry').count(), 1)
     assert.equal(await page.locator('.statement [data-entry]').count(), 2)
+    await context.grantPermissions(['clipboard-write', 'clipboard-read'])
+    await button('Copy CV entries').click()
+    await page.getByText('Selected CV entries copied.').waitFor()
+    const cv = await page.evaluate(() => navigator.clipboard.readText())
+    assert.match(cv, /Lead Organizer & Moderator/)
+    assert.equal(cv.split('Interpretability in Psychological Models').length, 2)
+    assert.ok(!cv.includes('/verify/'))
     await shot('09-service')
     const statement = await page.pdf({
       preferCSSPageSize: true,
@@ -353,4 +398,60 @@ test('Kenny Yu connects an invitation, controls two records and prints a private
     )
     throw error
   }
+})
+
+test('Certificate filters keep each event together and annual exports include only the selected year', async (t) => {
+  const c = await serve({ dist: '.members-dist' })
+  t.after(() => c.stop())
+  const email = 'archive@example.test'
+  const post = await account(c, email)
+  await post('join', { name: 'Archive Example', institution: 'Lab', agree: true })
+  const { me } = await post('state')
+  const {
+    rows: [approver],
+  } = await c.pool.query("INSERT INTO person(name) VALUES('Local reviewer') RETURNING id")
+  for (const [year, kind, role] of [
+    [2024, 'event', 'speaker'],
+    [2025, 'challenge', 'challenge'],
+  ]) {
+    const {
+      rows: [activity],
+    } = await c.pool.query(
+      `INSERT INTO activity(title,kind,starts,ends,capacity,state,notes)
+      VALUES($1,$2,$3,$4,20,'closed','Test') RETURNING id`,
+      ['Sample ' + year, kind, year + '-05-01', year + '-05-02'],
+    )
+    await c.pool.query(
+      `INSERT INTO recognition(person,activity,role,detail,affiliation,approved_by,issued_name,issued_at,state)
+      VALUES($1,$2,$3,'Record','Lab',$4,'Archive Example',now(),'issued')`,
+      [me.id, activity.id, role, approver.id],
+    )
+  }
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 360, height: 800 } })
+  page.setDefaultTimeout(6000)
+  await page.route('**/*', (r) => (new URL(r.request().url()).origin === c.origin ? r.continue() : r.abort()))
+  await page.goto(c.origin + '/my-tmm/#records')
+  await page.locator('[name=email]').fill(email)
+  await page.locator('[name=password]').fill(password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  const filters = page.locator('.archive-filters')
+  await filters.waitFor()
+  assert.equal(await page.locator('.record-group:visible').count(), 2)
+  await filters.locator('[name=category]').selectOption('participation')
+  assert.equal(await page.locator('.record-group:visible').count(), 1)
+  await filters.locator('[name=role]').selectOption('speaker')
+  assert.equal(await page.locator('.record-group:visible').count(), 0)
+  await filters.locator('[name=category]').selectOption('service')
+  await filters.locator('[name=period]').selectOption('2024')
+  await filters.locator('[name=kind]').selectOption('event')
+  await page.locator('.record-group:visible summary').first().click()
+  await page.locator('.record img.seal[src]').waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  await page.getByText('Export 2024 →').click()
+  await page.locator('.statement .entry').waitFor()
+  assert.equal(await page.locator('.statement [data-entry]').count(), 1)
+  assert.ok(!(await page.locator('.statement').innerText()).includes('Sample 2025'))
+  assert.ok((await post('records')).records.every((r) => !r.visible))
 })

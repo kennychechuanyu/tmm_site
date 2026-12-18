@@ -42,8 +42,24 @@ export function proposeActivity() {
   </section>`
 }
 
-export function myResponses() {
-  const decisions = app.state.requests.filter(r => r.decision)
+export function progress(r) {
+  if (r.decision === 'approved') return r.linked_session ? 'Preparing' : 'Approved for planning'
+  if (r.decision === 'declined') return 'Declined'
+  if (r.awaiting_reply) return 'Waiting for a reply'
+  return r.under_review ? 'Under review' : 'Submitted'
+}
+
+export function sessionProgress(a) {
+  if (a.state === 'cancelled') return 'Cancelled'
+  if (a.recognized) return 'Recognition issued'
+  if (a.state === 'proposed') return 'Preparing · session under review'
+  if (a.state === 'closed' || Date.parse(a.ends) <= Date.now()) return 'Completed'
+  if (Date.parse(a.starts) <= Date.now()) return 'In progress'
+  return a.seats >= a.capacity ? 'Waitlist open' : 'Registration open'
+}
+
+export function myResponses(events) {
+  const decisions = app.state.requests.filter((r) => r.decision)
   const requests = app.state.requests.filter(pending)
   const ideas = app.state.requests.filter((r) => r.kind === ideaKind && !r.resolved_at)
   return html`<section class="panel">
@@ -52,13 +68,30 @@ export function myResponses() {
       <a href="#activities/propose">Propose an activity or research project</a>
       <a href="#activities/schedule">Submit a scheduled session</a>
     </div>
-    ${decisions.length>0 && html`<h2>Decisions</h2>
-      ${decisions.map(r=>html`<div class="row"><strong>${r.idea_title || callFor(r)?.name}</strong>
-      · ${r.kind===ideaKind?'Proposal':'Organizer application'} ${r.decision} · ${date(r.resolved_at)}
-      ${r.decision==='approved' && html`<p>Planning can begin. A session needs a separate date, review and team assignment before registration opens.</p>`}</div>`)}`}
+    ${
+      decisions.length > 0 &&
+      html`<h2>Decisions</h2>
+      ${decisions.map(
+        (r) => html`<div class="row"><strong>${r.idea_title || callFor(r)?.name}</strong>
+      · ${r.kind === ideaKind ? 'Proposal' : 'Organizer application'} · ${r.decision === 'approved' ? 'Approved for planning' : 'Declined'} · ${date(r.resolved_at)}
+      ${
+        r.decision === 'approved' &&
+        html`
+        ${!r.linked_session && html`<p>Agree on a date with your team, then submit the session once. A coordinator reviews it before registration opens. Organizer access is assigned separately.</p>`}
+        ${r.linked_session && !r.session_ids.length && html`<p>${r.cancelled_session ? 'Session cancelled' : 'Preparing · session details will appear after approval.'}</p>`}
+        ${events
+          .filter((a) => r.session_ids.includes(a.id))
+          .map(
+            (a) => html`<p><a href=${'#activities/' + a.id}>${a.title}</a> · ${sessionProgress(a)}
+          ${a.recognized && html`<a href="#records">Certificates →</a>`}</p>`,
+          )}
+        <a href=${'#activities/schedule/' + r.id}>${r.linked_session ? 'Submit another session' : 'Submit a session'} →</a>`
+      }</div>`,
+      )}`
+    }
     ${ideas.map(
       (r) => html`<div class="row">
-      <strong>${r.idea_title}</strong> · Proposal pending ·
+      <strong>${r.idea_title}</strong> · Proposal pending · ${progress(r)} ·
       ${act('Withdraw proposal', 'withdrawCall', { ticket: r.id }, 'link', 'Withdraw this activity proposal?')}
     </div>`,
     )}
@@ -66,7 +99,7 @@ export function myResponses() {
       (r) =>
         html`<div class="row">
           <a href=${'#' + route(callFor(r), r.kind)}>${callFor(r).name}</a>
-          · ${r.kind === interestKind ? 'Notice requested' : 'Application pending'} · ${withdraw(r)}
+          · ${r.kind === interestKind ? 'Notice requested · Register separately when booking opens' : 'Application pending · ' + progress(r)} · ${withdraw(r)}
         </div>`,
     )}
   </section>`

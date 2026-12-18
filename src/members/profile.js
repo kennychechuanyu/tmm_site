@@ -106,16 +106,30 @@ function validOrcid(id) {
 }
 async function readPhoto(input) {
   const file = input.files[0]
-  if (!file) return
-  if (file.size > 580000 || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type))
-    throw Error('Choose a JPEG, PNG or WebP of 580 KB or less.')
-  return new Promise((ok, fail) => {
-    const reader = new FileReader()
-    reader.onload = () => ok(reader.result)
-    reader.onerror = () => fail(Error('Unable to read this photo.'))
-    reader.readAsDataURL(file)
-  })
+  if (file.size > 12_000_000 || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type))
+    throw Error('Choose a JPEG, PNG or WebP of 12 MB or less.')
+  const source = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null)
+  if (!source || source.width * source.height > 50_000_000) {
+    source?.close()
+    throw Error('Choose a readable photograph up to 50 megapixels.')
+  }
+  return source
 }
+
+function cropPhoto(source, controls) {
+  const [zoom, x, y] = [...controls.querySelectorAll('input')].map((el) => Number(el.value) / 100)
+  const size = Math.min(source.width, source.height) / zoom
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 512
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, 512, 512)
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(source, (source.width - size) * x, (source.height - size) * y, size, size, 0, 0, 512, 512)
+  const data = canvas.toDataURL('image/webp', 0.9)
+  return data.startsWith('data:image/webp') ? data : canvas.toDataURL('image/jpeg', 0.9)
+}
+
 function linkEditor(p, changed) {
   const rows = (p.links || []).map((link) => ({ ...link }))
   if (p.website2) rows.unshift({ url: p.website2, label: 'Other work' })
@@ -201,7 +215,7 @@ export async function profile() {
   }
   const selection = workEditor(p.works, changed)
   const links = linkEditor(p, changed)
-  let image,
+  let source, image,
     pending = false,
     revision = 0
   const preview = (person) => {
@@ -231,12 +245,15 @@ export async function profile() {
     )
     const status = editor.querySelector('[data-draft]')
     status.textContent = pending ? 'Reading photograph…' : app.dirty ? 'Unsaved changes' : ''
+    const controls=editor.querySelector('[data-crop]')
+    if(source) controls.querySelector('img').src=image
     editor.querySelector('[data-independent]').hidden = !!institution.trim()
     editor.querySelector('[data-remove-photo]').hidden = !(image === undefined ? me.photo : image)
   }
   const update = (e) => {
     const el = e.target
     if (el.name === 'portrait') return
+    if(source && el.closest('[data-crop]')) image=cropPhoto(source,el.closest('[data-crop]'))
     if (el.required && el.name)
       el.setCustomValidity(el.value.trim() ? '' : 'Please fill in this field before saving your profile.')
     if (el.name === 'name' && /[<>]/.test(el.value))
@@ -261,15 +278,20 @@ export async function profile() {
     refresh()
   }
   const choosePhoto = async (e) => {
-    const input = e.target,
-      current = ++revision
+    const input = e.target
     if (!input.files.length) return
+    const current=++revision
     pending = true
     refresh()
     try {
       const next = await readPhoto(input)
-      if (!input.isConnected || revision !== current) return
-      image = next
+      if (!input.isConnected || revision !== current) return next.close()
+      const controls=input.form.querySelector('[data-crop]')
+      for(const field of controls.querySelectorAll('input')) field.value=field.defaultValue
+      image=cropPhoto(next,controls)
+      source?.close()
+      source=next
+      controls.hidden=false
       app.dirty = true
       note()
     } catch (error) {
@@ -284,6 +306,9 @@ export async function profile() {
   }
   const remove = () => {
     revision++
+    source?.close()
+    source=undefined
+    document.querySelector('.profile-edit [data-crop]').hidden=true
     image = ''
     pending = false
     document.querySelector('.profile-edit input[type=file]').value = ''
@@ -322,6 +347,13 @@ export async function profile() {
   return html`${heading('My profile', html`${publicListing
     ? 'Anyone can see the details you save in People.'
     : 'Your current directory visibility stays the same.'} Your sign-in email stays private.`)}
+    ${publicListing && html`<div class="actions">
+      <a target="_blank" rel="noopener" href=${'/people/#person/'+me.id}>View public profile ↗</a>
+      ${btn('Copy profile link',async()=>{
+        await navigator.clipboard.writeText(location.origin+'/people/#person/'+me.id)
+        note('Public profile link copied.')
+      },'link')}
+    </div>`}
     <div class="profile-grid">
       <section class="profile-edit" @input=${update}>
         ${form(
@@ -341,9 +373,15 @@ export async function profile() {
             <small>List topics you study, use in your work or want to explore, such as decision making, psychometrics or assessment in schools.</small>`, p.interests, { max: 360 })}
           <h2>Recommended</h2>
           <p>A photo and a short introduction help others get to know you. Both are optional.</p>
-          <label>Portrait <small>JPEG, PNG or WebP up to 580 KB</small>
+          <label>Portrait <small>JPEG, PNG or WebP up to 12 MB. Only the cropped square is uploaded when you save.</small>
             <input type="file" name="portrait" accept="image/png,image/jpeg,image/webp" @change=${choosePhoto} />
           </label>
+          <fieldset data-crop hidden>
+            <legend>Adjust portrait</legend><img width="124" height="124" alt="Cropped portrait preview">
+            <label>Zoom<input type="range" min="100" max="300" value="100"></label>
+            <label>Horizontal position<input type="range" min="0" max="100" value="50"></label>
+            <label>Vertical position<input type="range" min="0" max="100" value="50"></label>
+          </fieldset>
           <div data-remove-photo>${btn('Remove portrait', remove, 'link')}</div>
           ${area('bio', html`About my work
             <small>In two or three sentences, describe your work or a question you’d like to explore with others.</small>`, p.bio, 2400, true)}

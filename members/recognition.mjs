@@ -1,3 +1,4 @@
+import { notice } from './workspace.mjs'
 import { notify } from './mail.mjs'
 import { checked, fileProof, originalPdf, verificationQr } from './certificate.mjs'
 import { z } from 'zod'
@@ -29,7 +30,7 @@ const roles = z.enum([
 ])
 const columns = `r.id,r.role,r.detail,r.affiliation,r.state,r.issued_name,r.issued_at,r.visible,r.session_no,
   coalesce(r.approved_by=r.person,false) AS self_approved,
-  a.id AS activity,a.inaugural,a.title,a.starts,a.ends`
+  a.id AS activity,a.inaugural,a.title,a.starts,a.ends,a.kind`
 const source = ' FROM recognition r JOIN activity a ON a.id=r.activity '
 export const records = (c, person, sharedOnly = false) =>
   c.all(
@@ -251,6 +252,7 @@ export const recognitionActions = {
       row.id,
     )
     await c.audit('superseded', row.id)
+    await notice(c, row.person, 'offer', next.id)
     await c.audit('corrected', next.id)
     return { note: 'The old record was revoked. Its replacement needs recipient approval.' }
   }),
@@ -279,6 +281,7 @@ export const recognitionActions = {
         d.record,
       )
     }
+    if (d.decision === 'offer') await notice(c, r.person, 'offer', d.record)
     if (d.decision === 'revoke' && r.state === 'issued') await notify(c, r.person, 'review')
     await c.audit(d.decision, d.record)
     return d.decision === 'offer'
@@ -295,6 +298,13 @@ export const recognitionActions = {
         c.me.id,
         d.accept,
       ),
+    )
+    await c.one(
+      `UPDATE member_notice SET read_at=now() WHERE account=$1 AND person=$2
+      AND target=$3 AND kind='offer' AND read_at IS NULL`,
+      c.user.id,
+      c.me.id,
+      d.record,
     )
     await c.audit(d.accept ? 'issue' : 'decline', d.record)
     return { note: d.accept ? 'Private certificate issued. Share only if you choose.' : 'Offer declined.' }

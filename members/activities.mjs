@@ -1,3 +1,4 @@
+import { linkSession, notice, sessionNotice } from './workspace.mjs'
 import { checkReviewRevision } from './coordination.mjs'
 import { notify, notifyRegistered } from './mail.mjs'
 import { z } from 'zod'
@@ -38,7 +39,7 @@ export async function managed(c, activity) {
   )
   return row
 }
-async function promote(c, a) {
+async function promote(c, a, direct) {
   if (a.state !== 'open' || a.starts <= new Date()) return
   const { count } = await c.one(
     `SELECT count(*)::int AS count FROM registration WHERE activity=$1 AND state='registered'`,
@@ -52,7 +53,10 @@ async function promote(c, a) {
       a.id,
       a.capacity - count,
     )
-    for (const row of promoted) await notify(c, row.person, 'activity')
+    for (const row of promoted) {
+      if (row.person !== direct) await notice(c, row.person, 'promoted', a.id)
+      await notify(c, row.person, 'activity')
+    }
   }
 }
 export async function cancelUpcoming(c, person) {
@@ -88,6 +92,7 @@ export const activityActions = {
     const events = await c.all(
       `SELECT a.id,a.title,a.notes,a.starts,a.ends,a.capacity,a.kind,a.state,a.inaugural,r.state AS booking,r.attended,
       (a.meeting_url IS NOT NULL AND a.state='open' AND a.ends>now() AND r.state='registered') AS joining,
+      EXISTS(SELECT 1 FROM recognition x WHERE x.activity=a.id AND x.person=$1 AND x.state='issued') AS recognized,
       (a.proposer=$1) AS mine, (o.person IS NOT NULL) AS assigned,
       (SELECT count(*)::int FROM registration WHERE activity=a.id AND state='registered') AS seats
       FROM activity a LEFT JOIN registration r ON r.activity=a.id AND r.person=$1
@@ -119,7 +124,7 @@ export const activityActions = {
     await c.audit(url ? 'meeting.set' : 'meeting.clear', activity)
     return { note: url ? 'Joining link saved for confirmed registrations.' : 'Joining link removed.' }
   }),
-  propose: action(eventFields, async (c, d) => {
+  propose: action({ ...eventFields, ticket: id.optional() }, async (c, d) => {
     requireMember(c)
     dates(d)
     const row = await c.one(
@@ -133,6 +138,7 @@ export const activityActions = {
       d.ends,
       c.me.id,
     )
+    if (d.ticket) await linkSession(c, d.ticket, row.id, true, true)
     await c.audit('propose', row.id)
     return { note: 'Proposal submitted for review.', activity: row.id }
   }),
@@ -155,6 +161,8 @@ export const activityActions = {
       d.starts,
       d.ends,
     )
+    if (+a.starts !== Date.parse(d.starts) || +a.ends !== Date.parse(d.ends))
+      await sessionNotice(c, a.id, 'rescheduled')
     await promote(c, { ...a, capacity: d.capacity })
     await notifyRegistered(c, a.id)
     await c.audit('edit', a.id)
@@ -178,6 +186,8 @@ export const activityActions = {
           activity,
         )
       }
+      if (state === 'open' && a.proposer) await notice(c, a.proposer, 'opened', activity)
+      if (state === 'cancelled') await sessionNotice(c, activity, 'cancelled')
       if (state === 'cancelled') await notifyRegistered(c, activity)
       if (state === 'cancelled')
         await c.one(`UPDATE registration SET state='cancelled' WHERE activity=$1`, activity)
@@ -235,6 +245,7 @@ export const activityActions = {
         d.person,
         a.id,
       )
+      await notice(c, d.person, 'assigned', a.id)
       await c.audit('grant.' + a.id, d.person)
       return { note: 'Organizer access assigned in My activities. No email sent.' }
     },
@@ -242,7 +253,14 @@ export const activityActions = {
   unassign: action({ activity: id, person: id }, async (c, d) => {
     requireStaff(c)
     await event(c, d.activity)
-    await c.one('DELETE FROM organizer WHERE activity=$1 AND person=$2', d.activity, d.person)
+    if (
+      await c.one(
+        'DELETE FROM organizer WHERE activity=$1 AND person=$2 RETURNING person',
+        d.activity,
+        d.person,
+      )
+    )
+      await notice(c, d.person, 'unassigned', d.activity)
     await c.audit('unassign.' + d.activity, d.person)
     return {}
   }),
@@ -263,7 +281,7 @@ export const activityActions = {
         c.me.id,
         d.state === 'registered' ? 'waitlist' : d.state,
       )
-      await promote(c, a)
+      await promote(c, a, c.me.id)
       return c.one('SELECT state FROM registration WHERE activity=$1 AND person=$2', a.id, c.me.id)
     },
   ),

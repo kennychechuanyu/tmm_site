@@ -2140,3 +2140,34 @@ main:has(.profile-view) .directory-title {
   .portal .review-entry[aria-current=true] {box-shadow:none}
   .portal .review-entry[aria-current=true] strong {text-decoration:none}
 }
+
+.portal .hub-filters {
+  display:flex;
+  flex-wrap:wrap;
+  gap:.5rem 1.4rem;
+  margin-bottom:1.5rem;
+}
+.portal .hub-filters [aria-current="page"] {
+  color:var(--ink);
+  font-weight:600;
+  text-decoration:underline;
+  text-underline-offset:.35em;
+}
+.portal .archive-filters {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));
+  align-items:end;
+  gap:.5rem 1rem;
+}
+.portal .archive-filters label { margin:0 }
+.portal .record-group { margin:0; padding-block:.8rem }
+.portal .record-group > summary { font-size:1.22rem; overflow-wrap:anywhere }
+.portal .record-group > summary small { display:block; font-size:1rem; font-weight:400; margin-top:.3rem }
+.portal .record-group .event-heading { padding:.6rem 0 }
+.portal .record-group .event-heading h3 { font:inherit }
+.portal .year-export { display:inline-block; margin-top:.7rem }
+.portal [data-crop]:not([hidden]) { display:grid; gap:.3rem; padding:.75rem }
+.portal [data-crop] input { padding:0; width:100% }
+.portal [data-crop] img { margin:auto; border-radius:50% }
+.portal .work-entry .work-tools:empty { display:none }
+.portal .service-year[hidden], .portal .record-group[hidden], .portal [data-crop][hidden] { display:none }

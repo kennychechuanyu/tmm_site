@@ -16,7 +16,8 @@ import {
 } from './ui.js'
 import { roles } from './records.js'
 import { eventCalendar } from './calendar.js'
-import { myResponses, proposeActivity } from './open-call.js'
+import { callFor } from '../../members/open-call.mjs'
+import { myResponses, proposeActivity, sessionProgress, progress } from './open-call.js'
 
 const local = (iso) => {
   if (!iso) return ''
@@ -39,7 +40,7 @@ const kinds = {
 }
 export const peopleList = (rows) =>
   Object.fromEntries([['', 'Choose a person'], ...rows.map((p) => [p.id, p.name + ' · ' + p.institution])])
-const eventForm = (a = {}) =>
+const eventForm = (a = {}, plan) =>
   form(
     a.id ? 'Update activity' : 'Submit session',
     html`
@@ -58,6 +59,7 @@ const eventForm = (a = {}) =>
           ends: iso(d.ends),
           capacity: Number(d.capacity),
           ...(a.id ? { activity: a.id } : {}),
+          ...(plan ? { ticket: plan.id } : {}),
         },
         a.id ? undefined : 'activities',
       ),
@@ -114,7 +116,7 @@ function application(activity) {
     (r) => r.kind === 'organizer application' && r.target === activity && !r.resolved_at,
   )
   return pending
-    ? html`<p>Organizer application pending · ${act('Withdraw application', 'withdrawApplication', { ticket: pending.id }, 'link', 'Withdraw your application?')}</p>`
+    ? html`<p>Organizer application pending · ${progress(pending)} · ${act('Withdraw application', 'withdrawApplication', { ticket: pending.id }, 'link', 'Withdraw your application?')}</p>`
     : fold(
         'Volunteer as an organizer',
         form(
@@ -126,14 +128,17 @@ function application(activity) {
         ),
       )
 }
-export async function activities(selected) {
+export async function activities(selected, ticket) {
   if (selected === 'propose') return proposeActivity()
   if (selected === 'schedule') {
+    const plan = app.state.requests.find((r) => r.id === ticket && r.decision === 'approved')
+    if (ticket && !plan) throw Error('Open an approved plan in My activities to submit a linked session.')
     return html`<section>
       <a href="#activities">← My activities</a>
       ${heading('Submit a scheduled session', 'Use this form when your group has agreed on a date and capacity.')}
       <p>Still developing the idea? <a href="#activities/propose">Propose an activity →</a></p>
-      ${eventForm()}
+      ${plan && html`<p>Linked plan · <strong>${plan.idea_title || callFor(plan)?.name}</strong></p>`}
+      ${eventForm({}, plan)}
     </section>`
   }
   const { events: calendar } = await api('calendar')
@@ -148,16 +153,28 @@ export async function activities(selected) {
   const visible = selected && events.find((e) => e.id === selected)
   if (visible) events.splice(0, 0, ...events.splice(events.indexOf(visible), 1))
   return html`${heading('My activities', 'Times are shown in ' + zone + '. Check here for schedule changes and waitlist promotions.')}
-    ${!selected && myResponses()}
+    ${!selected && myResponses(events)}
+    ${selected && html`<a href="#activities">← All activities and applications</a>`}
     ${!events.length && html`<p>No sessions yet. <a href="/activities/">Explore open calls →</a></p>`}
     ${events.map((a,i) => {
       const upcoming = a.state === 'open' && new Date(a.starts) > new Date()
       const enrolled = ['registered', 'waitlist'].includes(a.booking)
       return html`${!visible && (!i || rank(events[i-1])!==rank(a)) && html`<h2>${['Coming up','Following & proposed','Other sessions','Past & cancelled'][rank(a)]}</h2>`}<article class=${visible === a ? 'row current-activity' : 'row'}>
         ${eventSummary(a)}
-        <p>${a.mine ? 'Your proposal · ' : ''}${a.assigned ? 'Organizer · ' : ''}${a.booking}${a.attended ? ' · Attendance confirmed' : ''}
+        <p>${a.mine ? 'Your proposal · ' : ''}${a.assigned ? 'Organizer · ' : ''}${sessionProgress(a)}${
+          a.booking && a.state !== 'cancelled'
+            ? ' · ' +
+              {
+                registered: 'Registered · place confirmed',
+                waitlist: 'Waitlisted · no place yet',
+                interested: 'Interested · register to reserve a place',
+                cancelled: 'Registration cancelled',
+              }[a.booking]
+            : ''
+        }${a.attended ? ' · Attendance confirmed' : ''}
         ${upcoming && html` · ${a.seats} of ${a.capacity} places taken`}</p>
         <div class="actions">
+          ${a.recognized && html`<a href="#records">Certificates →</a>`}
           ${a.joining && meetingButton(a.id)}
           ${upcoming && (a.booking === 'registered' || a.assigned) && calendarButton(a)}
           ${upcoming && !enrolled && act(a.seats < a.capacity ? 'Register' : 'Join waitlist', 'register', { activity: a.id, state: 'registered' }, 'primary')}
