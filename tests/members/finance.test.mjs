@@ -104,14 +104,15 @@ test('Only authenticated coordinators can see finances and only a recent owner c
   assert.equal((await empty.pool.query('SELECT * FROM staff')).rowCount, 0)
 })
 
-test('The coordination ledger separates personal advances from cash and keeps documents on the device', async (t) => {
+test('The coordination ledger separates advances from cash and shares only explicitly attached documents', async (t) => {
   const c = await serve({ dist: '.members-dist' })
   t.after(() => c.stop())
   const email = 'web-owner@example.test'
   const { post, key } = await coordinator(c, email, true)
-  await post('recordFinance', item())
+  const bytes = await receiptPdf()
+  await post('recordFinance', { ...item(), fingerprint: createHash('sha256').update(bytes).digest('hex') })
   await post('logout')
-  const browser = await chromium.launch()
+  const browser = await chromium.launch({ channel: 'chromium' })
   t.after(() => browser.close())
   const page = await browser.newPage({ viewport: { width: 375, height: 820 } })
   page.setDefaultTimeout(8500)
@@ -151,9 +152,110 @@ test('The coordination ledger separates personal advances from cash and keeps do
   assert.equal(data.fingerprint, createHash('sha256').update(buffer).digest('hex'))
   assert.ok(!JSON.stringify(data).includes('private document'))
   assert.ok(!('file' in data))
+  assert.ok(!('pdf' in data))
   await page.getByRole('heading', { name: 'Travel award' }).waitFor()
   assert.deepEqual(await summary.allTextContents(), ['€120.08', '€17.05', '€17.05', '€103.03', '€0.00'])
+  const row = page.locator('article.row').filter({ hasText: 'Original PDF matching' }).filter({ hasText: 'Personal advance' })
+  await row.getByText('Attach PDF', { exact: true }).click()
+  await row.locator('input[type=file]:visible').setInputFiles({
+    name: 'workshop.pdf', mimeType: 'application/pdf', buffer: bytes,
+  })
+  page.once('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: 'Attach PDF to this entry' }).click()
+  const pdfDownload = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download PDF' }).first().click()
+  const received = await pdfDownload
+  assert.equal(received.suggestedFilename(), 'workshop.pdf')
+  const { readFile } = await import('node:fs/promises')
+  assert.deepEqual(await readFile(await received.path()), bytes)
+  const popup = page.waitForEvent('popup')
+  await page.getByRole('button', { name: 'View PDF' }).first().click()
+  const viewer = await popup
+  await viewer.waitForURL(/^blob:/, { timeout: 5000 })
+  await viewer.locator('link[href*="pdf_embedder.css"], embed[type="application/pdf"]').first()
+    .waitFor({ state: 'attached', timeout: 5000 })
+  await viewer.close()
   const file = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download CSV' }).click()
   assert.equal((await file).suggestedFilename(), 'TMM-finance.csv')
+})
+
+async function receiptPdf() {
+  const { default: PDFDocument } = await import('pdfkit')
+  const doc = new PDFDocument()
+  doc.text('Workshop materials')
+  doc.end()
+  const chunks = []
+  for await (const chunk of doc) chunks.push(chunk)
+  return Buffer.concat(chunks)
+}
+
+test('Receipts are private, sealed, bound to one ledger entry and included in a restore', async (t) => {
+  const c = await serve({ dist: '.members-dist' })
+  t.after(() => c.stop())
+  const { post: owner } = await coordinator(c, 'finance-primary@example.test', true)
+  const { post: reader, person } = await coordinator(c, 'finance-reader@example.test')
+  const member = await account(c, 'member@example.test')
+  await member('join', { name: 'Member', institution: 'Example', agree: true })
+  const bytes = await receiptPdf()
+  const pdf = bytes.toString('base64')
+  const entry = { ...item(), fingerprint: createHash('sha256').update(bytes).digest('hex') }
+  const ref = { entry: entry.id }
+  const upload = { ...ref, document: entry.document, pdf }
+  await owner('recordFinance', entry)
+  await client(c)('financeReceipt', ref, 401)
+  await member('financeReceipt', ref, 403)
+  await member('attachReceipt', upload, 403)
+  await reader('attachReceipt', upload, 403)
+  await owner('attachReceipt', { ...upload, document: 'receipt.html' }, 400)
+  await owner('attachReceipt', { ...upload, pdf: Buffer.from('not pdf').toString('base64') }, 400)
+  await owner('attachReceipt', { ...upload, pdf: Buffer.concat([bytes, Buffer.from('\n')]).toString('base64') }, 409)
+  await reader('financeReceipt', ref, 404)
+  await owner('attachReceipt', upload)
+  await owner('attachReceipt', upload, 409)
+  assert.equal((await reader('financeReceipt', ref)).pdf, pdf)
+  const ledger = await reader('finance')
+  assert.equal(ledger.entries[0].attached, true)
+  assert.ok(!JSON.stringify(ledger).includes(pdf))
+  const { openReceipt } = await import('../../members/receipts.mjs')
+  const row = (await c.pool.query('SELECT * FROM finance_receipt')).rows[0]
+  assert.equal(row.sealed.includes(bytes), false)
+  assert.throws(() => openReceipt(c.secret, { ...row, entry: randomUUID() }))
+  assert.throws(() => openReceipt(c.secret, { ...row, document: 'other.pdf' }))
+  await assert.rejects(c.runtime.query('DELETE FROM finance_receipt'), { code: '42501' })
+  const another = { ...item(), document: '', fingerprint: '', reference: 'SECOND' }
+  await owner('recordFinance', another)
+  await owner('attachReceipt', { ...upload, entry: another.id }, 409)
+  await c.pool.query('DELETE FROM staff WHERE person=$1', [person])
+  await reader('financeReceipt', ref, 403)
+  const path = join(c.dir, 'receipts.tmm-backup')
+  await saveBackup(c, path)
+  const empty = await sandbox({ empty: true, keys: { secret: c.secret, backupKey: c.backupKey } })
+  t.after(() => empty.stop())
+  await restoreBackup({ ...empty, origin: c.origin }, path)
+  const restored = await empty.pool.query('SELECT * FROM finance_receipt')
+  assert.equal(restored.rowCount, 1)
+  assert.deepEqual(openReceipt(c.secret, restored.rows[0]), bytes)
+  await c.pool.query('UPDATE session SET "createdAt"=now()-interval \'20 minutes\'')
+  await owner('attachReceipt', { ...upload, entry: another.id }, 403)
+})
+
+test('Saving an expense and its PDF is atomic and respects the receipt size limit', async (t) => {
+  const c = await serve({ dist: '.members-dist' })
+  t.after(() => c.stop())
+  const { post: owner } = await coordinator(c, 'finance-primary@example.test', true)
+  const headers = { 'x-tmm-view': (await owner('state')).view }
+  const bytes = await receiptPdf()
+  const entry = item()
+  await owner('recordFinance', { ...entry, pdf: bytes.toString('base64') }, 409, headers)
+  assert.equal((await owner('finance')).entries.length, 0)
+  const pos = bytes.lastIndexOf('startxref')
+  const large = Buffer.concat([bytes.subarray(0, pos), Buffer.alloc(3000000 - bytes.length, 32), bytes.subarray(pos)])
+  const pdf = large.toString('base64')
+  await owner('recordFinance', { ...entry, pdf: pdf + 'AAAA' }, 400, headers)
+  await owner('recordFinance', {
+    ...entry, pdf, fingerprint: createHash('sha256').update(large).digest('hex'),
+  }, 200, headers)
+  assert.equal((await owner('financeReceipt', {entry:entry.id})).pdf === pdf, true)
+  assert.equal((await owner('finance')).entries.length, 1)
 })

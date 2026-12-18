@@ -1,4 +1,4 @@
-import { api, app, area, btn, change, date, fold, form, heading, html, note, select, text } from './ui.js'
+import { api, app, area, btn, change, date, download, fold, form, heading, html, note, select, text } from './ui.js'
 
 const labels = {
   income: 'Funds received',
@@ -18,6 +18,61 @@ async function fingerprint(file) {
   if (file.size > 20000000) throw Error('Choose a document under 20 MB.')
   const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+async function encodePdf(file) {
+  if (!file?.size || !/\.pdf$/i.test(file.name) || file.size > 3000000)
+    throw Error('Choose a PDF up to 3 MB.')
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
+  return btoa(binary)
+}
+
+async function receipt(e, preview) {
+  const tab = preview && window.open('about:blank', '_blank')
+  if (preview && !tab) throw Error('Allow a new tab to view the PDF, or choose Download PDF.')
+  if (tab) {
+    tab.opener = null
+    tab.document.title = 'My TMM'
+    tab.document.body.textContent = 'Opening PDF…'
+  }
+  try {
+    const { pdf } = await api('financeReceipt', { entry: e.id })
+    const bytes = Uint8Array.from(atob(pdf), (s) => s.charCodeAt(0))
+    const blob = new Blob([bytes], { type: 'application/pdf' })
+    if ((await fingerprint(blob)) !== e.fingerprint) throw Error('The PDF could not be verified.')
+    const url = URL.createObjectURL(blob)
+    setTimeout(() => URL.revokeObjectURL(url), 60000)
+    if (tab) tab.location.replace(url)
+    else download(e.document, url)
+  } catch (error) {
+    if (tab) tab.close()
+    throw error
+  }
+}
+
+const receiptLinks = (e) => html`<div class="actions">
+  ${btn('View PDF', () => receipt(e, true))}
+  ${btn('Download PDF', () => receipt(e, false), 'link')}
+</div>`
+
+function attachForm(e) {
+  return fold(
+    'Attach PDF',
+    form(
+      'Attach PDF to this entry',
+      html`<label><span>${e.fingerprint ? 'Original PDF matching the recorded file' : 'Supporting PDF'} · up to 3 MB</span>
+        <input required type="file" name="file" accept=".pdf,application/pdf" /></label>
+        <p class="aside">Coordinators can view and download the original. Check for private details before attaching. The file cannot be replaced.</p>`,
+      async ({ file }) => {
+        const pdf = await encodePdf(file)
+        if (e.fingerprint && (await fingerprint(file)) !== e.fingerprint)
+          throw Error('This PDF does not match the recorded file.')
+        if (confirm('Share ' + file.name + ' with the coordinating team for ' + e.reference + '?'))
+          await change('attachReceipt', { entry: e.id, document: file.name, pdf })
+      },
+    ),
+  )
 }
 function summary(entries) {
   const voids = new Map(entries.filter((e) => e.kind === 'void').map((e) => [e.related, e]))
@@ -66,16 +121,15 @@ function entryForm(today, advance, due) {
     ${text('reference', advance ? 'Payment reference' : 'Document or payment reference', '', { max: 100 })}
     ${area('note', 'Notes (optional)', '', 500, true)}
     <label><span>Supporting document (optional)</span><input type="file" name="file" /></label>
-    <p class="aside">
-      Only the filename and digital fingerprint are recorded. Keep the original in the private finance folder.
-      Leave out bank details and personal addresses.
-    </p>
+    <label class="agree"><input type="checkbox" name="attach" />
+      <span>Attach the PDF for coordinators to view and download (up to 3 MB)</span></label>
+    <p class="aside">Leave unchecked to save only the filename and fingerprint. Check for private details before sharing. An attached PDF cannot be replaced.</p>
   `
   const key = crypto.randomUUID()
   return form(
     advance ? 'Record reimbursement' : 'Record entry',
     elements,
-    async ({ total, tax, file, ...fields }) => {
+    async ({ total, tax, file, attach, ...fields }) => {
       const cents = amount(total)
       if (!cents || (advance && cents > due)) throw Error('Check the amount against the outstanding advance.')
       if (!advance && ['advance', 'gift'].includes(fields.kind) !== !!fields.payer.trim())
@@ -86,6 +140,7 @@ function entryForm(today, advance, due) {
         cents,
         document: file?.name || '',
         fingerprint: file?.name ? await fingerprint(file) : '',
+        pdf: attach ? await encodePdf(file) : undefined,
       }
       const label = advance ? 'Record a payment already made to ' + advance.payer : labels[fields.kind]
       if (
@@ -93,7 +148,7 @@ function entryForm(today, advance, due) {
           label +
             ' · ' +
             money(advance?.currency || fields.currency, cents) +
-            '? This only records the transaction.',
+            (attach ? '? This shares the PDF with the coordinating team.' : '? This only records the transaction.'),
         )
       )
         return
@@ -122,6 +177,7 @@ function exportLedger(entries, voids) {
     'recorded_at',
     'document',
     'fingerprint',
+    'attached',
   ]
   const cell = (value) => {
     const raw = String(value ?? '')
@@ -191,6 +247,7 @@ export async function finance() {
             <div class="finance-line"><strong>${e.payer}</strong><b>${money(e.currency, due)}</b></div>
             <p>${e.description} · ${date(e.booked)}</p>
             ${e.note && html`<p class="aside">${e.note}</p>`}
+            ${e.attached && receiptLinks(e)}
             ${canEdit && fold('Record a payment already made', entryForm(today, e, due))}
           </article>`
         })}`
@@ -222,6 +279,7 @@ export async function finance() {
           ${e.party} ·
           ${e.reference}${e.payer && ' · Paid by ' + e.payer}${e.kind === 'advance' && !correction && repaid === e.cents ? ' · Reimbursed' : ''}
         </p>
+        ${e.attached ? receiptLinks(e) : canEdit && !correction && e.kind !== 'void' && attachForm(e)}
         ${fold(
           'Entry details',
           html`
@@ -232,7 +290,7 @@ export async function finance() {
             <p class="aside">Recorded by ${e.recorded_by} · ${date(e.recorded_at)}</p>
             ${
               e.document &&
-              html`<p>Private archive · ${e.document}</p>
+              html`<p>${e.attached ? 'Attached PDF' : 'Fingerprint only'} · ${e.document}</p>
                 ${form(
                   'Check file',
                   html`<label

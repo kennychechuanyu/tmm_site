@@ -27,3 +27,14 @@ CREATE TABLE IF NOT EXISTS tmm.finance_entry (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS finance_void_once ON tmm.finance_entry(related) WHERE kind='void';
 REVOKE ALL ON tmm.finance_entry FROM PUBLIC;
+
+-- One sealed PDF per entry. The original journal and its fingerprint stay immutable.
+CREATE TABLE IF NOT EXISTS tmm.finance_receipt (
+  entry uuid PRIMARY KEY REFERENCES tmm.finance_entry(id),
+  document text NOT NULL CHECK (length(trim(document)) BETWEEN 5 AND 180),
+  fingerprint text NOT NULL CHECK (fingerprint ~ '^[0-9a-f]{64}$'),
+  sealed bytea NOT NULL CHECK (octet_length(sealed) BETWEEN 29 AND 3000028),
+  actor uuid NOT NULL REFERENCES tmm.person(id),
+  attached_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+REVOKE ALL ON tmm.finance_receipt FROM PUBLIC;

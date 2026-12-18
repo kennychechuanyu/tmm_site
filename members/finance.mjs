@@ -1,9 +1,17 @@
 import { z } from 'zod'
-import { action, check, id, required, requireStaff, short } from './core.mjs'
+import { action, check, id, missing, required, requireStaff, short } from './core.mjs'
+import { openReceipt, storeReceipt } from './receipts.mjs'
 
 const date = z.iso.date().refine((value) => value >= '2000-01-01')
 const amount = z.number().int().min(1).max(999999999)
+const pdf = z.string().min(1).max(4000000)
+function decode(data) {
+  const bytes = Buffer.from(data, 'base64')
+  check(bytes.toString('base64') === data, 'Check the PDF and try again.', 400)
+  return bytes
+}
 const evidence = {
+  pdf: pdf.optional(),
   document: short(180).refine((name) => !/[\\/]/.test(name)),
   fingerprint: z.string().regex(/^(?:[0-9a-f]{64})?$/),
 }
@@ -33,9 +41,10 @@ async function insert(c, d) {
   check(!!d.document === !!d.fingerprint, 'Select the original supporting document.', 400)
   if (d.kind !== 'void') {
     const duplicate = await c.one(
-      `SELECT e.id FROM finance_entry e WHERE ${active} AND e.kind<>'void'
+      `SELECT e.id FROM finance_entry e LEFT JOIN finance_receipt r ON r.entry=e.id
+      WHERE ${active} AND e.kind<>'void'
       AND ((lower(e.reference)=lower($1) AND lower(e.party)=lower($2))
-           OR ($3<>'' AND e.fingerprint=$3)) LIMIT 1`,
+           OR ($3<>'' AND (e.fingerprint=$3 OR r.fingerprint=$3))) LIMIT 1`,
       d.reference,
       d.party,
       d.fingerprint,
@@ -63,6 +72,10 @@ async function insert(c, d) {
     c.me.id,
   )
   await c.audit('finance.' + d.kind, d.id)
+  if (d.pdf) {
+    check(d.fingerprint, 'Select the original supporting document.', 400)
+    await storeReceipt(c, { ...d, id: d.id.toLowerCase() }, d.document, decode(d.pdf))
+  }
   return { note: 'Entry recorded.' }
 }
 
@@ -82,10 +95,25 @@ export const financeActions = {
   finance: action({}, async (c) => {
     const today = await authorize(c)
     const entries = await c.all(`SELECT e.id,e.kind,e.booked::text AS booked,e.currency,e.cents,e.vat,
-      e.description,e.party,e.payer,e.reference,e.note,e.document,e.fingerprint,e.related,e.recorded_at,
-      p.name AS recorded_by FROM finance_entry e JOIN person p ON e.actor=p.id
+      e.description,e.party,e.payer,e.reference,e.note,e.related,e.recorded_at,
+      coalesce(r.document,e.document) AS document, coalesce(r.fingerprint,e.fingerprint) AS fingerprint,
+      r.entry IS NOT NULL AS attached, p.name AS recorded_by FROM finance_entry e JOIN person p ON e.actor=p.id
+      LEFT JOIN finance_receipt r ON r.entry=e.id
       ORDER BY e.booked DESC,e.recorded_at DESC,e.id`)
     return { today, entries, canWrite: !!c.ownerReady }
+  }),
+  attachReceipt: action({ entry: id, document: required(180), pdf }, async (c, d) => {
+    await authorize(c, true)
+    const e = await related(c, d.entry)
+    await storeReceipt(c, e, d.document, decode(d.pdf))
+    return { note: 'PDF attached. The coordinating team can view and download it.' }
+  }),
+  financeReceipt: action({ entry: id }, async (c, { entry }) => {
+    await authorize(c)
+    const row = missing(await c.one('SELECT * FROM finance_receipt WHERE entry=$1', entry))
+    const bytes = openReceipt(c.secret, row)
+    await c.audit('finance.read-receipt', entry)
+    return { pdf: bytes.toString('base64') }
   }),
   recordFinance: action(
     {

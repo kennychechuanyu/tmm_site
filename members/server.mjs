@@ -29,14 +29,22 @@ const publicReads = new Set([
   'verify',
   'verifyLink',
 ])
-const maxBytes = 810000
+const standardLimit = 810000
 
 async function payload(req) {
+  const maxBytes = req.headers['x-tmm-view'] ? 4050000 : standardLimit
+  function parse(body) {
+    const size = Buffer.byteLength(body)
+    check(size <= maxBytes, 'Request too large.', 413)
+    const input = JSON.parse(body)
+    if (size > standardLimit)
+      check(['recordFinance', 'reimburse', 'attachReceipt'].includes(input?.action), 'Request too large.', 413)
+    return input
+  }
   check(Number(req.headers['content-length'] || 0) <= maxBytes, 'Request too large.', 413)
   if (req.body !== undefined) {
     const body = typeof req.body === 'string' ? req.body : JSON.stringify(req.body)
-    check(Buffer.byteLength(body) <= maxBytes, 'Request too large.', 413)
-    return JSON.parse(body)
+    return parse(body)
   }
   const chunks = []
   let length = 0
@@ -45,7 +53,7 @@ async function payload(req) {
     check(length <= maxBytes, 'Request too large.', 413)
     chunks.push(chunk)
   }
-  return JSON.parse(Buffer.concat(chunks).toString())
+  return parse(Buffer.concat(chunks).toString())
 }
 
 export function endpoint(config) {
