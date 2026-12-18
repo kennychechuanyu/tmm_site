@@ -154,7 +154,7 @@ export async function restoreBackup(config, path) {
     }
     await db.one(`SELECT setval('tmm.audit_id_seq',COALESCE(max(id),0)+1,false) FROM tmm.audit`)
     // Keep restored information offline until the operator reconciles privacy changes and access.
-    await db.one(`UPDATE person SET visibility='private',updates=false,profile_version=profile_version+1`)
+    await db.one(`UPDATE person SET visibility='private',updates=false,profile=profile-'methods',profile_version=profile_version+1`)
     await db.one(`UPDATE recognition SET visible=false,link_digest=NULL,link_expires=NULL`)
     await db.one('DELETE FROM staff')
     await db.one('DELETE FROM organizer')

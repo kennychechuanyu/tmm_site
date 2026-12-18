@@ -121,9 +121,10 @@ test('The inaugural program, verified claims, guests, opt-in records and withdra
   await kenny('saveProfile', { ...save, profile: { ...profile, openTo: ['invalid'] } }, 400)
   await kenny('saveProfile', { ...save, staff: true }, 400)
   await kenny('saveProfile', save)
+  assert.equal((await one("SELECT profile ? 'methods' AS stored FROM person WHERE id=$1", person)).stored, false)
   assert.equal((await anon('person', { person, publicOnly: false })).records.length, 0)
   const view = (await staff('person', { person, publicOnly: false })).person
-  assert.equal(view.profile.methods, 'Modelling')
+  assert.equal(view.profile.methods, undefined)
   assert.equal(view.profile.looking, 'Collaborations')
   assert.equal(JSON.stringify(view).includes(email), false)
   assert.equal(view.account, undefined)
@@ -179,10 +180,12 @@ test('The inaugural program, verified claims, guests, opt-in records and withdra
   await kenny('saveProfile', save, 409)
   await kenny('saveProfile', {
     ...save,
+    profile: { ...profile, methods: undefined },
     version: me.profile_version + 1,
     name: 'Kenny Y.',
     visibility: 'public',
   })
+  assert.equal((await kenny('state')).me.profile.methods, undefined)
   assert.equal((await anon('verify', { record })).record.issued_name, 'Kenny Yu')
   assert.equal((await anon('person', { person, publicOnly: true })).records.length, 1)
   await kenny('share', { record, visible: false })

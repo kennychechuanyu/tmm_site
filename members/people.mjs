@@ -67,7 +67,7 @@ const profile = z.strictObject({
   orcid,
   contact: z.union([z.literal(''), address]),
   interests: short(360),
-  methods: short(360),
+  methods: short(360).optional(),
   openTo: z.array(z.enum(Object.keys(openToOptions))).max(Object.keys(openToOptions).length).optional(),
   looking: short(360),
   languages: short(100).optional(),
@@ -214,6 +214,7 @@ export const peopleActions = {
   sessionStatus: action({}, async (c) => ({ status: c.me?.status, staff: c.staff, owner: c.owner })),
   state: action({}, async (c) => {
     if (!c.user) return { local: c.local }
+    if (c.me) delete c.me.profile.methods
     const roles =
       c.me?.status === 'member'
         ? await c.all('SELECT activity FROM organizer WHERE person=$1 AND expires>now()', c.me.id)
@@ -263,7 +264,7 @@ export const peopleActions = {
       }
       const people = await c.all(
         `SELECT id,legacy_key,name,institution,
-      profile->>'group' AS "group",profile->'team' AS team,profile->>'interests' AS interests,profile->>'methods' AS methods,
+      profile->>'group' AS "group",profile->'team' AS team,profile->>'interests' AS interests,
       profile->'openTo' AS "openTo",profile->>'looking' AS looking,profile->>'timezone' AS timezone,
       CASE WHEN photo LIKE '/images/people/%' THEN photo END AS photo,
       coalesce(photo LIKE 'data:image/webp;base64,%',false) AS uploaded,
@@ -285,7 +286,7 @@ export const peopleActions = {
   person: action({ person: id, publicOnly: z.boolean() }, async (c, input) => {
     const person = missing(
       await c.one(
-        `SELECT id,legacy_key,name,institution,profile - 'languages' AS profile,photo FROM person WHERE ${listed} AND id=$2`,
+        `SELECT id,legacy_key,name,institution,profile - 'languages' - 'methods' AS profile,photo FROM person WHERE ${listed} AND id=$2`,
         includeMembers(c, input.publicOnly),
         input.person,
       ),
@@ -527,15 +528,16 @@ export const peopleActions = {
         'Choose a time zone from the list.',
         400,
       )
-      // Older profile forms can still submit this retired field.
+      // Accept older profile forms without saving retired fields.
       delete data.profile.languages
+      delete data.profile.methods
       const photo = data.image === undefined ? c.me.photo : await preparePhoto(data.image)
       if (data.name !== c.me.name) {
         await c.one('SELECT pg_advisory_xact_lock(930052)')
         check(!(await duplicate(c, data.name)), 'Please request a name review in Settings.', 409)
       }
       await c.one(
-        `UPDATE person SET name=$2,institution=$3,profile=(CASE WHEN $7 THEN profile-'credit'-'creditUrl' ELSE profile END) || $4::jsonb,
+        `UPDATE person SET name=$2,institution=$3,profile=(CASE WHEN $7 THEN profile-'credit'-'creditUrl' ELSE profile END) - 'methods' || $4::jsonb,
       visibility=$5,photo=$6,profile_version=profile_version+1 WHERE id=$1`,
         c.me.id,
         data.name,

@@ -24,7 +24,6 @@ export function profileFields(p) {
     .map(([, label]) => label)
   return [
     ['Research interests', p.interests],
-    ['Methods', p.methods],
     ['Open to', [...choices, p.looking?.trim()].filter(Boolean).join(' · ')],
     ['Time zone', p.timezone?.replaceAll('_', ' ')],
   ].filter(([, value]) => value)
@@ -217,7 +216,7 @@ export async function profile() {
           ${btn('Remove portrait', remove, 'link')}
           <h2>Research & collaboration</h2>
           ${area('bio', 'About my research', p.bio, 2400, true)}
-          ${optional('interests', 'Research interests')}${optional('methods', 'Methods I use')}
+          ${optional('interests', 'Research interests')}
           <fieldset class="open-to">
             <legend>Open to <span>(optional)</span></legend>
             ${Object.entries(openToOptions).map(([key, label]) => html`

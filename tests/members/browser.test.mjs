@@ -124,7 +124,8 @@ test('Kenny Yu connects an invitation, controls two records and prints a private
       .locator('.live-preview')
       .getByText(/Europe\/Brussels/)
       .waitFor()
-    await field('methods').fill('Mathematical psychology')
+    assert.equal(await field('methods').count(), 0)
+    await field('interests').fill('Mathematical psychology')
     const preview = page.locator('.live-preview')
     await page.evaluate(() => document.fonts.ready)
     const lines = await preview.locator('.profile-view .lead').evaluate((el) =>
@@ -147,6 +148,7 @@ test('Kenny Yu connects an invitation, controls two records and prints a private
     await button('Save profile').click()
     await page.getByText('Profile saved.').waitFor()
     assert.equal(await zone.inputValue(), 'Europe/Brussels')
+    assert.equal(await field('interests').inputValue(), 'Mathematical psychology')
     assert.ok(await papers.isChecked())
     assert.ok(await feedback.isChecked())
     assert.equal(await field('looking').inputValue(), 'Comparing memory models')

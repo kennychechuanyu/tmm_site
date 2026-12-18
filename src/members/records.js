@@ -394,7 +394,7 @@ export async function directory(person) {
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
             <circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 6 6"/>
           </svg>
-          <span class="sr-only">Search by name, institution, research interests, methods, collaboration interests, role, event or time zone</span>
+          <span class="sr-only">Search by name, institution, research interests, collaboration interests, role, event or time zone</span>
           <input type="search" autocomplete="off" .value=${search.value} placeholder="Name, field or event"
             @input=${(e) => {
               search.value = e.currentTarget.value
