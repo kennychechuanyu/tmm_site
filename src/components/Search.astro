@@ -11,8 +11,7 @@
     <div
       class="mt-3 flex items-center justify-between gap-4 border-t border-slate-100 px-1 pt-3 font-sans text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400"
     >
-      <span>Search public pages &amp; resources</span>
-      <a class="link" href="/people/">Find people</a>
+      <a class="link" href="/people/">Browse all people</a>
       <button type="button" class="link" data-search-close>Close</button>
       <span class="hidden items-center gap-1.5 sm:flex">
         <kbd class="rounded-sm border border-slate-200 px-1.5 py-px font-sans text-[11px] dark:border-slate-700">Esc</kbd>
@@ -23,11 +22,15 @@
 </dialog>
 
 <script>
+  import { attachPeopleSearch } from "../utils/peopleSearch";
+
   (() => {
     if ((window as any).__tmmSearchBound) return;
     (window as any).__tmmSearchBound = true;
 
     let libReady: Promise<boolean> | null = null;
+    const members = import.meta.env.PUBLIC_TMM_MEMBERS === "1";
+    let refreshPeople: ReturnType<typeof attachPeopleSearch>;
 
     function loadLib(): Promise<boolean> {
       if (libReady) return libReady;
@@ -64,14 +67,22 @@
           showImages: false,
           resetStyles: false,
           autofocus: true,
-          placeholder: "Search the TMM network…",
+          translations: {
+            placeholder: members ? "Search people and pages" : "Search TMM",
+            zero_results: "No matching pages",
+            one_result: "Pages (1)",
+            many_results: "Pages ([COUNT])",
+            searching: "Searching pages…",
+          },
         });
+        if (members) refreshPeople = attachPeopleSearch(modal);
       } else if (!ok && mount && mount.childElementCount === 0) {
         mount.innerHTML =
           '<p class="px-1 py-8 text-center font-sans text-sm text-slate-500 dark:text-slate-400">Search runs on the built site. Visit the live site or run a production build to use it.</p>';
       }
 
       if (!modal.open) modal.showModal();
+      void refreshPeople?.();
       requestAnimationFrame(() => {
         const input = modal.querySelector("input");
         if (input) (input as HTMLInputElement).focus();
@@ -92,7 +103,7 @@
         return;
       }
       const modal = getModal();
-      if (modal && e.target === modal) closeSearch();
+      if (modal && (e.target === modal || target.closest("#search-modal a"))) closeSearch();
     });
 
     document.addEventListener("keydown", (e) => {
@@ -140,6 +151,46 @@
 
   #search-modal .pagefind-ui__search-input {
     font-weight: 500;
+  }
+  #search-modal .pagefind-ui__search-input::placeholder {
+    color: var(--text);
+    opacity: 1;
+  }
+  #search-modal .pagefind-ui__message {
+    padding-block: 1rem .5rem;
+  }
+  #search-modal .pagefind-ui__result {
+    padding-block: 1rem;
+  }
+  #search-modal .search-people {
+    font: 400 1rem/1.35 var(--humanist);
+    color: var(--navy);
+    overflow-wrap: anywhere;
+  }
+  #search-modal .search-people p:not(:empty) {
+    margin: 1.15rem 0 .4rem;
+    font-size: .94rem;
+    font-weight: 600;
+  }
+  #search-modal .search-people a {
+    display: block;
+    padding: .65rem .1rem;
+    border-top: 1px solid var(--rule);
+    font: 600 1.08rem/1.4 var(--display);
+    color: var(--ink-blue);
+  }
+  #search-modal .search-people a:is(:hover, :focus-visible) {
+    text-decoration: underline;
+  }
+  #search-modal .search-people a span {
+    display: block;
+    margin-top: .13rem;
+    color: var(--text);
+    font: 400 .95rem/1.35 var(--humanist);
+  }
+  #search-modal .search-people button {
+    font-size: .95rem;
+    padding-block: .4rem;
   }
   #search-modal .pagefind-ui__result-title {
     font-family: "Brygada 1918", Georgia, serif;

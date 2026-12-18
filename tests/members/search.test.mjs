@@ -1,8 +1,91 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
+import { chromium } from 'playwright'
+import { serve } from '../../scripts/members/http.mjs'
 
 const read = (path) => readFileSync('.members-dist/' + path, 'utf8')
+
+test('Site search links to current public profiles alongside indexed pages', async (t) => {
+  const c = await serve({ dist: '.members-dist' })
+  t.after(() => c.stop())
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage()
+  page.setDefaultTimeout(6500)
+  await page.context().addCookies([{ url: c.origin, name: 'search-test', value: 'private' }])
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const requests = []
+  let unavailable = false
+  await page.route('**/*', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.origin !== c.origin) return route.abort()
+    if (url.pathname === '/api/members' && request.postDataJSON().action === 'directory') {
+      requests.push({ data: request.postDataJSON(), cookie: await request.headerValue('cookie') })
+      if (unavailable) return route.fulfill({ status: 503 })
+    }
+    return route.continue()
+  })
+  const { rows: [person] } = await c.pool.query(
+    `INSERT INTO person(name, institution, profile, visibility, status)
+     VALUES ('New Member', 'Example Institute', '{"interests":"Rare topic <img src=x>"}', 'public', 'member')
+     RETURNING id`,
+  )
+  const modal = page.locator('#search-modal')
+  const field = modal.locator('.pagefind-ui__search-input')
+  const links = modal.locator('.search-people a')
+  const result = (name) => links.filter({ hasText: name }).first()
+  const open = async () => {
+    await page.keyboard.press('Control+k')
+    await field.waitFor()
+  }
+  await page.goto(c.origin + '/')
+  await open()
+  assert.equal(requests.length, 0)
+  await field.fill('Kenny Yu')
+  await result('Kenny Yu').waitFor()
+  await modal.locator('.pagefind-ui__result').first().waitFor()
+  await field.fill('tamas szucs')
+  await result('Tamás Szűcs').waitFor()
+  await field.fill('Lin Tzu Yao')
+  await result('Tzu-Yao Lin').waitFor()
+  await field.fill('KU Leuven')
+  await modal.getByRole('button', { name: 'Show more people' }).click()
+  assert.ok(await links.count() > 4)
+  await modal.locator('.pagefind-ui__search-clear').click()
+  assert.equal(await links.count(), 0)
+  await field.fill('rare topic')
+  await result('New Member').waitFor()
+  assert.equal(await links.first().getAttribute('href'), '/people/#person/' + person.id)
+  assert.equal(await links.locator('img').count(), 0)
+  assert.deepEqual(requests, [{ data: { action: 'directory', publicOnly: true }, cookie: null }])
+  await page.keyboard.press('Escape')
+  await modal.waitFor({ state: 'hidden' })
+  await c.pool.query("UPDATE person SET visibility='members' WHERE id=$1", [person.id])
+  await open()
+  await field.fill('Niels')
+  await result('Niels Vanhasbroeck').waitFor()
+  await field.fill('rare topic')
+  assert.equal(await links.count(), 0)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await field.fill('Wu Yufei')
+  await result('Yufei Wu').click()
+  await page.locator('.profile-view h1').filter({ hasText: 'Yufei Wu' }).waitFor()
+  await page.locator('[data-search-open]').click()
+  await field.fill('maria rob')
+  await result('Maria Robinson').click()
+  await modal.waitFor({ state: 'hidden' })
+  await page.locator('.profile-view h1').filter({ hasText: 'Maria Robinson' }).waitFor()
+  unavailable = true
+  await page.goto(c.origin + '/resources/')
+  await open()
+  await field.fill('measurement')
+  await modal.getByText('People search is temporarily unavailable.').waitFor()
+  await modal.locator('.pagefind-ui__result').first().waitFor()
+  assert.deepEqual(errors, [])
+})
 
 test('Public pages have distinct titles, canonical URLs and parseable search metadata', () => {
   const links = [...read('sitemap-0.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => new URL(m[1]))
