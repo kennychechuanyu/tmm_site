@@ -26,6 +26,7 @@ import {
   eventUrl,
   download,
   render,
+  frame,
 } from './ui.js'
 
 export { roles }
@@ -98,6 +99,8 @@ const roleMark = (role) => html`<span class="role-mark">${roleFigure(role)}${rol
 // Match only the original programme key. A later account with the same display name cannot inherit a role.
 async function inauguralProgramme() {
   try {
+    // The historical programme is published with the page. No member data is embedded.
+    if (frame.dataset.programmeRoles) return JSON.parse(frame.dataset.programmeRoles)
     const response = await fetch('/events/inaugural-roles.json', { credentials: 'omit' })
     return response.ok ? await response.json() : null
   } catch {

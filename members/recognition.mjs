@@ -17,7 +17,6 @@ import {
   token,
 } from './core.mjs'
 import { managed } from './activities.mjs'
-import makeBadge from './art/badges.cjs'
 
 const roles = z.enum([
   'speaker',
@@ -45,11 +44,12 @@ export const records = (c, person, sharedOnly = false) =>
 
 const cache = new Map()
 const completion = (role) => ['challenge', 'reading'].includes(role)
-function artwork(row, format, keys = [row.role]) {
+async function artwork(row, format, keys = [row.role]) {
   const series = row.inaugural ? 'first' : keys.every(completion) ? 'completion' : keys.some(completion) ? 'mixed' : 'service'
   const year = row.starts.getUTCFullYear()
   const key = JSON.stringify([row.activity, row.title, series, keys, year, format])
   if (!cache.has(key)) {
+    const { default: makeBadge } = await import('./art/badges.cjs')
     if (cache.size >= 80) cache.clear()
     cache.set(key, Buffer.from(makeBadge(series, keys, year, format, row.title)).toString('base64'))
   }
@@ -168,7 +168,7 @@ export const recognitionActions = {
         expires: link_expires,
         remaining: Number(remaining),
         ...checked(c, row, proof),
-        ...artwork(row, 'seal'),
+        ...await artwork(row, 'seal'),
         local: c.local,
       }
     },

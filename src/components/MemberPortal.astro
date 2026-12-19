@@ -1,6 +1,7 @@
 ---
 import "../members/portal.css";
 import designs from "../../members/art/motifs.cjs";
+import { inauguralProgramme } from "../data/inaugural";
 
 const { directory = false, verifier = false } = Astro.props;
 ---
@@ -16,8 +17,10 @@ const { directory = false, verifier = false } = Astro.props;
 <div class="container-wide portal" data-directory={directory ? "yes" : "no"} data-verifier={verifier || undefined}>
   <div id="member-message" data-pagefind-ignore tabindex="-1" role="status" aria-live="polite"></div>
   <slot />
-  <div id="member-frame" data-pagefind-ignore data-time-zones={directory ? undefined : Intl.supportedValuesOf("timeZone").join(" ")}>
-    <p>Loading TMM…</p>
+  <div id="member-frame" data-pagefind-ignore
+    data-programme-roles={directory ? JSON.stringify(await inauguralProgramme()) : undefined}
+    data-time-zones={directory ? undefined : Intl.supportedValuesOf("timeZone").join(" ")}>
+    <p role="status">{directory ? "Loading the directory…" : "Loading TMM…"}</p>
     <noscript>Enable JavaScript to use My TMM or <a href="/contact/">contact the coordinating team</a>.</noscript>
   </div>
 </div>

@@ -9,7 +9,7 @@ export function directoryPhoto(person) {
     if (local && image.getAttribute('src') !== person.photo) image.src = person.photo
     else image.hidden = true
   }
-  return html`<img class="directory-photo" width="88" height="88" alt="" loading="lazy" decoding="async"
+  return html`<img class="directory-photo" width="88" height="88" alt="" loading=${person.team ? 'eager' : 'lazy'} decoding="async"
     src=${local ? '/images/people/small/' + local[1] + '.webp' : nothing}
     data-upload=${person.uploaded ? person.id : nothing} @error=${fallback} />`
 }

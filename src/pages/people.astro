@@ -44,6 +44,25 @@ const team = [...coordinatingCommittee].sort((a, b) =>
   description="Meet TMM’s coordinating team and members working on theory, modeling and measurement in psychological science."
   image="/images/share/people.png"
 >
+  <Fragment slot="head">
+    {directory && (
+      <script is:inline id="people-start">
+        // Start the live public read while the browser downloads the UI. Never
+        // put the directory in the static page, storage or a shared cache.
+        if (location.hash.split("/")[0] !== "#person") {
+          document.currentScript.pending = fetch("/api/members", {
+            method: "POST",
+            credentials: "omit",
+            cache: "no-store",
+            signal: AbortSignal.timeout?.(12000),
+            redirect: "error",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "directory", publicOnly: true }),
+          }).catch(() => null);
+        }
+      </script>
+    )}
+  </Fragment>
   {directory ? (
     <MemberPortal directory>
       <header class="directory-title">

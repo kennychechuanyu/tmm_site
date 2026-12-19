@@ -1,6 +1,5 @@
 import { connected } from './workspace.mjs'
 import { randomUUID } from 'node:crypto'
-import sharp from 'sharp'
 import { z } from 'zod'
 import {
   action,
@@ -89,6 +88,7 @@ async function preparePhoto(image) {
     const png = bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
     const webp = bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP'
     check(jpeg || png || webp, 'Invalid photo.', 400)
+    const { default: sharp } = await import('sharp')
     const input = sharp(bytes, { limitInputPixels: 12000000 })
     const metadata = await input.metadata().catch(() => null)
     check(['jpeg', 'png', 'webp'].includes(metadata?.format), 'Invalid photo.', 400)

@@ -1,43 +1,9 @@
 import { html, app, api, heading, frame, render, nothing, note } from './ui.js'
-import { login, connect, settings, privacy } from './account.js'
-import { profile, profileReminder } from './profile.js'
-import {
-  records,
-  directory,
-  certificate,
-  loadArt,
-  statement,
-} from './records.js'
+import { profileReminder } from './profile.js'
+import { records, directory, certificate, loadArt, statement } from './records.js'
 import { verificationHome, publicId } from './verification.js'
-import { activities, activity, manage } from './events.js'
-import { overview } from './home.js'
-import { updates } from './updates.js'
 import { nav } from './workspaces.js'
-import { board } from './community.js'
-import { organize, interest } from './open-call.js'
 
-const coordination =
-  (view) =>
-  async (...args) =>
-    (await import('./coordination.js'))[view](...args)
-const views = {
-  overview,
-  settings,
-  profile,
-  records,
-  activities,
-  manage,
-  board,
-  queue: coordination('inbox'),
-  access: coordination('access'),
-  planning: coordination('planning'),
-  changes: coordination('changes'),
-  reminders: async () => (await import('./reminders.js')).reminders(),
-  finance: async () => (await import('./finance.js')).finance(),
-  directory,
-  organize,
-  interest,
-}
 let revision = 0,
   reviewKey = '',
   expiryTimer,
@@ -83,7 +49,10 @@ app.load = async (proof) => {
     app.enroll = null
     app.newAddress = null
   }
-  if (app.directory) tab = route === 'person' ? 'person' : 'directory'
+  if (app.directory) {
+    tab = route === 'person' ? 'person' : 'directory'
+    if (tab === 'person') document.getElementById('people-start')?.remove()
+  }
   try {
     const reviewing = tab === 'review'
     const verifying = tab === 'verify'
@@ -91,7 +60,10 @@ app.load = async (proof) => {
     const previousPane = frame.querySelector('.review-pane')
     if (previousPane) previousPane.inert = true
     const listTop = frame.querySelector('.review-list')?.scrollTop || 0
-    const state = app.directory || reviewing || verifying ? {} : await api('state')
+    // People and certificate verification do not need the account, activity or board screens.
+    const [state, pages] = app.directory || reviewing || verifying
+      ? [{}, null]
+      : await Promise.all([api('state'), import('./member-pages.js')])
     if (current !== revision) return
     if (app.state.view !== state.view) app.lastReview = app.enroll = app.newAddress = app.reviewLater = null
     app.state = state
@@ -116,16 +88,16 @@ app.load = async (proof) => {
       }
       expire()
       content = await certificate(null, true, access)
-    } else if (tab === 'privacy') content = privacy()
+    } else if (tab === 'privacy') content = pages.privacy()
     else if (verifying) {
       const value = app.verifier ? raw : raw.slice('verify/'.length)
       content = value ? await certificate(publicId(value), true, null, proof) : verificationHome()
-    } else if (tab === 'activity') content = await activity(id)
+    } else if (tab === 'activity') content = await pages.activity(id)
     else if (app.directory) content = await directory(tab === 'person' ? id : null)
     else if (!state.email) {
       app.next = location.hash.slice(1)
-      content = login()
-    } else if (tab === 'settings') content = settings()
+      content = pages.login()
+    } else if (tab === 'settings') content = pages.views.settings()
     else if (tab === 'attendance' && state.me) {
       tab = 'records'
       content = await records()
@@ -138,15 +110,15 @@ app.load = async (proof) => {
     }
     else if (!state.me) {
       tab = 'claim'
-      content = await connect()
+      content = await pages.connect()
     } else if (
       ['guest', 'left'].includes(state.me.status) &&
       (['join', 'board', 'organize', 'interest'].includes(tab) ||
         (tab === 'activities' && ['propose', 'schedule'].includes(id)))
     )
-      content = await connect()
+      content = await pages.connect()
     else if (tab === 'records' && id) content = await records(id)
-    else if (tab === 'updates' && ['guest', 'member'].includes(state.me.status)) content = await updates(id)
+    else if (tab === 'updates' && ['guest', 'member'].includes(state.me.status)) content = await pages.updates(id)
     else if (tab === 'statement') content = await statement(id)
     else if (tab === 'certificate') content = await certificate(id, false)
     else if (state.me.status !== 'member') {
@@ -154,6 +126,7 @@ app.load = async (proof) => {
       content = await records()
     } else if (tab === 'person') content = await directory(id)
     else {
+      const { views } = pages
       if (!Object.hasOwn(views, tab)) tab = 'overview'
       const withId = ['manage', 'activities', 'board', 'organize', 'interest', 'queue', 'planning'].includes(tab)
       content = await views[tab](withId ? id : undefined, selected)
@@ -209,6 +182,15 @@ app.load = async (proof) => {
     else window.scrollTo({ top: 0, behavior: 'instant' })
   } catch (err) {
     if (current !== revision) return
+    if (app.directory) {
+      render(html`<p class="aside" role="alert">${err.message}</p>
+        <div class="actions">
+          <button type="button" class="line" @click=${() => app.load()}>Try again</button>
+          ${tab === 'person' && html`<a href="#directory">All people</a>`}
+          <a href="/contact/">Contact us</a>
+        </div>`, frame)
+      return
+    }
     if (tab === 'verify') {
       render(verificationHome(err.message), frame)
       window.scrollTo({ top: 0, behavior: 'instant' })
@@ -261,6 +243,7 @@ if (frame) {
     resetView()
     app.fileProof = undefined
     reviewKey = ''
+    document.getElementById('people-start')?.remove()
     render(nothing, frame)
   })
   document.addEventListener('visibilitychange', async () => {

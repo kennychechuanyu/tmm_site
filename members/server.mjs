@@ -1,5 +1,4 @@
 import { isIP } from 'node:net'
-import { authentication, identity, authActions, protectAuth } from './auth.mjs'
 import { check, digest, limit, MemberError, queries, transaction } from './core.mjs'
 import { peopleActions, selectedWork } from './people.mjs'
 import { activityActions } from './activities.mjs'
@@ -17,7 +16,6 @@ const actions = {
   ...coordinationActions,
   ...reminderActions,
   ...financeActions,
-  ...authActions,
   ...peopleActions,
   ...activityActions,
   ...recognitionActions,
@@ -64,7 +62,7 @@ async function payload(req) {
 
 export function endpoint(config) {
   const { pool, secret, origin, local = false } = config
-  const auth = authentication(config)
+  let auth
   const host = new URL(origin).host
   return async function handle(req, res) {
     res.setHeader('Cache-Control', 'private, no-store, max-age=0')
@@ -84,11 +82,25 @@ export function endpoint(config) {
         throw new MemberError(400, 'Invalid request.')
       })
       const key = input?.action
-      check(typeof key === 'string' && Object.hasOwn(actions, key), 'Unknown action.', 400)
+      check(typeof key === 'string', 'Unknown action.', 400)
+      // Only public, cookie-free reads can run without loading the login service.
+      // Never use this path for a member view, even if its session has expired.
+      const anonymous = !req.headers.cookie && req.headers['x-tmm-view'] === undefined &&
+        (key === 'programme' || ((key === 'directory' || key === 'person') && input.publicOnly === true))
+      const accounts = anonymous ? null : await import('./auth.mjs')
+      const authRequest = accounts && Object.hasOwn(accounts.authActions, key)
+      check(authRequest || Object.hasOwn(actions, key), 'Unknown action.', 400)
+      const action = authRequest ? accounts.authActions[key] : actions[key]
       delete input.action
-      const result = actions[key].schema.safeParse(input)
+      const result = action.schema.safeParse(input)
       check(result.success, 'Please check the required fields, formats and lengths.', 400)
       await limit(pool, secret, 'traffic', ip, 300, 60)
+      // A single statement reads the current audience and the public rows together.
+      if (anonymous && (key === 'directory' || key === 'programme')) {
+        const response = await action.handle(queries(pool), result.data)
+        return res.end(JSON.stringify(response))
+      }
+      if (accounts) auth ??= accounts.authentication(config)
       const headers = new Headers({
         origin,
         'content-type': 'application/json',
@@ -96,7 +108,7 @@ export function endpoint(config) {
         cookie: req.headers.cookie || '',
       })
       const ctx = { ...config, local, auth, ...queries(pool), ip, headers, cookies: [], after: [] }
-      Object.assign(ctx, await identity(ctx, headers))
+      if (accounts) Object.assign(ctx, await accounts.identity(ctx, headers))
       // Prevent a form left open in one tab from acting on another tab's newer session.
       // This marker is a consistency check only. Authorization always uses the cookie and database.
       if (ctx.user) ctx.view = digest(secret, 'session-view', ctx.session.id)
@@ -104,9 +116,9 @@ export function endpoint(config) {
         check(ctx.user && ctx.view === req.headers['x-tmm-view'], 'Sign in again.', 401)
       }
       let response
-      if (Object.hasOwn(authActions, key)) {
-        await protectAuth(ctx, key, result.data)
-        response = await actions[key].handle(ctx, result.data)
+      if (authRequest) {
+        await accounts.protectAuth(ctx, key, result.data)
+        response = await action.handle(ctx, result.data)
       } else {
         check(ctx.user || publicReads.has(key), 'Sign in to continue.', 401)
         response = await transaction(pool, async (db) => {
@@ -144,7 +156,7 @@ export function endpoint(config) {
           }
           c.audit = (action, target) =>
             c.one('INSERT INTO audit(actor,action,target) VALUES($1,$2,$3)', c.me?.id, action, target)
-          return actions[key].handle(c, result.data)
+          return action.handle(c, result.data)
         })
       }
       // Release the session and profile locks before contacting Crossref.

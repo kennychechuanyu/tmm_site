@@ -16,20 +16,36 @@ export const note = (text = '', error = false) => {
   if (text) message.focus()
 }
 export async function api(action, values = {}) {
-  const anonymous = app.verifier || action === 'verify' || action === 'verifyLink'
-  const response = await fetch('/api/members', {
+  const anonymous = app.directory || app.verifier || action === 'verify' || action === 'verifyLink'
+  const initial = app.directory && action === 'directory' && values.publicOnly && !values.portraits
+    ? document.getElementById('people-start')
+    : null
+  const pending = initial?.pending
+  initial?.remove()
+  const response = pending ? await pending : await fetch('/api/members', {
     method: 'POST',
     credentials: anonymous ? 'omit' : 'same-origin',
     cache: 'no-store',
+    signal: app.directory ? AbortSignal.timeout?.(12000) : undefined,
     redirect: 'error',
     headers: {
       'Content-Type': 'application/json',
       ...(!anonymous && app.state.view && action !== 'state' ? { 'X-TMM-View': app.state.view } : {}),
     },
     body: JSON.stringify({ action, ...values }),
+  }).catch((error) => {
+    if (!app.directory) throw error
+    return null
   })
+  if (!response) throw Error('The directory could not be loaded. Check your connection and try again.')
   const data = await response.json().catch(() => ({}))
-  if (response.status === 401) {
+  if (app.directory && response.ok) {
+    if (action === 'directory' && !Array.isArray(values.portraits ? data?.portraits : data?.people))
+      throw Error('The directory could not be loaded. Please try again.')
+    if (action === 'person' && (!data?.person || !Array.isArray(data.records)))
+      throw Error('The profile could not be loaded. Please try again.')
+  }
+  if (!app.directory && response.status === 401) {
     app.expire()
   }
   if (!response.ok) throw Error(data.error || 'My TMM is currently unavailable. Try again later.')

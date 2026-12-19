@@ -174,7 +174,11 @@ test('Hosted request contract checks HTTPS origin, proxy IP, session cookies and
     { 'sec-fetch-site': 'cross-site' },
   ]) {
     await request({ action: 'state' }, headers, 403)
+    await request({ action: 'directory', publicOnly: true }, headers, 403)
   }
+  await request({ action: 'directory', publicOnly: true }, { 'x-tmm-view': 'expired' }, 401)
+  await request({ action: 'directory', publicOnly: true, extra: true }, {}, 400)
+  await request({ action: 'directory', publicOnly: true })
   const email = 'local-simulation@example.test'
   await request({ action: 'start', email, create: true })
   await request({ action: 'setPassword', email, otp: code(config, email), password })

@@ -46,6 +46,61 @@ test('Portrait batches recheck the profile audience and removals', async (t) => 
   assert.equal((await list(anon, only)).uploaded, false)
 })
 
+test('Public People loads once without a session, retries, and rechecks visibility on return', async (t) => {
+  const c = await serve({ dist: '.members-dist' })
+  let browser
+  t.after(async () => {
+    await browser?.close()
+    await c.stop()
+  })
+  browser = await chromium.launch()
+  const page = await browser.newPage()
+  page.setDefaultTimeout(7500)
+  await page.context().addCookies([{ url: c.origin, name: 'session-check', value: 'sample' }])
+  const calls = []
+  const resources = []
+  let start
+  const started = new Promise((resolve) => { start = resolve })
+  await page.route('**/*', async (route) => {
+    const req = route.request()
+    const { origin, pathname } = new URL(req.url())
+    if (origin !== c.origin) return route.abort()
+    resources.push(pathname)
+    // The first read must be able to start independently of the member UI script.
+    if (/MemberPortal.*\.js$/.test(pathname)) await started
+    if (pathname === '/api/members') {
+      const body = req.postDataJSON()
+      if (!body.portraits) {
+        calls.push([body.action, body.publicOnly, await req.headerValue('cookie')])
+        if (calls.length === 1) {
+          start()
+          return route.fulfill({ status: 503, json: { error: 'Unable to load public profiles.' } })
+        }
+      }
+    }
+    return route.continue()
+  })
+  await page.goto(c.origin + '/people/')
+  await page.getByText('Unable to load public profiles.').waitFor()
+  assert.equal(calls.length, 1)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  const link = page.locator('#kenny-yu h3 a')
+  await link.waitFor()
+  assert.equal(await page.locator('#kenny-yu .directory-photo').getAttribute('loading'), 'eager')
+  const profile = await link.getAttribute('href')
+  assert.match(profile, /#person\//)
+  await page.goto(new URL(profile, page.url()).href)
+  await page.locator('.profile-view').waitFor()
+  await page.reload()
+  await page.locator('.profile-view').waitFor()
+  await c.pool.query("UPDATE person SET visibility='private' WHERE legacy_key='kenny-yu'")
+  await page.locator('.profile-actions a[href="#directory"]').click()
+  await page.locator('.people-grid article').first().waitFor()
+  assert.equal(await link.count(), 0)
+  assert.deepEqual(calls, ['directory', 'directory', 'person', 'person', 'directory'].map((a) => [a, true, null]))
+  assert.ok(!resources.some((path) => /inaugural-roles\.json|member-pages\..*\.js/.test(path)))
+})
+
 test('People shows portraits and distinct public roles, with a searchable 30-record history', async (t) => {
   const c = await serve({ dist: '.members-dist' })
   t.after(() => c.stop())
