@@ -15,6 +15,16 @@
       "permanent": true
     },
     {
+      "source": "/index.html",
+      "destination": "https://tmmpsych.org/",
+      "permanent": true
+    },
+    {
+      "source": "/:page((?:about|activities|community|contact|events|news|people|resources)(?:/[a-z0-9-]+)*)/index.html",
+      "destination": "https://tmmpsych.org/:page/",
+      "permanent": true
+    },
+    {
       "source": "/:path((?:about|activities|community|contact|events|news|people|resources)(?:/.*)?)",
       "has": [{ "type": "host", "value": "tmmpsych.vercel.app" }],
       "destination": "https://tmmpsych.org/:path",

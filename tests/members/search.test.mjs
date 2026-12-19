@@ -156,3 +156,25 @@ test('The original host redirects the public sitemap while leaving sessions and 
   for (const path of ['/my-tmm/', '/verify/', '/api/members', '/api/membership-daily', '/_astro/main.js', '/people-private'])
     assert.doesNotMatch(path, pattern)
 })
+
+test('Explicit public index files lead directly to the canonical directory URL', () => {
+  const { redirects } = JSON.parse(readFileSync('vercel.json', 'utf8'))
+  const home = redirects.find((r) => r.source === '/index.html')
+  const pages = redirects.find((r) => r.source.startsWith('/:page('))
+  const migration = redirects.find((r) => r.source.startsWith('/:path('))
+  assert.equal(home.destination, 'https://tmmpsych.org/')
+  assert.equal(pages.destination, 'https://tmmpsych.org/:page/')
+  for (const rule of [home, pages]) {
+    assert.ok(rule.permanent && !rule.has)
+    assert.ok(redirects.indexOf(rule) < redirects.indexOf(migration))
+  }
+  const pattern = new RegExp('^/' + pages.source.slice('/:page'.length, -'/index.html'.length) + '/index\\.html$')
+  for (const [, url] of read('sitemap-0.xml').matchAll(/<loc>(.*?)<\/loc>/g)) {
+    const path = new URL(url).pathname
+    if (path === '/') continue
+    assert.equal((path + 'index.html').replace(pattern, '/$1/'), path)
+    assert.doesNotMatch(path, pattern)
+  }
+  for (const path of ['/my-tmm/', '/verify/', '/api/', '/people-private/', '/_astro/'])
+    assert.doesNotMatch(path + 'index.html', pattern)
+})
