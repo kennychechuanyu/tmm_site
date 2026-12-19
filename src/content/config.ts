@@ -92,7 +92,8 @@ const resources = defineCollection({
     description: z.string(),
     type: z.enum(["tutorial", "paper", "software", "dataset", "slides", "video", "other"]),
     author: z.string().optional(),
-    url: z.string().url().optional(),
+    url: z.url({ protocol: /^https?$/ }).optional(),
+    tags: z.array(z.string()).optional(),
     date: z.coerce.date().optional(),
   }),
 });

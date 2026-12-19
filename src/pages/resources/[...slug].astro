@@ -7,7 +7,7 @@ import { getCollection, render } from "astro:content";
 export async function getStaticPaths() {
   const resources = await getCollection("resources");
   return resources
-    .filter((resource) => !resource.data.externalUrl)
+    .filter((resource) => !resource.data.url)
     .map((resource) => ({
       params: { slug: resource.id },
       props: { resource },
@@ -23,6 +23,8 @@ const categoryLabels: Record<string, string> = {
   software: "Software",
   video: "Video",
   dataset: "Dataset",
+  slides: "Slides",
+  other: "Other",
 };
 ---
 
@@ -32,7 +34,7 @@ const categoryLabels: Record<string, string> = {
 >
   <section class="border-b border-slate-200 py-16 dark:border-slate-800">
     <div class="container-wide">
-      <span class="badge badge-primary capitalize">{categoryLabels[resource.data.category]}</span>
+      <span class="badge badge-primary capitalize">{categoryLabels[resource.data.type]}</span>
 
       <h1 class="mt-4 text-4xl font-semibold text-slate-900 dark:text-white md:text-5xl">
         {resource.data.title}
@@ -42,17 +44,12 @@ const categoryLabels: Record<string, string> = {
         {resource.data.description}
       </p>
 
-      {resource.data.author && (
+      {(resource.data.author || resource.data.date) && (
         <p class="mt-4 text-sm text-slate-500">
-          By {resource.data.author}
-          {resource.data.publishedDate && (
-            <span>
-              &middot; {resource.data.publishedDate.toLocaleDateString("en-US", {
-                month: "long",
-                year: "numeric",
-              })}
-            </span>
-          )}
+          {[resource.data.author && "By " + resource.data.author,
+            resource.data.date?.toLocaleDateString("en-US", {
+              month: "long", year: "numeric", timeZone: "UTC",
+            })].filter(Boolean).join(" · ")}
         </p>
       )}
 

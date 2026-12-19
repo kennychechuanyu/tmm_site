@@ -1,44 +1,62 @@
 ---
+import { contactEmail } from "../utils/contact";
 ---
+
+<template id="form-delivery-notice">
+  <p class="mt-4 text-base text-slate-800" role="alert" tabindex="-1">
+    We couldn’t confirm receipt. Your entries are still here. If you need help,
+    email <a class="link" href={`mailto:${contactEmail}`}>{contactEmail}</a>.
+  </p>
+</template>
 
 <script>
   function wire() {
+    const notice = document.querySelector<HTMLTemplateElement>("#form-delivery-notice");
     document.querySelectorAll<HTMLFormElement>("form[data-site-form]").forEach((form) => {
       if (form.dataset.wired === "1") return;
-      form.dataset.wired = "1";
-      let fallingBack = false;
+      const success = document.getElementById(form.dataset.success ?? "");
+      const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+      const message = notice?.content.firstElementChild?.cloneNode(true) as HTMLElement | undefined;
+      if (!button || !success || !message) return;
 
-      form.addEventListener("submit", async (e) => {
-        if (fallingBack) return;
-        e.preventDefault();
-        const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
-        const label = button?.textContent ?? "";
-        if (button) {
-          button.disabled = true;
-          button.textContent = "Sending…";
-        }
+      form.dataset.wired = "1";
+      const label = button.textContent;
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (button.disabled) return;
+        message.remove();
+        button.disabled = true;
+        button.textContent = "Sending…";
+        form.setAttribute("aria-busy", "true");
         const body = new URLSearchParams();
-        new FormData(form).forEach((v, k) => { if (typeof v === "string") body.append(k, v); });
+        new FormData(form).forEach((value, key) => {
+          if (typeof value === "string") body.append(key, value);
+        });
         body.set("_ajax", "1");
-        const isFormspree = form.action.includes("formspree.io");
         try {
-          if (isFormspree) {
-            const res = await fetch(form.action, { method: "POST", body, headers: { Accept: "application/json" } });
-            if (!res.ok) throw new Error(String(res.status));
-          } else {
-            await fetch(form.action, { method: "POST", body, mode: "no-cors", redirect: "follow" });
-          }
-          const success = form.dataset.success ? document.getElementById(form.dataset.success) : null;
+          const response = await fetch(form.action, {
+            method: "POST",
+            body,
+            credentials: "omit",
+            headers: { Accept: "application/json" },
+            signal: AbortSignal.timeout(25000),
+          });
+          // A successful HTTP exchange alone does not confirm delivery.
+          const result = response.ok && await response.json();
+          if (result?.ok !== true) throw new Error("Unconfirmed submission");
           form.classList.add("hidden");
-          success?.classList.remove("hidden");
-          success?.scrollIntoView({ block: "nearest" });
+          success.classList.remove("hidden");
+          success.tabIndex = -1;
+          success.focus();
+          success.scrollIntoView({ block: "nearest" });
         } catch {
-          fallingBack = true;
-          if (button) {
-            button.disabled = false;
-            button.textContent = label;
-          }
-          form.submit();
+          // A lost response can follow a successful submission. Never repost automatically.
+          button.disabled = false;
+          button.textContent = label;
+          form.append(message);
+          message.focus();
+        } finally {
+          form.removeAttribute("aria-busy");
         }
       });
     });

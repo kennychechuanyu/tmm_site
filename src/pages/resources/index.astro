@@ -1,4 +1,5 @@
 ---
+import { getCollection } from "astro:content";
 import PageLayout from "../../layouts/PageLayout.astro";
 import Section from "../../components/Section.astro";
 import ChapterHeader from "../../components/ChapterHeader.astro";
@@ -18,7 +19,12 @@ const resourceTypes = [
   "Other",
 ];
 
-const resources: { title: string; type: string; source: string; year: number; description: string; url: string }[] = [];
+const resources = (await getCollection("resources")).map(({ id, data }) => ({
+  ...data,
+  url: data.url ?? `/resources/${id}/`,
+  source: [data.author, data.date?.getUTCFullYear()].filter(Boolean).join(" · "),
+  type: data.type[0].toUpperCase() + data.type.slice(1),
+}));
 ---
 
 <PageLayout
@@ -61,9 +67,9 @@ const resources: { title: string; type: string; source: string; year: number; de
         <ChapterHeader title="All Resources" />
 
         <div class="mt-8 flex flex-wrap gap-2" id="resource-filter">
-          <button data-filter="all" class="btn-secondary is-active">All</button>
+          <button data-filter="all" aria-pressed="true" class="btn-secondary is-active">All</button>
           {[...new Set(resources.map((r) => r.type))].map((t) => (
-            <button data-filter={t} class="btn-secondary">{t}</button>
+            <button data-filter={t} aria-pressed="false" class="btn-secondary">{t}</button>
           ))}
         </div>
 
@@ -71,8 +77,6 @@ const resources: { title: string; type: string; source: string; year: number; de
           {resources.map((resource) => (
             <a
               href={resource.url}
-              target="_blank"
-              rel="noopener noreferrer"
               data-type={resource.type}
               class="resource-item group block border-t border-slate-900/15 pt-5 dark:border-slate-100/15"
             >
@@ -82,11 +86,7 @@ const resources: { title: string; type: string; source: string; year: number; de
               <h3 class="font-serif text-lg leading-snug text-slate-900 decoration-1 underline-offset-4 group-hover:underline dark:text-white">
                 {resource.title}
               </h3>
-              <div class="mt-2 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                <span class="font-serif italic">{resource.source}</span>
-                <span class="text-slate-300 dark:text-slate-600">&middot;</span>
-                <span>{resource.year}</span>
-              </div>
+              {resource.source && <p class="mt-2 font-serif text-sm italic text-slate-600">{resource.source}</p>}
               <p class="mt-3 text-sm leading-relaxed text-slate-600 break-words dark:text-slate-400">
                 {resource.description}
               </p>
@@ -102,27 +102,26 @@ const resources: { title: string; type: string; source: string; year: number; de
       <p class="text-slate-700 dark:text-slate-300">
         Have a tutorial, tool, or paper to share? We welcome contributions from the TMM community.
       </p>
-      <button id="open-modal-btn" class="btn-primary flex-shrink-0">
+      <button id="open-modal-btn" aria-haspopup="dialog" aria-controls="resource-modal" class="btn-primary flex-shrink-0">
         Submit a Resource
       </button>
     </div>
   </Section>
 
-  <div
-    id="resource-modal"
-    class="fixed inset-0 z-50 hidden items-center justify-center overflow-y-auto bg-black/50 p-4"
-  >
-    <div class="relative my-8 w-full max-w-lg rounded-md bg-white p-6 shadow-2xl dark:bg-slate-900">
+  <dialog id="resource-modal" aria-labelledby="resource-heading"
+    class="m-auto w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-md bg-white p-0 text-slate-900 shadow-xl">
+    <div class="relative p-5 sm:p-6">
       <button
         id="close-modal-btn"
-        class="absolute right-4 top-4 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+        type="button" aria-label="Close resource form"
+        class="absolute right-2 top-2 grid h-11 w-11 place-items-center text-slate-700"
       >
         <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
         </svg>
       </button>
 
-      <h2 class="text-xl font-semibold text-slate-900 dark:text-white">Submit a Resource</h2>
+      <h2 id="resource-heading" class="pr-9 text-xl font-semibold text-slate-900">Submit a Resource</h2>
       <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
         Share a resource with the TMM community.
       </p>
@@ -140,12 +139,12 @@ const resources: { title: string; type: string; source: string; year: number; de
 
         <div>
           <label for="name" class="label">Your Name *</label>
-          <input type="text" id="name" name="name" required class="input" placeholder="Your name" />
+          <input type="text" id="name" name="name" autocomplete="name" required class="input" placeholder="Your name" />
         </div>
 
         <div>
           <label for="email" class="label">Email *</label>
-          <input type="email" id="email" name="email" required class="input" placeholder="your@email.com" />
+          <input type="email" id="email" name="email" autocomplete="email" required class="input" placeholder="your@email.com" />
         </div>
 
         <div>
@@ -170,8 +169,8 @@ const resources: { title: string; type: string; source: string; year: number; de
 
         <div>
           <label for="url" class="label">URL (optional)</label>
-          <input type="url" id="url" name="resource_url" class="input" placeholder="https://..." />
-          <p class="mt-1 text-xs text-slate-500">A DOI, a publisher page, or a share link (Drive, OSF) if it is a file of your own.</p>
+          <input type="url" id="url" name="resource_url" aria-describedby="resource-url-help" class="input" placeholder="https://..." />
+          <p id="resource-url-help" class="mt-1 text-sm text-slate-600">Paste a DOI, a publisher URL or a public link to your own work.</p>
         </div>
 
         <div class="pt-2">
@@ -184,32 +183,30 @@ const resources: { title: string; type: string; source: string; year: number; de
         <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">We look at every suggestion and add it to the collection when it fits.</p>
       </div>
     </div>
-  </div>
-<FormHandler />
+  </dialog>
+  <FormHandler />
 </PageLayout>
 
-<script>
-  const modal = document.getElementById("resource-modal");
-  const openBtn = document.getElementById("open-modal-btn");
-  const closeBtn = document.getElementById("close-modal-btn");
+<style>
+  #resource-modal { max-height: calc(100dvh - 2rem) }
+  #resource-modal::backdrop { background: rgb(15 23 42 / 40%) }
+  :global(html:has(#resource-modal[open])) { overflow: hidden }
+</style>
 
-  function openModal() {
-    modal?.classList.remove("hidden");
-    modal?.classList.add("flex");
-    document.body.style.overflow = "hidden";
-  }
-  function closeModal() {
-    modal?.classList.add("hidden");
-    modal?.classList.remove("flex");
-    document.body.style.overflow = "";
-  }
-  openBtn?.addEventListener("click", openModal);
-  closeBtn?.addEventListener("click", closeModal);
-  modal?.addEventListener("click", (e) => {
-    if (e.target === modal) closeModal();
+<script>
+  const modal = document.querySelector<HTMLDialogElement>("#resource-modal");
+  document.getElementById("open-modal-btn")?.addEventListener("click", () => {
+    modal?.showModal();
+    modal?.scrollTo(0, 0);
   });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !modal?.classList.contains("hidden")) closeModal();
+  document.getElementById("close-modal-btn")?.addEventListener("click", () => modal?.close());
+  modal?.addEventListener("click", (event) => {
+    if (event.target === modal) modal.close();
+  });
+  const url = modal?.querySelector<HTMLInputElement>('[name="resource_url"]');
+  url?.addEventListener("input", () => {
+    const doi = url.value.trim().replace(/^doi:\s*/i, "");
+    if (/^10\.\d{4,9}\/\S+$/i.test(doi)) url.value = "https://doi.org/" + doi;
   });
 
   const filterBar = document.getElementById("resource-filter");
@@ -217,7 +214,10 @@ const resources: { title: string; type: string; source: string; year: number; de
     const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-filter]");
     if (!btn) return;
     const want = btn.getAttribute("data-filter");
-    filterBar.querySelectorAll("[data-filter]").forEach((b) => b.classList.toggle("is-active", b === btn));
+    filterBar.querySelectorAll("[data-filter]").forEach((b) => {
+      b.classList.toggle("is-active", b === btn);
+      b.setAttribute("aria-pressed", String(b === btn));
+    });
     document.querySelectorAll<HTMLElement>("#resource-grid .resource-item").forEach((item) => {
       item.style.display = want === "all" || item.getAttribute("data-type") === want ? "" : "none";
     });

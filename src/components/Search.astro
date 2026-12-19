@@ -108,6 +108,7 @@
 
     document.addEventListener("keydown", (e) => {
       const tag = (e.target as HTMLElement)?.tagName;
+      if (document.querySelector("dialog[open]:not(#search-modal)")) return;
       const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
       const modal = getModal();
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
