@@ -2,9 +2,9 @@ const siteName = "TMM";
 const network = "Theory, Model, Measurement Network";
 
 const titles: Record<string, string> = {
-  "/": "TMM | Theory, Model, Measurement in Psychological Science",
+  "/": "TMM | Theory, Model, Measurement Network in Psychological Science",
   "/about/": "About the Theory, Model, Measurement Network | TMM",
-  "/people/": "Researcher Directory | TMM",
+  "/people/": "TMM Researcher Directory | Theory, Model, Measurement Network",
   "/community/": "Membership and Research Collaboration | TMM",
   "/community/recognition/": "Academic Service Certificates and Badges | TMM",
   "/activities/": "Research Activities and Open Calls for Organizers | TMM",

@@ -116,6 +116,7 @@ test('Public pages have distinct titles, canonical URLs and parseable search met
     if (url.pathname === '/') {
       assert.equal(node('WebSite').name, 'TMM')
       assert.equal(node('Organization').url, url.href)
+      assert.ok(title.includes(node('Organization').name))
       assert.ok(title.includes('Psychological Science'))
     } else assert.equal(node('BreadcrumbList').itemListElement.at(-1).item, url.href)
     if (url.pathname === '/events/interpretability-panel/') {
@@ -133,4 +134,25 @@ test('Public pages have distinct titles, canonical URLs and parseable search met
     assert.ok(page.includes('noindex'))
     assert.ok(!page.includes('application/ld+json'))
   }
+})
+
+test('The original host redirects the public sitemap while leaving sessions and review links in place', () => {
+  const { redirects } = JSON.parse(readFileSync('vercel.json', 'utf8'))
+  const rules = redirects.filter((r) => r.has?.some((h) => h.type === 'host'))
+  const paths = [...read('sitemap-0.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => new URL(m[1]).pathname)
+  const publicRule = rules.find((r) => r.source.startsWith('/:path('))
+  const pattern = new RegExp('^/' + publicRule.source.slice('/:path'.length) + '$')
+  assert.equal(rules.length, 2)
+  for (const rule of rules) {
+    assert.equal(rule.permanent, true)
+    assert.deepEqual(rule.has, [{ type: 'host', value: 'tmmpsych.vercel.app' }])
+  }
+  assert.equal(rules.find((r) => r.source === '/').destination, 'https://tmmpsych.org/')
+  assert.equal(publicRule.destination, 'https://tmmpsych.org/:path')
+  for (const path of paths.filter((p) => p !== '/')) {
+    assert.match(path, pattern)
+    assert.match(path.replace(/\/$/, ''), pattern)
+  }
+  for (const path of ['/my-tmm/', '/verify/', '/api/members', '/api/membership-daily', '/_astro/main.js', '/people-private'])
+    assert.doesNotMatch(path, pattern)
 })

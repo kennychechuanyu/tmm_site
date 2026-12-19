@@ -4,8 +4,20 @@
   "crons": [{ "path": "/api/membership-daily", "schedule": "20 6 * * *" }],
   "redirects": [
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "tmmpsych.vercel.app" }],
+      "destination": "https://tmmpsych.org/",
+      "permanent": true
+    },
+    {
       "source": "/news/2025-10-14-founding-discussion",
-      "destination": "/news/2025-11-14-founding-discussion/",
+      "destination": "https://tmmpsych.org/news/2025-11-14-founding-discussion/",
+      "permanent": true
+    },
+    {
+      "source": "/:path((?:about|activities|community|contact|events|news|people|resources)(?:/.*)?)",
+      "has": [{ "type": "host", "value": "tmmpsych.vercel.app" }],
+      "destination": "https://tmmpsych.org/:path",
       "permanent": true
     }
   ],
