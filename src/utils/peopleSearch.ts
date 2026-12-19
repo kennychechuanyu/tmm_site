@@ -131,7 +131,13 @@ export function attachPeopleSearch(modal: HTMLDialogElement) {
     roster = undefined;
     clear();
   }
-  modal.addEventListener("close", reset);
+  // A queued close event can arrive after the next search has already started.
+  modal.addEventListener("close", () => {
+    if (!modal.open) reset();
+  });
   window.addEventListener("pagehide", reset);
-  return refresh;
+  return () => {
+    reset();
+    return refresh();
+  };
 }

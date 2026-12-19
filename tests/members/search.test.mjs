@@ -67,6 +67,9 @@ test('Site search links to current public profiles alongside indexed pages', asy
   await open()
   await field.fill('Niels')
   await result('Niels Vanhasbroeck').waitFor()
+  // Simulate the previous dialog's close event arriving after a quick reopen.
+  await modal.dispatchEvent('close')
+  assert.equal(await result('Niels Vanhasbroeck').count(), 1)
   await field.fill('rare topic')
   assert.equal(await links.count(), 0)
   await page.setViewportSize({ width: 360, height: 800 })
