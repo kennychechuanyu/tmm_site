@@ -1009,8 +1009,8 @@ export async function certificate(id, publicOnly, access, proof) {
     ${access && html`<p class="aside">Shared for review until ${timestamp(access.expires)}. This certificate is not listed publicly.</p>`}
     <article class=${'certificate' + density}>
       <div class="cert-brand">
-        <img class="seal" src="/images/identity/mark.svg" alt="" width="42" height="42" />
-        <strong>TMM</strong><span>${issuer}</span>
+        <img class="seal" src="/images/identity/wordmark.svg" alt="TMM" width="137" height="42" />
+        <span>${issuer}</span>
         ${sample && html`<b>Sample</b>`}
       </div>
       <div class="cert-title">

@@ -16,10 +16,22 @@ test('The site, print artwork and badge wordmark share the same master', () => {
   assert.ok(read('images/identity/engraving.svg').includes(symbol('engraved', '#667e98')))
   assert.ok(read('favicon.svg').includes(symbol('small')))
   assert.equal(designs.engraved.radius, designs.standard.radius)
-  for (const { angle, rx, ry } of designs.standard.strokes)
-    assert.ok(designs.engraved.strokes.some((s) => s.angle === angle && s.rx === rx && s.ry === ry))
-  for (const { strokes } of Object.values(designs))
-    assert.ok(strokes.every((s) => s.ry + s.weight / 2 < 21))
+  assert.deepEqual(designs.standard.strokes.map((s) => s.angle), [0, 120, 240])
+  for (const { angle, path } of designs.standard.strokes)
+    assert.ok(designs.engraved.strokes.some((s) => s.angle === angle && s.path === path && s.scale === 1))
+  assert.equal((wordmark(0, 0, 42).match(/<path /g) || []).length, 5)
+})
+
+test('All three open curves have clear margins at print size', async () => {
+  for (const file of ['images/identity/mark.svg', 'images/identity/engraving.svg', 'favicon.svg']) {
+    const { data, info } = await sharp(read(file)).resize(420).extractChannel('alpha').raw()
+      .toBuffer({ resolveWithObject: true })
+    const { width, height } = info
+    for (let i = 0; i < width; i++) {
+      assert.equal(data[i] + data[(height - 1) * width + i], 0)
+      assert.equal(data[width * i] + data[width * i + width - 1], 0)
+    }
+  }
 })
 
 test('All favicon sizes decode with transparent corners and a gold centre', async () => {

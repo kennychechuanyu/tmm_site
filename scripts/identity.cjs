@@ -2,7 +2,7 @@
 const { mkdir, writeFile } = require('node:fs/promises')
 const ot = require('opentype.js')
 const sharp = require('sharp')
-const { wordmark } = require('../members/art/wordmark.cjs')
+const { wordmark, width } = require('../members/art/wordmark.cjs')
 const { symbol, navy, ochre } = require('../members/art/identity.cjs')
 
 const folder = 'public/images/identity'
@@ -96,7 +96,7 @@ async function generate() {
   await writeFile('public/favicon.ico', await icons())
   await writeFile(folder + '/mark.svg', mark('standard'))
   await writeFile(folder + '/engraving.svg', mark('engraved', '#667e98'))
-  await writeFile(folder + '/wordmark.svg', svg(132, 42, wordmark(0, 0, 42)))
+  await writeFile(folder + '/wordmark.svg', svg(width, 42, wordmark(0, 0, 42)))
   const avatar = svg(
     56,
     56,

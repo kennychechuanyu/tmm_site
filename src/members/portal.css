@@ -447,8 +447,7 @@
   border-bottom: var(--fine);
   padding-block: 1.25em;
 }
-.portal .cert-brand .seal { width: 2em; height: auto }
-.portal .cert-brand strong { font: 600 1.6em/1 var(--serif); letter-spacing: -.03em; margin-left: -.35em }
+.portal .cert-brand .seal { width: 6.5em; height: auto }
 .portal .cert-brand span { font-size: .82em; border-left: var(--fine); padding: .3em 0 .3em 1.15em }
 .portal .cert-brand b { margin: 0 0 0 auto; font-size: .56em }
 .portal .cert-title { margin: 1.6em 0 0 }
@@ -520,7 +519,7 @@
 @media screen and (max-width: 480px) {
   .portal .cert-title img { display: none }
   .portal .cert-brand span { font-size: .75em }
-  .portal .cert-brand .seal { width: 1.55em }
+  .portal .cert-brand .seal { width: 5em }
   .portal .cert-issuer, .portal .cert-foot { display: grid; justify-items: start; gap: 1.25em }
   .portal .cert-foot { gap: 0 }
 }

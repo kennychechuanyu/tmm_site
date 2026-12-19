@@ -42,17 +42,10 @@
 }
 .identity {
   display: inline-flex;
-  gap: 0.55rem;
-  color: var(--navy);
   flex: none;
 }
-.identity .wordmark {
-  font: 600 1.85rem/1 var(--display);
-  letter-spacing: -0.03em;
-  color: inherit;
-}
 .network-mark {
-  width: 37px;
+  width: auto;
   height: 37px;
 }
 .mast-pages .nav-link {
@@ -239,15 +232,8 @@ a.btn-secondary {
   .mast {
     padding-inline: 0.9rem 0.5rem;
   }
-  .identity {
-    gap: 0.36rem;
-  }
   .network-mark {
-    width: 29px;
     height: 29px;
-  }
-  .identity .wordmark {
-    font-size: 1.49rem;
   }
   .mast-tools {
     gap: 0;

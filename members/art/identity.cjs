@@ -1,39 +1,39 @@
-// Coordinates are centred in a 42-unit square. Every use shares three axes and one centre.
+// Coordinates are centred in a 42-unit square. Rotate each open arc around the gold point.
 const navy = '#132e50'
 const ochre = '#b07a32'
-const angles = [0, 60, 120]
-const radius = 3.55
-const ellipse = { rx: 8.15, ry: 18.65 }
-const standard = angles.map((angle) => ({ ...ellipse, angle, weight: 1.95 }))
-const small = angles.map((angle) => ({ rx: 8.55, ry: 18.5, angle, weight: 2.85 }))
+const angles = [0, 120, 240]
+const centreY = 2.35
+const offset = -4.65
+const curve = 'M-7.468 -5.226A8.054 13.95 0 1 1 0 13.95'
+const compact = 'M-6.975 -6.975A8.054 13.95 0 1 1 0 13.95'
+const standard = angles.map((angle) => ({ angle, path: curve, weight: 2.1 }))
+const small = angles.map((angle) => ({ angle, path: compact, weight: 2.95 }))
 
-// Fan the fine strokes equally to both sides of each main axis. The midline always
-// coincides with the standard mark. Keep the centre clear at certificate size.
+// The print engraving traces the same open arcs with a fine fan on either side.
 const engraved = angles.flatMap((angle) =>
   Array.from({ length: 9 }, (_, i) => {
     const t = (i - 4) / 4
     return {
       angle: angle + t * 5,
-      rx: ellipse.rx + t * 1.05,
-      ry: ellipse.ry - t * 1.35,
+      path: curve,
+      scale: 1 + t * 0.045,
       weight: Math.abs(t) === 1 ? 0.19 : 0.115,
     }
   }),
 )
 const designs = {
-  standard: { strokes: standard, radius },
-  small: { strokes: small, radius: 4.1 },
-  engraved: { strokes: engraved, radius },
+  standard: { strokes: standard, radius: 3.35 },
+  small: { strokes: small, radius: 3.6 },
+  engraved: { strokes: engraved, radius: 3.35 },
 }
 
 function symbol(variant = 'standard', ink = navy, accent = ochre) {
   const { strokes, radius } = designs[variant]
-  const number = (n) => +n.toFixed(4)
   const curves = strokes.map(
-    ({ rx, ry, angle, weight }) =>
-      `<ellipse rx="${number(rx)}" ry="${number(ry)}" transform="rotate(${angle})" stroke-width="${weight}"/>`,
+    ({ angle, path, scale = 1, weight }) =>
+      `<path d="${path}" transform="rotate(${angle}) scale(${scale}) translate(0 ${offset})" stroke-width="${weight}"/>`,
   )
-  return `<g fill="none" stroke="${ink}">${curves.join('')}</g><circle r="${radius}" fill="${accent}"/>`
+  return `<g transform="translate(0 ${centreY})"><g fill="none" stroke="${ink}" stroke-linecap="round">${curves.join('')}</g><circle r="${radius}" fill="${accent}"/></g>`
 }
 
-module.exports = { navy, ochre, designs, symbol }
+module.exports = { navy, ochre, designs, centreY, offset, symbol }

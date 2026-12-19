@@ -6,7 +6,7 @@ import { certificateOrigin, verificationUrl } from './domains.mjs'
 import { attestation, certificateText, issuer, privateCheck } from './certificate-text.mjs'
 
 const require = createRequire(import.meta.url)
-const wordmark = require.resolve('@fontsource/brygada-1918/files/brygada-1918-latin-600-normal.woff')
+const { lettering } = require('./art/wordmark.cjs')
 const serif = require.resolve('@fontsource/brygada-1918/files/brygada-1918-latin-400-normal.woff')
 const italic = require.resolve('@fontsource/brygada-1918/files/brygada-1918-latin-400-italic.woff')
 const medium = require.resolve('@fontsource/brygada-1918/files/brygada-1918-latin-500-normal.woff')
@@ -133,16 +133,21 @@ export async function renderCertificate(r, site, local, placeholder, qr) {
 
   function mark(variant, x, y, size, color) {
     const { strokes, radius } = identity.designs[variant]
-    doc.save().translate(x, y).scale(size / 42)
-    for (const { angle, rx, ry, weight } of strokes) {
-      doc.save().rotate(angle).ellipse(0, 0, rx, ry).lineWidth(weight).stroke(color).restore()
+    doc.save().translate(x, y).scale(size / 42).translate(0, identity.centreY)
+    for (const { angle, path, scale = 1, weight } of strokes) {
+      doc.save().rotate(angle).scale(scale).translate(0, identity.offset)
+        .path(path).lineCap('round').lineWidth(weight).stroke(color).restore()
     }
     doc.circle(0, 0, radius).fill(brass).restore()
   }
 
   rule(39, ink, 1.15)
-  mark('standard', l + 16, 79, 35, ink)
-  text('TMM', l + 39, 61, wordmark, 27, ink, { characterSpacing: -0.81 })
+  const size = 33
+  mark('standard', l + size / 2, 79, size, ink)
+  doc.save().translate(l, 79 - size / 2).scale(size / 42)
+    .translate(lettering.x, lettering.y).scale(lettering.scale)
+  for (const path of lettering.paths) doc.path(path).fill(ink)
+  doc.restore()
   doc
     .moveTo(l + 119, 65)
     .lineTo(l + 119, 92)

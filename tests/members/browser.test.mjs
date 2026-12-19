@@ -280,7 +280,7 @@ test('Kenny Yu connects an invitation, controls two records and prints a private
     await page.locator('.certificate .seal[src]').waitFor()
     const documentView = page.locator('.certificate')
     await documentView.getByRole('heading', { name: 'Certificate of Academic Service' }).waitFor()
-    assert.equal(await documentView.locator('.cert-brand img').getAttribute('src'), '/images/identity/mark.svg')
+    assert.equal(await documentView.locator('.cert-brand img').getAttribute('src'), '/images/identity/wordmark.svg')
     assert.equal(await documentView.locator('.cert-title img').getAttribute('src'), '/images/identity/engraving.svg')
     await documentView.locator('img').evaluateAll((images) => Promise.all(images.map((img) => img.decode())))
     await documentView.getByText('served as Lead Organizer for the inaugural TMM webinar,').waitFor()
