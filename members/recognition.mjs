@@ -1,3 +1,4 @@
+import { certificateOrigin } from './domains.mjs'
 import { notice } from './workspace.mjs'
 import { notify } from './mail.mjs'
 import { checked, fileProof, originalPdf, verificationQr } from './certificate.mjs'
@@ -133,7 +134,7 @@ export const recognitionActions = {
         ),
       )
       await c.audit('link.create', d.record)
-      return { url: (c.publicOrigin ?? c.origin) + '/my-tmm/#review=' + key, expires: link_expires }
+      return { url: certificateOrigin(c.publicOrigin ?? c.origin) + '/my-tmm/#review=' + key, expires: link_expires }
     },
   ),
   expireLink: action({ record: id }, async (c, { record }) => {

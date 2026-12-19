@@ -1,3 +1,4 @@
+import { certificateOrigin, verificationUrl } from '../../members/domains.mjs'
 import { attestation, certificateText, issuer, privateCheck } from '../../members/certificate-text.mjs'
 import { ref } from 'lit-html/directives/ref.js'
 import { keyed } from 'lit-html/directives/keyed.js'
@@ -30,7 +31,8 @@ import {
 export { roles }
 const participation = (role) => ['reading', 'challenge', 'attendance'].includes(role)
 const year = (r) => new Date(r.starts).getUTCFullYear()
-const url = (r) => location.origin + '/verify/#' + r.id
+const certificateHost = new URL(certificateOrigin(location.origin)).host
+const url = (r) => verificationUrl(location.origin, r.id)
 export function series(group) {
   if (group[0].inaugural) return 'Inaugural Event'
   if (group.every((r) => participation(r.role))) return 'Participation'
@@ -1028,13 +1030,13 @@ export async function certificate(id, publicOnly, access, proof) {
       <div class="cert-foot">
         ${qr && r.visible
           ? html`<div><b>Public verification</b>Certificate ID · ${r.id}
-              <a href=${url(r)}>Check the original PDF at ${location.host}/verify/</a></div>
+              <a href=${url(r)}>Check the original PDF at ${certificateHost}/verify/</a></div>
               <img class="qr" src=${qr} alt="Scan to verify this record at TMM" />`
           : html`<div><b>Private verification</b>${privateCheck}</div>`}
       </div>
       <div class="cert-copy">
         <span>${sample ? 'Local sample · Not a credential' : 'Copy · Verify the original PDF'}</span>
-        <span>${location.host}</span>
+        <span>${certificateHost}</span>
       </div>
     </article>`
 }

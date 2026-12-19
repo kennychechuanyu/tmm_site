@@ -2,13 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { token, digest } from '../../members/core.mjs'
-import { checked, originalPdf } from '../../members/certificate.mjs'
+import { checked, originalPdf, verificationQr } from '../../members/certificate.mjs'
 import {
+  certificateOrigin,
   contactAddress,
   installationOrigin,
   networkOrigin,
   productionOrigin,
   siteOrigin,
+  verificationUrl,
 } from '../../members/domains.mjs'
 
 test('Public links and contact details change independently and only to known values', () => {
@@ -27,6 +29,17 @@ test('Public links and contact details change independently and only to known va
     undefined,
   ])
     assert.equal(productionOrigin(networkOrigin, host), undefined)
+})
+
+test('Certificates use the official domain on both hosts and keep sample links local', async () => {
+  const id = randomUUID()
+  const local = 'http://127.0.0.1:4321'
+  for (const host of [networkOrigin, installationOrigin]) {
+    assert.equal(certificateOrigin(host), networkOrigin)
+    assert.equal(verificationUrl(host, id), networkOrigin + '/verify/#' + id)
+  }
+  assert.equal(verificationUrl(local, id), local + '/verify/#' + id)
+  assert.equal(await verificationQr(installationOrigin, id), await verificationQr(networkOrigin, id))
 })
 
 test('The original PDF signature survives the domain change and still rejects altered records', async () => {
@@ -48,7 +61,8 @@ test('The original PDF signature survives the domain change and still rejects al
   const current = { origin: networkOrigin, secret }
   for (const issuer of [old, current]) {
     const pdf = Buffer.from(await originalPdf(issuer, row), 'base64')
-    assert.ok(pdf.includes(issuer.origin + '/verify/#' + row.id))
+    assert.ok(pdf.includes(networkOrigin + '/verify/#' + row.id))
+    assert.ok(!pdf.includes(installationOrigin))
     const offset = pdf.indexOf('TMM1_' + row.id + '_') + 6 + row.id.length
     const tag = pdf.toString('ascii', offset, offset + 64)
     pdf.write('0'.repeat(64), offset, 64, 'ascii')

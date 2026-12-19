@@ -2,11 +2,10 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import QRCode from 'qrcode'
 import { check, digest } from './core.mjs'
-import { installationId } from './domains.mjs'
+import { installationId, verificationUrl } from './domains.mjs'
 
 const hex = z.string().regex(/^[0-9a-f]{64}$/)
 export const fileProof = z.strictObject({ hash: hex, tag: hex }).optional()
-export const verificationUrl = (origin, id) => origin + '/verify/#' + id
 export const verificationQr = (origin, id) =>
   QRCode.toDataURL(verificationUrl(origin, id), {
     margin: 4,

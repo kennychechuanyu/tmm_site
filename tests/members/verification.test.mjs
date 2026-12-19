@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
+import { installationOrigin, networkOrigin } from '../../members/domains.mjs'
 import { serve } from '../../scripts/members/http.mjs'
 import { sample, sampleAddress } from '../../scripts/members/sample.mjs'
 import { appointOwner, installOwnerPolicy, useOwnerPassword } from '../../scripts/members/network-owner.mjs'
@@ -217,6 +218,34 @@ test('A recovery code does not unlock approval for the network owner', async (t)
   await recovered('challenge', { code: setup.backupCodes[0], recovery: true })
   assert.equal((await recovered('state')).owner, false)
   await recovered('approveOwnRecord', { record, profileVersion: me.profile_version }, 403)
+})
+
+test('Both production hosts accept older verification links and display the official certificate address', async (t) => {
+  const { c, owner, records, page } = await preview(t)
+  const record = records[0].id
+  await owner('respond', { record, accept: true })
+  await owner('share', { record, visible: true })
+  const verified = await client(c)('verify', { record })
+
+  // Emulate both hostnames while serving only local fixtures and built assets.
+  for (const [site, other] of [[installationOrigin, networkOrigin], [networkOrigin, installationOrigin]]) {
+    await page.route(site + '/**', async (route) => {
+      const request = route.request()
+      const { pathname } = new URL(request.url())
+      if (pathname === '/api/members') {
+        assert.deepEqual(request.postDataJSON(), { action: 'verify', record })
+        return route.fulfill({ json: verified })
+      }
+      return route.fulfill({ response: await page.request.get(c.origin + pathname) })
+    })
+    await page.goto(site + '/verify/')
+    await page.getByLabel('Certificate ID or public TMM link').fill(other + '/verify/#' + record)
+    await page.getByText('Look up record').click()
+    await page.locator('.certificate .qr').waitFor()
+    assert.equal(await page.locator('.cert-copy span:last-child').textContent(), 'tmmpsych.org')
+    assert.equal(await page.locator('.cert-foot a').getAttribute('href'), networkOrigin + '/verify/#' + record)
+    assert.doesNotMatch(await page.locator('.certificate').textContent(), /vercel\.app/)
+  }
 })
 
 test('The verifier checks original bytes, scope and live status without uploading the PDF', async (t) => {

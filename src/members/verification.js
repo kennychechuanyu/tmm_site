@@ -1,3 +1,4 @@
+import { publicOrigins } from '../../members/domains.mjs'
 import { html, form, text, run, app, frame } from './ui.js'
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -5,10 +6,12 @@ const invalid =
   'This file cannot be authenticated. Ask for the original TMM PDF. Scans and printed copies cannot be checked this way.'
 
 export function publicId(value) {
-  let input = value.trim()
-  for (const prefix of ['/verify/#', '/my-tmm/#verify/']) {
-    if (input.startsWith(location.origin + prefix)) input = input.slice((location.origin + prefix).length)
-  }
+  const link = value.trim()
+  const origins = publicOrigins.includes(location.origin) ? publicOrigins : [location.origin]
+  const prefix = origins
+    .flatMap((origin) => [origin + '/verify/#', origin + '/my-tmm/#verify/'])
+    .find((start) => link.startsWith(start))
+  const input = prefix ? link.slice(prefix.length) : link
   if (!uuid.test(input))
     throw Error('Enter the certificate ID or a public verification link from this TMM site.')
   return input.toLowerCase()

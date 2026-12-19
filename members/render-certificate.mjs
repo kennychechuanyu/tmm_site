@@ -2,7 +2,7 @@ import { createRequire } from 'node:module'
 import PDFDocument from 'pdfkit'
 import identity from './art/identity.cjs'
 import { check } from './core.mjs'
-import { verificationUrl } from './certificate.mjs'
+import { certificateOrigin, verificationUrl } from './domains.mjs'
 import { attestation, certificateText, issuer, privateCheck } from './certificate-text.mjs'
 
 const require = createRequire(import.meta.url)
@@ -108,7 +108,8 @@ function body(doc, r, copy, left, width) {
   check(false, fallback, 422)
 }
 
-export async function renderCertificate(r, origin, local, placeholder, qr) {
+export async function renderCertificate(r, site, local, placeholder, qr) {
+  const origin = certificateOrigin(site)
   const copy = certificateText(r)
   const doc = new PDFDocument({
     size: 'A4',

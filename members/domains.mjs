@@ -4,6 +4,14 @@ export const installationOrigin = 'https://tmmpsych.vercel.app'
 export const networkOrigin = 'https://tmmpsych.org'
 export const publicOrigins = Object.freeze([installationOrigin, networkOrigin])
 
+// Certificates use the network's permanent address even when opened via the
+// original host. Keep local previews and their sample links on the local site.
+export function certificateOrigin(origin) {
+  return publicOrigins.includes(origin) ? networkOrigin : origin
+}
+
+export const verificationUrl = (origin, id) => certificateOrigin(origin) + '/verify/#' + id
+
 export function installationId(origin) {
   return origin === networkOrigin ? installationOrigin : origin
 }
