@@ -493,8 +493,7 @@
   padding-block: 1.35em;
 }
 .portal .cert-issuer > :last-child { min-width: 25% }
-.portal .cert-issuer span, .portal .cert-owner { display: block; font-size: .9em; margin-top: .2em }
-.portal .cert-owner { color: var(--gold) }
+.portal .cert-issuer span { display: block; font-size: .9em; margin-top: .2em }
 .portal .cert-foot {
   border-top: var(--fine);
   border-bottom: 1px solid var(--ochre);

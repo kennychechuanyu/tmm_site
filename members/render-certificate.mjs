@@ -3,13 +3,7 @@ import PDFDocument from 'pdfkit'
 import identity from './art/identity.cjs'
 import { check } from './core.mjs'
 import { verificationUrl } from './certificate.mjs'
-import {
-  attestation,
-  certificateText,
-  issuer,
-  ownerDisclosure,
-  privateCheck,
-} from './certificate-text.mjs'
+import { attestation, certificateText, issuer, privateCheck } from './certificate-text.mjs'
 
 const require = createRequire(import.meta.url)
 const wordmark = require.resolve('@fontsource/brygada-1918/files/brygada-1918-latin-600-normal.woff')
@@ -166,7 +160,6 @@ export async function renderCertificate(r, origin, local, placeholder, qr) {
   label('ISSUED BY', l, 641)
   text(issuer, l, 662, bold, 13)
   text('contact@tmmpsych.org', l, 683, sans, 11.5, muted)
-  if (r.self_approved) text(ownerDisclosure, l, 699, bold, 11, gold)
   label('DATE OF ISSUE', end - 123, 641)
   text(copy.issued, end - 123, 662, sans, 13)
   rule(720, pale)

@@ -28,13 +28,13 @@ const roles = z.enum([
   'challenge',
   'reading',
 ])
-const columns = `r.id,r.role,r.detail,r.affiliation,r.state,r.issued_name,r.issued_at,r.visible,r.session_no,
-  coalesce(r.approved_by=r.person,false) AS self_approved,
+const profileColumns = `r.id,r.role,r.detail,r.affiliation,r.state,r.issued_name,r.issued_at,r.visible,r.session_no,
   a.id AS activity,a.inaugural,a.title,a.starts,a.ends,a.kind`
+const columns = `${profileColumns},coalesce(r.approved_by=r.person,false) AS self_approved`
 const source = ' FROM recognition r JOIN activity a ON a.id=r.activity '
 export const records = (c, person, sharedOnly = false) =>
   c.all(
-    `SELECT ${columns} ${sharedOnly ? '' : ', CASE WHEN r.link_expires > now() THEN r.link_expires END AS link_expires'} ${source}
+    `SELECT ${sharedOnly ? profileColumns : columns + ', CASE WHEN r.link_expires > now() THEN r.link_expires END AS link_expires'} ${source}
   WHERE r.person=$1 AND ((r.visible AND r.state='issued') OR (NOT $2 AND r.state<>'draft'
     AND (r.state<>'revoked' OR r.approved_by IS NOT NULL)))
   ORDER BY a.starts DESC,r.role`,
@@ -95,7 +95,7 @@ export const recognitionActions = {
     )
     await c.audit('owner.self-approve', d.record)
     await c.audit('issue', d.record)
-    return { note: 'Self-approved certificate issued privately. You can now download the original PDF.' }
+    return { note: 'Your certificate is private. You can now download the original PDF.' }
   }),
   certificatePdf: action({ record: id }, async (c, { record }) => {
     check(c.me)

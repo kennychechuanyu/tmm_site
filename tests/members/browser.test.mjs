@@ -285,7 +285,7 @@ test('Kenny Yu connects an invitation, controls two records and prints a private
     await documentView.locator('img').evaluateAll((images) => Promise.all(images.map((img) => img.decode())))
     await documentView.getByText('served as Lead Organizer for the inaugural TMM webinar,').waitFor()
     await documentView.getByText('Private verification', { exact: true }).waitFor()
-    assert.equal(await documentView.locator('.qr, [data-art]').count(), 0)
+    assert.equal(await documentView.locator('.qr, [data-art], .cert-owner').count(), 0)
     await shot('07-certificate')
     const pdf = await page.pdf({
       preferCSSPageSize: true,

@@ -1,10 +1,4 @@
-import {
-  attestation,
-  certificateText,
-  issuer,
-  ownerDisclosure,
-  privateCheck,
-} from '../../members/certificate-text.mjs'
+import { attestation, certificateText, issuer, privateCheck } from '../../members/certificate-text.mjs'
 import { ref } from 'lit-html/directives/ref.js'
 import { keyed } from 'lit-html/directives/keyed.js'
 import { directoryPhoto, watchPortraits } from './portraits.js'
@@ -43,8 +37,7 @@ export function series(group) {
   return group.some((r) => participation(r.role)) ? 'Service & Participation' : 'Academic Service'
 }
 const bibliography = (r) =>
-  `${r.issued_name} (${year(r)}). ${roles[r.role]}, ${r.title}. Theory, Model, Measurement Network.${r.self_approved ? ' Self-approved by the TMM network owner.' : ''}${r.visible ? ' ' + url(r) : ''}`
-const approvalNote = (r) => r.self_approved && html`<p><strong>Self-approved by the TMM network owner</strong></p>`
+  `${r.issued_name} (${year(r)}). ${roles[r.role]}, ${r.title}. Theory, Model, Measurement Network.${r.visible ? ' ' + url(r) : ''}`
 const orderedRoles = (keys) => Object.keys(roles).filter((key) => keys.includes(key))
 const roleList = new Intl.ListFormat('en', { style: 'short' })
 const roleNames = (keys) => roleList.format(orderedRoles(keys).map((role) => roles[role]))
@@ -144,7 +137,6 @@ function publicEntry(event) {
     <strong>${roles[r.role]}</strong>
     <p>${r.issued_name}${r.affiliation ? ' · ' + r.affiliation : ''}</p>
     <p class="detail">${r.detail}</p>
-    ${approvalNote(r)}
     <div class="actions">
       <a href=${eventUrl(r)}>${r.session_no ? 'View session' : 'View activity'} ↗</a>
       <a href=${url(r)}>Verify record →</a>
@@ -725,7 +717,6 @@ function certificateGroup(group) {
           </div>
           <p>${r.issued_name}${r.affiliation ? ' · ' + r.affiliation : ''}</p>
           <p class="detail">${r.session_no ? html`<a href=${eventUrl(r)}>${r.detail} ↗</a>` : r.detail}</p>
-          ${approvalNote(r)}
           ${tools(r)}
         </article>`)}
         ${issued.length > 0 && html`<details class="event-downloads" @toggle=${(e) => {
@@ -806,7 +797,6 @@ function combinedCitation(group) {
   const first = group[0]
   if (group.length === 1 || group.some((r) => r.issued_name !== first.issued_name))
     return group.map(bibliography).join('\n')
-  const self = group.filter((r) => r.self_approved)
   const links = group.filter((r) => r.visible).map(url)
   return [
     first.issued_name +
@@ -817,11 +807,8 @@ function combinedCitation(group) {
       ', ' +
       first.title +
       '. Theory, Model, Measurement Network.',
-    self.length ? 'Self-approved by the TMM network owner (' + roleNames(self.map((r) => r.role)) + ').' : '',
     ...links,
-  ]
-    .filter(Boolean)
-    .join(' ')
+  ].join(' ')
 }
 
 export function awaitingReview({ pending, needsReviewer, ownerReady }, showActions = false) {
@@ -830,8 +817,8 @@ export function awaitingReview({ pending, needsReviewer, ownerReady }, showActio
     const { me } = app.state
     return html`<section class="pending-roles">
       <h3>Review your own service</h3>
-      <p>As network owner, you can approve each role yourself or leave it for another coordinator.
-        Self-approval is shown on the certificate, service record and verification page.</p>
+      <p>You can approve each role yourself or leave it for another coordinator.
+        TMM keeps an internal approval log. The verification page indicates when a second approval was not required.</p>
       ${!ownerReady && html`<p><strong>Sign in once after your appointment as network owner to approve your roles.</strong></p>`}
       ${events(pending).map((group) => html`<div class="owner-event">
         <p><a href=${eventUrl(group[0])}>${group[0].title}</a> · ${date(group[0].starts)}</p>
@@ -842,7 +829,7 @@ export function awaitingReview({ pending, needsReviewer, ownerReady }, showActio
           </div>
           ${showActions && ownerReady && act('Approve and issue privately', 'approveOwnRecord',
             { record: r.id, profileVersion: me.profile_version }, 'line',
-            'Approve your own ' + roles[r.role] + ' role for ' + r.title + '? The certificate will be marked as self-approved and start private.')}
+            'Approve your own ' + roles[r.role] + ' role for ' + r.title + '? Your approval will be logged. The certificate will stay private until you share it.')}
         </div>`)}
       </div>`)}
       ${!showActions && html`<a href="#records">Review roles →</a>`}
@@ -929,7 +916,6 @@ export async function statement(period) {
           <strong>${roles[r.role]}</strong>
           <p>${r.detail}</p>
           <p>${r.issued_name}${r.affiliation ? ' · ' + r.affiliation : ''} · Issued ${date(r.issued_at)}</p>
-          ${approvalNote(r)}
           ${r.visible && html`<a class="reference" href=${url(r)}>${url(r)}</a>`}
         </div>`)}
       </div>
@@ -1036,9 +1022,7 @@ export async function certificate(id, publicOnly, access, proof) {
         ${copy.detail && html`<p class="cert-detail">${copy.detail}</p>`}
       </div>
       <div class="cert-issuer">
-        <div><b>Issued by</b><strong>${issuer}</strong><span>contact@tmmpsych.org</span>
-          ${r.self_approved && html`<strong class="cert-owner">${ownerDisclosure}</strong>`}
-        </div>
+        <div><b>Issued by</b><strong>${issuer}</strong><span>contact@tmmpsych.org</span></div>
         <div><b>Date of issue</b>${copy.issued}</div>
       </div>
       <div class="cert-foot">

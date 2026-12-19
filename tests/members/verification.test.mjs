@@ -136,7 +136,12 @@ test('Owner approval is scoped to a post-appointment sign-in, one draft and the 
     .getByRole('button', { name: 'Approve and issue privately' })
     .click()
   await page.getByText('Download certificate (PDF)').waitFor()
-  await page.getByText('Self-approved by the TMM network owner').first().waitFor()
+  const approvalTerms = /approv|network owner|coordinator/i
+  assert.doesNotMatch(await page.locator('.record-role').first().textContent(), approvalTerms)
+  await page.getByRole('link', { name: 'View certificate', exact: true }).click()
+  await page.locator('.certificate .cert-issuer').waitFor()
+  assert.doesNotMatch(await page.locator('.certificate').textContent(), approvalTerms)
+  await capture(page, 'owner-certificate')
   await owner('approveOwnRecord', request, 404)
   const result = await owner('records')
   assert.deepEqual(
@@ -160,7 +165,10 @@ test('Owner approval is scoped to a post-appointment sign-in, one draft and the 
       .locator('input[type=file]')
       .setInputFiles({ name: 'test.pdf', mimeType: 'application/pdf', buffer: await pdf() })
     await page.getByText('Original PDF confirmed').waitFor()
-    await page.getByText('Self-approved by the TMM network owner').first().waitFor()
+    const result = page.locator('.verify-result')
+    await result.getByText('A second coordinator’s approval was not required.').waitFor()
+    assert.doesNotMatch(await result.textContent(), /self-approved|network owner/i)
+    assert.doesNotMatch(await page.locator('.certificate').textContent(), approvalTerms)
   }
   assert.ok(!(await pdf()).includes(record))
   const link = await owner('issueLink', { record, days: 1 })

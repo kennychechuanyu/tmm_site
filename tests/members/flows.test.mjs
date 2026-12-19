@@ -187,7 +187,10 @@ test('The inaugural program, verified claims, guests, opt-in records and withdra
   })
   assert.equal((await kenny('state')).me.profile.methods, undefined)
   assert.equal((await anon('verify', { record })).record.issued_name, 'Kenny Yu')
-  assert.equal((await anon('person', { person, publicOnly: true })).records.length, 1)
+  const sharedRecords = (await anon('person', { person, publicOnly: true })).records
+  assert.equal(sharedRecords.length, 1)
+  assert.equal('self_approved' in sharedRecords[0], false)
+  assert.equal('link_expires' in sharedRecords[0], false)
   await kenny('share', { record, visible: false })
   await anon('verify', { record }, 404)
   await kenny('share', { record, visible: true })

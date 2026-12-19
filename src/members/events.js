@@ -293,7 +293,7 @@ export async function manage(activity, selected) {
         d,
       ) => html`<article class="row" data-duty=${[d.name, d.issued_name, d.affiliation, d.detail].join(' ').toLowerCase()} data-role=${d.role} data-state=${d.state} id=${'duty-' + d.id} aria-current=${selected === d.id ? 'true' : 'false'}><p class="eyebrow">${roles[d.role]} · ${d.state}</p>
       <h3>${d.issued_name || d.name} · ${d.affiliation}</h3><p>${d.detail}</p>
-      ${d.self_approved && html`<p>Self-approved by the TMM network owner</p>`}
+      ${d.self_approved && html`<p>A second coordinator’s approval was not required.</p>`}
       ${app.state.owner && me.id === d.person && d.state === 'draft' &&
         html`<a href="#records">Review your role in Certificates →</a>`}
       ${

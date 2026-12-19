@@ -1,7 +1,6 @@
 export const issuer = 'Theory, Model, Measurement Network'
 export const attestation = 'The ' + issuer + ' certifies that'
 export const privateCheck = 'Request a temporary review link from the recipient to verify the original PDF.'
-export const ownerDisclosure = 'Self-approved by the TMM network owner'
 const day = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' })
 
 const service = {
