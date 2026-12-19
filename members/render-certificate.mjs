@@ -1,147 +1,191 @@
 import { createRequire } from 'node:module'
 import PDFDocument from 'pdfkit'
-import roles from './roles.json' with { type: 'json' }
+import identity from './art/identity.cjs'
 import { check } from './core.mjs'
 import { verificationUrl } from './certificate.mjs'
+import {
+  attestation,
+  certificateText,
+  issuer,
+  ownerDisclosure,
+  privateCheck,
+} from './certificate-text.mjs'
 
 const require = createRequire(import.meta.url)
+const wordmark = require.resolve('@fontsource/brygada-1918/files/brygada-1918-latin-600-normal.woff')
 const serif = require.resolve('@fontsource/brygada-1918/files/brygada-1918-latin-400-normal.woff')
+const italic = require.resolve('@fontsource/brygada-1918/files/brygada-1918-latin-400-italic.woff')
+const medium = require.resolve('@fontsource/brygada-1918/files/brygada-1918-latin-500-normal.woff')
 const sans = require.resolve('@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff')
 const bold = require.resolve('@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff')
 const extended = new Map([
   [serif, require.resolve('@fontsource/brygada-1918/files/brygada-1918-latin-ext-400-normal.woff')],
+  [italic, require.resolve('@fontsource/brygada-1918/files/brygada-1918-latin-ext-400-italic.woff')],
+  [medium, require.resolve('@fontsource/brygada-1918/files/brygada-1918-latin-ext-500-normal.woff')],
   [sans, require.resolve('@fontsource/source-sans-3/files/source-sans-3-latin-ext-400-normal.woff')],
 ])
-const ink = '#132e50',
-  muted = '#445973',
-  brass = '#905b21'
-const issuer = 'Theory, Model, Measurement Network'
-const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' })
+const ink = identity.navy,
+  muted = '#42576b',
+  gold = '#906024',
+  brass = identity.ochre,
+  pale = '#b9c6d1'
 const fallback =
   'This record needs a different font or layout. Use the live verification link or print a copy.'
 
+// Measure with the same fonts used for output, including names with extended Latin letters.
+function paragraph(doc, value, font, width, size) {
+  const base = doc.font(font)._font.font
+  const extra = extended.get(font)
+  const runs = (text) => {
+    const parts = []
+    for (const ch of text) {
+      const code = ch.codePointAt(0)
+      const face = base.hasGlyphForCodePoint(code) ? font : extra
+      check(face === font || (face && doc.font(face)._font.font.hasGlyphForCodePoint(code)), fallback, 422)
+      if (parts.at(-1)?.face !== face) parts.push({ face, text: '' })
+      parts.at(-1).text += ch
+    }
+    return parts
+  }
+  doc.fontSize(size)
+  const measure = (str) => runs(str).reduce((w, part) => w + doc.font(part.face).widthOfString(part.text), 0)
+  const lines = []
+  let line = ''
+  for (const word of value.normalize('NFC').trim().split(/\s+/u)) {
+    const next = line ? line + ' ' + word : word
+    if (measure(next) <= width) {
+      line = next
+      continue
+    }
+    if (line) lines.push(runs(line))
+    if (measure(word) <= width) {
+      line = word
+      continue
+    }
+    line = ''
+    for (const ch of word) {
+      if (measure(line + ch) > width) {
+        lines.push(runs(line))
+        line = ''
+      }
+      line += ch
+    }
+  }
+  if (line) lines.push(runs(line))
+  const leading = doc.font(font).currentLineHeight(true)
+  return { lines, leading, size, height: leading * lines.length }
+}
+
+function body(doc, r, copy, left, width) {
+  const fields = [
+    [attestation, serif, 16.5, 0],
+    [r.issued_name, medium, 36, 20],
+    [r.affiliation, sans, 15, 5, muted],
+    [copy.verb, serif, 16.5, 22],
+    [copy.title + (r.inaugural ? ',' : ''), italic, 20, 10],
+    [copy.when, serif, 16.5, 11],
+    [copy.detail, sans, 12, 14, muted],
+  ].filter(([value]) => value)
+  // Fit the entire attestation before drawing. Never clip a long session title or an approval disclosure.
+  for (let step = 0; step <= 12; step++) {
+    const scale = 1 - step * 0.05
+    const blocks = fields.map(([value, face, size, gap, color = ink]) => ({
+      ...paragraph(doc, value, face, width, Math.max(10, size * scale)),
+      gap: gap * scale,
+      color,
+    }))
+    const height = blocks.reduce((h, b) => h + b.height + b.gap, 0)
+    if (height > 308) continue
+    let y = 302 + (308 - height) / 2
+    for (const b of blocks) {
+      y += b.gap
+      doc.fontSize(b.size).fillColor(b.color)
+      for (const line of b.lines) {
+        let x = left
+        for (const run of line) {
+          doc.font(run.face).text(run.text, x, y, { lineBreak: false })
+          x += doc.widthOfString(run.text)
+        }
+        y += b.leading
+      }
+    }
+    return
+  }
+  check(false, fallback, 422)
+}
+
 export async function renderCertificate(r, origin, local, placeholder, qr) {
-  const purpose =
-    r.role === 'attendance'
-      ? 'Attendance'
-      : ['challenge', 'reading'].includes(r.role)
-        ? 'Participation'
-        : 'Academic Service'
-  const title = 'Certificate of ' + purpose
+  const copy = certificateText(r)
   const doc = new PDFDocument({
     size: 'A4',
-    layout: 'landscape',
     margin: 0,
     font: null,
-    info: { Title: title, Author: issuer, TMMProof: placeholder },
+    info: { Title: 'Certificate of ' + copy.purpose, Author: issuer, TMMProof: placeholder },
   })
   const parts = []
   doc.on('data', (part) => parts.push(part))
-  const width = doc.page.width
-  const line = (y, color) =>
+  const l = 53,
+    end = doc.page.width - l
+  const rule = (y, color, size = 0.55, right = end) =>
+    doc.moveTo(l, y).lineTo(right, y).lineWidth(size).stroke(color)
+  const text = (value, x, y, font, size, color = ink, options = {}) =>
     doc
-      .lineWidth(0.75)
-      .moveTo(52, y)
-      .lineTo(width - 52, y)
-      .stroke(color)
-  const center = (value, y, font, max, height, color = ink) => {
-    const text = value.normalize('NFC').replace(/\s+/gu, ' ').trim()
-    if (!text) return
-    doc.font(font).fillColor(color)
-    // Never silently substitute missing letters in someone's name or truncate a claim.
-    const base = doc._font.font
-    if (![...text].every((ch) => base.hasGlyphForCodePoint(ch.codePointAt(0)))) {
-      const extra = extended.get(font)
-      check(extra, fallback, 422)
-      const secondary = doc.font(extra)._font.font
-      const runs = []
-      for (const ch of text) {
-        const face = base.hasGlyphForCodePoint(ch.codePointAt(0)) ? font : extra
-        check(face === font || secondary.hasGlyphForCodePoint(ch.codePointAt(0)), fallback, 422)
-        if (runs.at(-1)?.face !== face) runs.push({ face, text: '' })
-        runs.at(-1).text += ch
-      }
-      for (let size = max; size >= 10; size--) {
-        doc.fontSize(size)
-        const length = runs.reduce((w, r) => w + doc.font(r.face).widthOfString(r.text), 0)
-        const h = doc.currentLineHeight()
-        if (length > width - 122 || h > height) continue
-        let x = (width - length) / 2
-        for (const r of runs) {
-          doc.font(r.face).text(r.text, x, y + (height - h) / 2, { lineBreak: false })
-          x += doc.widthOfString(r.text)
-        }
-        return
-      }
-      check(false, fallback, 422)
+      .font(font)
+      .fontSize(size)
+      .fillColor(color)
+      .text(value, x, y, { lineBreak: false, ...options })
+  const label = (value, x, y) => text(value, x, y, bold, 9, gold, { characterSpacing: 1.55 })
+
+  function mark(variant, x, y, size, color) {
+    const { strokes, radius } = identity.designs[variant]
+    doc.save().translate(x, y).scale(size / 42)
+    for (const { angle, rx, ry, weight } of strokes) {
+      doc.save().rotate(angle).ellipse(0, 0, rx, ry).lineWidth(weight).stroke(color).restore()
     }
-    const options = { width: width - 122, align: 'center', lineGap: 0 }
-    for (let size = max; size >= 10; size--) {
-      doc.fontSize(size)
-      const h = doc.heightOfString(text, options)
-      if (h <= height) {
-        doc.text(text, 61, y + (height - h) / 2, options)
-        return
-      }
-    }
-    check(false, fallback, 422)
+    doc.circle(0, 0, radius).fill(brass).restore()
   }
+
+  rule(39, ink, 1.15)
+  mark('standard', l + 16, 79, 35, ink)
+  text('TMM', l + 39, 61, wordmark, 27, ink, { characterSpacing: -0.81 })
   doc
-    .rect(25, 25, width - 50, doc.page.height - 50)
-    .lineWidth(0.8)
-    .stroke(ink)
-  for (const angle of [0, 60, -60]) {
-    doc.save().translate(71, 66).rotate(angle).ellipse(0, 0, 8.2, 19).lineWidth(1.55).stroke(ink).restore()
-  }
-  doc.circle(71, 66, 3).fill(brass)
-  doc.font(serif).fontSize(24).fillColor(ink).text('TMM', 100, 51)
-  doc
-    .font(sans)
-    .fontSize(13)
-    .text(issuer, 200, 57, { width: width - 252, align: 'right' })
-  line(99, ink)
-  center(
-    local ? 'LOCAL SAMPLE   /   NOT A CREDENTIAL' : r.inaugural ? 'TMM INAUGURAL EVENT' : 'TMM NETWORK',
-    114,
-    bold,
-    11,
-    18,
-    brass,
-  )
-  center(title, 138, serif, 34, 49)
-  center('Presented to', 198, sans, 13, 20, muted)
-  center(r.issued_name, 217, serif, 37, 54)
-  center(r.affiliation, 272, sans, 15, 30, muted)
-  center(roles[r.role], 311, bold, 21, 33, brass)
-  center(r.title, 344, serif, 20, 51)
-  center(date.format(r.starts), 398, sans, 14, 21)
-  center(r.detail, 423, sans, 13, 48, muted)
-  line(483, brass)
-  const left = 57
-  const label =
-    (qr ? 'Public record' : 'Private record') +
-    (r.self_approved ? '   /   Self-approved by the TMM network owner' : '')
-  doc
-    .font(bold)
-    .fontSize(12)
-    .fillColor(ink)
-    .text('Issued ' + date.format(r.issued_at) + '   /   ' + label, left, 497)
-  doc.font(sans).fontSize(11).fillColor(muted)
+    .moveTo(l + 119, 65)
+    .lineTo(l + 119, 92)
+    .lineWidth(0.65)
+    .stroke(pale)
+  text(issuer, l + 134, 69, sans, 13.5)
+  if (local) label('SAMPLE', end - 46, 72)
+  rule(117, pale)
+  mark('engraved', 473, 214, 137, '#667e98')
+  text('Certificate of', l - 1, 161, serif, 37)
+  text(copy.purpose, l - 1, 202, medium, 39)
+  rule(286, brass, 1.55, l + 54)
+  body(doc, r, copy, l, end - l)
+
+  rule(622, ink, 0.9)
+  label('ISSUED BY', l, 641)
+  text(issuer, l, 662, bold, 13)
+  text('contact@tmmpsych.org', l, 683, sans, 11.5, muted)
+  if (r.self_approved) text(ownerDisclosure, l, 699, bold, 11, gold)
+  label('DATE OF ISSUE', end - 123, 641)
+  text(copy.issued, end - 123, 662, sans, 13)
+  rule(720, pale)
   if (qr) {
-    doc.text('Certificate ID   ' + r.id, left, 517)
-    doc.fillColor(ink).text('Check the original PDF at ' + origin + '/verify/', left, 536, {
+    label('PUBLIC VERIFICATION', l, 733)
+    text('Certificate ID   ' + r.id, l, 751, bold, 11)
+    text('Check the original PDF at ' + origin + '/verify/', l, 768, sans, 11, ink, {
       link: verificationUrl(origin, r.id),
       underline: true,
     })
-    doc.image(Buffer.from(qr.split(',')[1], 'base64'), width - 122, 490, { width: 70 })
+    doc.image(Buffer.from(qr.split(',')[1], 'base64'), end - 66, 723, { width: 66 })
   } else {
-    doc.text('Ask the recipient for a temporary TMM review link to check this original PDF.', left, 517)
-    doc.text(
-      'Compare the name, role and event with the live record on ' + new URL(origin).host + '.',
-      left,
-      536,
-    )
+    label('PRIVATE VERIFICATION', l, 738)
+    text(privateCheck, l, 757, sans, 11.5, muted)
   }
+  rule(793, brass, 1)
+  if (local) text('LOCAL SAMPLE   /   NOT A CREDENTIAL', l, 804, bold, 8.2, muted, { characterSpacing: 0.95 })
+  const host = new URL(origin).host
+  text(host, end - doc.font(bold).fontSize(10).widthOfString(host), 802, bold, 10)
   const done = new Promise((resolve, reject) => {
     doc.once('error', reject)
     doc.once('end', () => resolve(Buffer.concat(parts)))

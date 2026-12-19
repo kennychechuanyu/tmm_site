@@ -1,5 +1,7 @@
 const ot = require('opentype.js')
 const { motif } = require('./motifs.cjs')
+const { wordmark } = require('./wordmark.cjs')
+const { navy, ochre } = require('./identity.cjs')
 
 const serif = ot.loadSync(
   require.resolve('@fontsource/brygada-1918/files/brygada-1918-latin-600-normal.woff'),
@@ -17,7 +19,7 @@ const series = {
 }
 const labels = { first: 'Inaugural Event', service: 'Academic Service', completion: 'Participation', mixed: 'Service & Participation' }
 const ink = 'currentColor'
-const brass = '#ac702a'
+const brass = ochre
 
 // Outline the type so the badge looks the same in a CV, a browser or a printed certificate.
 function lettering(font, text, size, x, y, { track = 0, max = Infinity, align = 'center' } = {}) {
@@ -97,7 +99,7 @@ function square(figure, role, label, year, title, names) {
   const mark = multi && scale < 1.3 ? '' :
     `<g transform="translate(240 ${(top + 30) / 2}) scale(${scale}) translate(-20 -16)">${figure}</g>`
   return `
-    ${lettering(serif, 'TMM', 49, 32, 63, { align: 'left' })}
+    ${wordmark(30, 17, 58)}
     ${lettering(sans, year, 43, 448, 63, { align: 'right', track: 1 })}
     <path d="M32 86H448" stroke="${ink}" stroke-width="2"/>
     ${mark}
@@ -114,8 +116,8 @@ function horizontal(figure, role, label, year, title, names) {
     const art = `
       <g transform="translate(15 ${height / 2 - 60}) scale(3.75)">${figure}</g>
       <path d="M183 32V${height - 32}" stroke="${ink}" stroke-width="2"/>
-      ${lettering(serif, 'TMM', 37, 210, 65, { align: 'left' })}
-      ${lettering(sans, label.toUpperCase() + '  ·  ' + year, 28, 778, 64, { align: 'right', max: 435, track: 1.65 })}
+      ${wordmark(208, 29, 44)}
+      ${lettering(sans, label.toUpperCase() + '  ·  ' + year, 28, 778, 64, { align: 'right', max: 410, track: 1.65 })}
       ${rows.map((line, i) => lettering(serif, line, 44, 209, 137 + i * 52, { align: 'left', max: 574, track: -0.75 })).join('')}
       ${lines.map((line, i) => eventLine(line, 33, 210, 154 + rows.length * 52 + i * 40, 574, 'left')).join('')}`
     return { width: 810, height, art }
@@ -125,8 +127,8 @@ function horizontal(figure, role, label, year, title, names) {
   const art = `
     <g transform="translate(28 ${height / 2 - 68.8}) scale(4.3)">${figure}</g>
     <path d="M230 32V${height - 32}" stroke="${ink}" stroke-width="2"/>
-    ${lettering(serif, 'TMM', 37, 268, 64, { align: 'left' })}
-    ${lettering(sans, label.toUpperCase() + '  ·  ' + year, 27, 774, 63, { align: 'right', max: 378, track: 1.65 })}
+    ${wordmark(266, 29, 44)}
+    ${lettering(sans, label.toUpperCase() + '  ·  ' + year, 27, 774, 63, { align: 'right', max: 350, track: 1.65 })}
     ${lettering(serif, role, 60, 266, 142, { align: 'left', max: 508, track: -1 })}
     ${lines.map((line, i) => eventLine(line, 30, 268, 197 + i * 36, 506, 'left')).join('')}`
   return { width: 810, height, art }
@@ -149,7 +151,7 @@ module.exports = (edition, role, year, format, title, source = 'record') => {
   const description = programme
     ? `${names.length > 1 ? 'Roles' : 'Role'} listed in the ${year} inaugural program.`
     : names.length > 1 ? 'Verify each associated record at TMM.' : 'Verify the associated record at TMM.'
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" color="#132e50" role="img" aria-labelledby="name">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" color="${navy}" role="img" aria-labelledby="name">
     <title id="name">TMM ${xml(label)} ${year} — ${xml(combined)} · ${xml(event)}</title>
     <desc>Theory, Model, Measurement Network. ${description}</desc>
     <rect width="100%" height="100%" fill="white"/>

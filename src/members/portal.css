@@ -64,7 +64,6 @@
   font: 400 1rem/1.45 var(--humanist);
   color: var(--muted);
 }
-.portal .certificate .eyebrow,
 .portal .sample {
   font:
     600 0.8rem/1.45 'Source Sans 3',
@@ -414,42 +413,117 @@
   text-align: center;
 }
 .portal .certificate {
-  background: #fff;
-  color: #142e51;
-  padding: 1rem;
-  border: 1px solid #cbd4df;
-  margin-block: 2rem;
-}
-.portal .cert-inner {
-  border-block: 1px solid #142e51;
-  text-align: center;
-  padding: clamp(1rem, 4vw, 3rem);
-}
-.portal .certificate p {
-  color: #344b64;
-  margin: 0.38em 0;
+  --navy: #132e50;
+  --gold: #906024;
+  --fine: 1px solid #b9c6d1;
+  --serif: 'Brygada 1918', Georgia, serif;
+  margin: 2rem auto;
+  padding: 2.4em 3.2em 1.5em;
+  width: min(100%, 50rem);
+  font-size: clamp(16px, 2.5vw, 21px);
   line-height: 1.35;
+  border: var(--fine);
+  background: white;
+  color: var(--navy);
 }
-.portal .certificate .eyebrow,
-.portal .certificate h3 {
-  color: #80571e;
+.portal .certificate b {
+  display: block;
+  margin-bottom: .8em;
+  font: 600 .78em/1.35 'Source Sans 3', sans-serif;
+  text-transform: uppercase;
+  color: var(--gold);
+  letter-spacing: .14em;
 }
-.portal .certificate h1 {
-  font-size: clamp(1.8rem, 3.6vw, 3rem);
+.portal .cert-brand, .portal .cert-title, .portal .cert-issuer,
+.portal .cert-foot, .portal .cert-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
 }
-.portal .certificate h2 {
-  margin: 0.2em 0;
-  font-size: clamp(2rem, 4.4vw, 3.5rem);
+.portal .cert-brand {
+  justify-content: flex-start;
+  border-top: 1.5px solid var(--navy);
+  border-bottom: var(--fine);
+  padding-block: 1.25em;
 }
-.portal .certificate img {
-  width: 10rem;
-  margin: 1rem auto;
+.portal .cert-brand .seal { width: 2em; height: auto }
+.portal .cert-brand strong { font: 600 1.6em/1 var(--serif); letter-spacing: -.03em; margin-left: -.35em }
+.portal .cert-brand span { font-size: .82em; border-left: var(--fine); padding: .3em 0 .3em 1.15em }
+.portal .cert-brand b { margin: 0 0 0 auto; font-size: .56em }
+.portal .cert-title { margin: 1.6em 0 0 }
+.portal .cert-title img { width: 28%; height: auto; flex: none }
+.portal .cert-title h1 {
+  font: 400 2.15em/1.14 var(--serif);
+  letter-spacing: -.025em;
+  margin: 0;
+  color: var(--navy);
 }
+.portal .cert-title strong { display: block; font-weight: 400 }
+.portal .cert-body {
+  position: relative;
+  min-height: 20em;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: 1.55em;
+  gap: .55em;
+  font-family: var(--serif);
+}
+.portal .cert-body::before {
+  content: '';
+  position: absolute;
+  top: .25em;
+  width: 3.2em;
+  border-top: 2px solid var(--ochre);
+}
+.portal .cert-body p { font-size: 1em; margin: 0; color: var(--navy) }
+.portal .cert-body h2 { font: 400 2.15em/1.12 var(--serif); margin: .36em 0 0; color: var(--navy) }
+.portal .cert-body .cert-event { font: italic 1.22em/1.25 var(--serif) }
+.portal .cert-body .cert-affiliation, .portal .cert-body .cert-detail {
+  font: 400 .9em/1.28 'Source Sans 3', sans-serif;
+  color: #42576b;
+}
+.portal .cert-body .cert-affiliation { margin: -.25em 0 .8em }
+.portal .cert-body .cert-detail { margin-top: .55em; font-size: .8em }
+.portal .cert-issuer {
+  border-top: 1.3px solid var(--navy);
+  align-items: flex-start;
+  font-size: .81em;
+  padding-block: 1.35em;
+}
+.portal .cert-issuer > :last-child { min-width: 25% }
+.portal .cert-issuer span, .portal .cert-owner { display: block; font-size: .9em; margin-top: .2em }
+.portal .cert-owner { color: var(--gold) }
 .portal .cert-foot {
-  border-top: 1px solid #b28c48;
-  margin-top: 2rem !important;
-  padding-top: 1rem;
-  font-size: 0.88rem;
+  border-top: var(--fine);
+  border-bottom: 1px solid var(--ochre);
+  font-size: .72em;
+  min-height: 6.3em;
+  padding-block: .35em;
+}
+.portal .cert-foot div { padding: .65em 0 }
+.portal .cert-foot a { display: block; color: var(--navy); margin-top: .25em }
+.portal .cert-foot .qr { width: 5.55em; height: auto; flex: none }
+.portal .cert-copy { font-size: .62em; margin-top: .75em; color: #42576b }
+.portal .cert-copy span:first-child { text-transform: uppercase; letter-spacing: .09em }
+@media screen and (max-width: 720px) {
+  .portal .certificate { padding: 1.3em }
+  .portal .cert-brand { gap: .65em }
+  .portal .cert-brand b { display: none }
+  .portal .cert-title h1 { font-size: clamp(1.4rem, 5.8vw, 2.1rem) }
+  .portal .cert-title { gap: .2em; margin-block: 1.5em 1em }
+  .portal .cert-body { min-height: 0; gap: .7em }
+  .portal .cert-body h2 { font-size: 1.9em }
+  .portal .cert-issuer, .portal .cert-foot { flex-wrap: wrap; font-size: .9em }
+  .portal .cert-copy { flex-wrap: wrap; font-size: .74em }
+}
+@media screen and (max-width: 480px) {
+  .portal .cert-title img { display: none }
+  .portal .cert-brand span { font-size: .75em }
+  .portal .cert-brand .seal { width: 1.55em }
+  .portal .cert-issuer, .portal .cert-foot { display: grid; justify-items: start; gap: 1.25em }
+  .portal .cert-foot { gap: 0 }
 }
 #member-message:not(:empty) {
   padding: 1rem;
@@ -503,9 +577,9 @@
   }
 }
 @media print {
-  @page {
-    size: A4 landscape;
-    margin: 9mm;
+  @page credential {
+    size: A4 portrait;
+    margin: 14mm 18mm 10mm;
   }
   body:has(.certificate) {
     display: block !important;
@@ -517,44 +591,24 @@
     display: none !important;
   }
   .portal:has(.certificate) {
+    page: credential;
     max-width: none;
     padding: 0;
   }
   .portal .certificate {
     margin: 0;
-    padding: 3mm;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    font-size: 15pt;
     print-color-adjust: exact;
     break-inside: avoid;
   }
-  .portal .cert-inner {
-    padding: 6mm;
-  }
-  .portal .certificate h1 {
-    font-size: 24pt;
-    margin: 3mm auto;
-  }
-  .portal .certificate img {
-    width: 34mm;
-    margin: 3mm auto;
-  }
-  .portal .certificate h2 {
-    font-size: 27pt;
-  }
-  .portal .certificate h3 {
-    font-size: 16pt;
-    margin: 2mm auto;
-  }
-  .portal .certificate p {
-    font-size: 11pt;
-  }
-  .portal .certificate .eyebrow,
-  .portal .cert-foot {
-    font-size: 9pt !important;
-  }
-  .portal .cert-foot {
-    margin-top: 5mm !important;
-    padding-top: 3mm;
-  }
+  .portal .cert-body { min-height: 22em }
+  .portal .certificate.compact .cert-body { font-size: 12.5pt; min-height: 25em }
+  .portal .certificate.dense .cert-body { font-size: 10.5pt; min-height: 30em; gap: .3em }
+  .portal .certificate.dense .cert-detail { font-size: 9.5pt }
+  .portal .cert-copy { font-size: 9pt }
 }
 .portal .attention {
   display: flex;
@@ -779,19 +833,6 @@
 .portal button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
-}
-.portal .cert-foot {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-}
-.portal .cert-foot a {
-  color: #142e51;
-}
-.portal .cert-foot img.qr {
-  width: 5.7rem;
-  margin: 0;
 }
 .portal .statement-tools,
 .portal .duty-filters {
@@ -1150,9 +1191,6 @@
   .portal .tabs {
     column-gap: 1.1rem;
   }
-  .portal .cert-foot {
-    flex-direction: column;
-  }
 }
 @media print {
   @page service {
@@ -1202,13 +1240,6 @@
   }
   .portal .entry .reference {
     font-size: 9pt;
-  }
-  .portal .cert-foot {
-    flex-direction: row;
-  }
-  .portal .cert-foot img.qr {
-    width: 21mm;
-    margin: 0;
   }
 }
 /* Sign-in and search share the public site's typography and spacing. */

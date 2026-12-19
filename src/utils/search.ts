@@ -35,7 +35,7 @@ export function searchMetadata(url: URL, title: string, description: string, ima
   const graph: object[] = [];
   if (path === "/") {
     graph.push(
-      { ...publisher, alternateName: siteName, description, logo: root + "apple-touch-icon.png" },
+      { ...publisher, alternateName: siteName, description, logo: root + "images/identity/avatar.png" },
       { ...website, alternateName: network, publisher: { "@id": publisher["@id"] }, inLanguage: "en" },
     );
   } else {

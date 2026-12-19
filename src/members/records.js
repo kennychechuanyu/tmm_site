@@ -1,3 +1,10 @@
+import {
+  attestation,
+  certificateText,
+  issuer,
+  ownerDisclosure,
+  privateCheck,
+} from '../../members/certificate-text.mjs'
 import { ref } from 'lit-html/directives/ref.js'
 import { keyed } from 'lit-html/directives/keyed.js'
 import { directoryPhoto, watchPortraits } from './portraits.js'
@@ -981,7 +988,10 @@ export async function certificate(id, publicOnly, access, proof) {
     if (r?.visible) ({ qr } = await api('verify', { record: id }))
   }
   if (!r) throw Error('This certificate is unavailable.')
-  const purpose = r.role === 'attendance' ? 'Attendance' : participation(r.role) ? 'Participation' : 'Academic Service'
+  const copy = certificateText(r)
+  const sample = result?.local || app.state.local
+  const length = r.issued_name.length + r.affiliation.length + copy.title.length + copy.detail.length
+  const density = length > 480 ? ' dense' : length > 155 ? ' compact' : ''
   const programme =
     r.inaugural && !r.session_no
       ? eventUrl(r) +
@@ -1006,34 +1016,41 @@ export async function certificate(id, publicOnly, access, proof) {
       </p>`
     }
     ${access && html`<p class="aside">Shared for review until ${timestamp(access.expires)}. This certificate is not listed publicly.</p>`}
-    <article class="certificate">
-      <div class="cert-inner">
-        <p class="eyebrow">
-          ${result?.local || app.state.local ? 'Local sample · ' : ''}Theory, Model, Measurement Network
-        </p>
-        <h1>Certificate of ${purpose}</h1>
-        ${access ? html`<img class="seal" src=${access.image} alt=${roles[r.role]} />` : badge(r)}
-        <p>Presented to</p>
+    <article class=${'certificate' + density}>
+      <div class="cert-brand">
+        <img class="seal" src="/images/identity/mark.svg" alt="" width="42" height="42" />
+        <strong>TMM</strong><span>${issuer}</span>
+        ${sample && html`<b>Sample</b>`}
+      </div>
+      <div class="cert-title">
+        <h1>Certificate of <strong>${copy.purpose}</strong></h1>
+        <img src="/images/identity/engraving.svg" alt="" width="140" height="140" />
+      </div>
+      <div class="cert-body">
+        <p>${attestation}</p>
         <h2>${r.issued_name}</h2>
-        <p>${r.affiliation}</p>
-        <h3>${roles[r.role]} · ${r.inaugural ? 'TMM Inaugural Event' : 'TMM'} ${year(r)}</h3>
-        <p>${r.title} · ${date(r.starts)}</p>
-        <p>${r.detail}</p>
-        ${approvalNote(r)}
-        <div class="cert-foot">
-          ${qr && html`<img class="qr" src=${qr} alt="Scan to verify this record at TMM" />`}
-          <div>
-            Issued ${date(r.issued_at)} ·
-            ${r.visible ? 'Public verification' : access ? 'Limited review' : 'Private record'}
-            ${
-              r.visible
-                ? html`<br />Certificate ID · ${r.id}<br /><a href=${url(r)}
-                      >Verify at ${location.host}/verify/</a
-                    >`
-                : html`<br />Ask the recipient for a temporary review link.`
-            }
-          </div>
+        ${r.affiliation && html`<p class="cert-affiliation">${r.affiliation}</p>`}
+        <p>${copy.verb}</p>
+        <p class="cert-event">${copy.title}${r.inaugural ? ',' : ''}</p>
+        <p>${copy.when}</p>
+        ${copy.detail && html`<p class="cert-detail">${copy.detail}</p>`}
+      </div>
+      <div class="cert-issuer">
+        <div><b>Issued by</b><strong>${issuer}</strong><span>contact@tmmpsych.org</span>
+          ${r.self_approved && html`<strong class="cert-owner">${ownerDisclosure}</strong>`}
         </div>
+        <div><b>Date of issue</b>${copy.issued}</div>
+      </div>
+      <div class="cert-foot">
+        ${qr && r.visible
+          ? html`<div><b>Public verification</b>Certificate ID · ${r.id}
+              <a href=${url(r)}>Check the original PDF at ${location.host}/verify/</a></div>
+              <img class="qr" src=${qr} alt="Scan to verify this record at TMM" />`
+          : html`<div><b>Private verification</b>${privateCheck}</div>`}
+      </div>
+      <div class="cert-copy">
+        <span>${sample ? 'Local sample · Not a credential' : 'Copy · Verify the original PDF'}</span>
+        <span>${location.host}</span>
       </div>
     </article>`
 }
