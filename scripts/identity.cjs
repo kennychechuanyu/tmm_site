@@ -3,7 +3,7 @@ const { mkdir, writeFile } = require('node:fs/promises')
 const ot = require('opentype.js')
 const sharp = require('sharp')
 const { wordmark, width } = require('../members/art/wordmark.cjs')
-const { symbol, navy, ochre } = require('../members/art/identity.cjs')
+const { symbol, navy, ochre, designs, centreY, offset } = require('../members/art/identity.cjs')
 
 const folder = 'public/images/identity'
 const svg = (width, height, body) =>
@@ -12,7 +12,22 @@ const mark = (style, ink, accent) =>
   svg(42, 42, `<g transform="translate(21 21)">${symbol(style, ink, accent)}</g>`)
 const png = (source, size) => sharp(Buffer.from(source), { density: 288 }).resize(size).png().toBuffer()
 
-// ICO directory entries point at independent PNGs, with heavier strokes on the two smallest grids.
+// Browsers may keep a rasterized icon after the tab background changes.
+const tabIcon = (variant) =>
+  svg(42, 42, `<rect width="42" height="42" rx="11" fill="white"/><g transform="translate(21 21)">${symbol(variant)}</g>`)
+
+// Safari pinned tabs use a single black silhouette on a transparent 16-unit square.
+function pinnedTab() {
+  const { strokes, radius } = designs.small
+  const centre = `scale(${16 / 42}) translate(21 ${21 + centreY})`
+  const paths = strokes.map(
+    ({ angle, path, weight }) =>
+      `<path d="${path}" transform="${centre} rotate(${angle}) translate(0 ${offset})" fill="none" stroke="#000" stroke-linecap="round" stroke-width="${weight}"/>`,
+  )
+  return svg(16, 16, paths.join('') + `<circle transform="${centre}" r="${radius}" fill="#000"/>`)
+}
+
+// Use the same raster for a tab's explicit PNG link and its legacy ICO fallback.
 async function icons() {
   const sizes = [16, 32, 48]
   const header = Buffer.alloc(6 + sizes.length * 16)
@@ -21,7 +36,8 @@ async function icons() {
   const files = [header]
   let offset = header.length
   for (const [i, size] of sizes.entries()) {
-    const file = await png(mark(size < 48 ? 'small' : 'standard'), size)
+    const file = await png(tabIcon(size < 48 ? 'small' : 'standard'), size)
+    await writeFile(`public/icons/tmm-rings-${size}.png`, file)
     const start = 6 + i * 16
     header[start] = header[start + 1] = size
     header.writeUInt16LE(1, start + 4)
@@ -87,11 +103,11 @@ function card(title, caption) {
 
 async function generate() {
   await mkdir(folder, { recursive: true })
-  const favicon = mark('small').replace(
-    '<g transform=',
-    `<style>@media(prefers-color-scheme:dark){g[stroke]{stroke:#f2f6ff}circle{fill:#e9b873}}</style><g transform=`,
-  )
-  // Only the browser tab adapts to dark chrome. All page and certificate artwork stays on white.
+  await mkdir('public/icons', { recursive: true })
+  const favicon = tabIcon('small')
+  await writeFile('public/icons/tmm-rings-96.png', await png(tabIcon('standard'), 96))
+  await writeFile('public/icons/tmm-rings.svg', favicon)
+  await writeFile('public/icons/tmm-rings-mask.svg', pinnedTab())
   await writeFile('public/favicon.svg', favicon)
   await writeFile('public/favicon.ico', await icons())
   await writeFile(folder + '/mark.svg', mark('standard'))
@@ -103,7 +119,9 @@ async function generate() {
     `<rect width="56" height="56" fill="white"/><g transform="translate(28 28)">${symbol()}</g>`,
   )
   await writeFile(folder + '/avatar.png', await png(avatar, 1024))
-  await writeFile('public/apple-touch-icon.png', await png(avatar, 180))
+  const touch = await png(avatar, 180)
+  await writeFile('public/icons/tmm-rings-touch.png', touch)
+  await writeFile('public/apple-touch-icon.png', touch)
   for (const [key, args] of Object.entries(cards)) {
     await writeFile('public/images/share/' + key + '.png', await png(card(...args), 1200))
   }
