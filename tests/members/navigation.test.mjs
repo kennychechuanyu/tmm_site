@@ -125,7 +125,7 @@ test('Visitors can find people and return to an activity after joining on mobile
   assert.deepEqual(await page.locator('.hero-title span').allTextContents(), [
     'Theory,',
     'Model,',
-    'Measurement.',
+    'Measurement',
   ])
   assert.deepEqual(await page.locator('main h2').allTextContents(), [
     'Calls for organizers',
