@@ -105,19 +105,50 @@ async function accountList(c) {
   return match || (await lookup(c, c.user.email))
 }
 
-const message = { subject: required(140).regex(/^[^\r\n]+$/), body: required(6000) }
+const message = {
+  audience: z.enum(['selected', 'members', 'only', 'all']),
+  selected: z
+    .array(id)
+    .max(5000)
+    .refine((ids) => new Set(ids).size === ids.length)
+    .default([]),
+  subject: required(140).regex(/^[^\r\n]+$/),
+  body: required(6000),
+}
 function owner(c) {
   requireVerifiedSession(c)
   check(c.ownerReady, 'Only the network owner can schedule announcements. Sign in again if needed.')
 }
+const addresses = `SELECT a.id,a.email,a.revision,a.mode,p.name,p.status,p.institution
+ FROM (${recipients}) a LEFT JOIN person p ON p.id=a.person`
+
 async function audience(c, d, key) {
-  const rows = await c.all(`SELECT id,revision,mode FROM (${recipients}) a ORDER BY id`)
-  const each = rows.filter((r) => r.mode === 'each').length
+  const individual = d.audience === 'selected'
+  check(individual ? d.selected.length > 0 : !d.selected.length, 'Choose recipients before previewing.', 400)
+  const rows = await c.all(
+    `${addresses}
+    WHERE CASE $1::text
+      WHEN 'selected' THEN a.id=ANY($2::uuid[])
+      WHEN 'members' THEN p.status='member'
+      WHEN 'only' THEN a.person IS NULL
+      WHEN 'all' THEN true ELSE false END
+    ORDER BY a.id`,
+    d.audience,
+    d.selected,
+  )
+  check(
+    rows.length > 0 && (!individual || rows.length === d.selected.length),
+    'Some recipients are no longer available. Refresh and check your selection.',
+    409,
+  )
   return {
     key,
-    each,
-    digest: rows.length - each,
-    signature: digest(c.secret, 'bulletin', JSON.stringify([c.session.id, key, d.subject, d.body, rows])),
+    rows,
+    signature: digest(
+      c.secret,
+      'bulletin',
+      JSON.stringify([c.session.id, key, d.subject, d.body, d.audience, rows]),
+    ),
   }
 }
 export const mailingActions = {
@@ -193,8 +224,7 @@ export const mailingActions = {
   }),
   mailingAdmin: action({}, async (c) => {
     requireStaff(c)
-    const subscribers = await c.all(`SELECT a.id,a.email,a.revision,p.name
-      FROM (${recipients}) a LEFT JOIN person p ON p.id=a.person ORDER BY a.email`)
+    const subscribers = await c.all(`${addresses} ORDER BY p.name NULLS LAST,a.email`)
     const summary = await c.one(`SELECT count(*)::int AS members,count(u.id)::int AS linked FROM person p
       LEFT JOIN "user" u ON u.id=p.account AND u."emailVerified" WHERE p.status='member'`)
     const history = await c.all(`SELECT b.id,b.subject,b.body,b.created_at,b.cancelled_at,
@@ -218,25 +248,25 @@ export const mailingActions = {
   }),
   previewBulletin: action(message, async (c, d) => {
     owner(c)
-    return audience(c, d, randomUUID())
+    const { key, signature, rows } = await audience(c, d, randomUUID())
+    return { key, signature, recipients: rows.map(({ name, email }) => ({ name, email })) }
   }),
   queueBulletin: action({ ...message, key: id, signature, agree: z.literal(true) }, async (c, d) => {
     owner(c)
     await c.one('SELECT pg_advisory_xact_lock(930058)')
     await c.one('LOCK TABLE subscriber IN SHARE MODE')
     const preview = await audience(c, d, d.key)
-    check(
-      preview.signature === d.signature && preview.each + preview.digest > 0,
-      'The audience or message changed. Preview again.',
-      409,
-    )
+    check(preview.signature === d.signature, 'The audience or message changed. Preview again.', 409)
     check(
       !(await c.one(
-        "SELECT 1 FROM bulletin WHERE subject=$1 AND body=$2 AND cancelled_at IS NULL AND created_at>now()-interval '24 hours'",
+        `SELECT 1 FROM bulletin b JOIN bulletin_delivery x ON x.bulletin=b.id
+          WHERE b.subject=$1 AND b.body=$2 AND b.created_at>now()-interval '24 hours'
+          AND x.subscriber=ANY($3::uuid[]) AND x.status<>'skipped'`,
         d.subject,
         d.body,
+        preview.rows.map((r) => r.id),
       )),
-      'Already scheduled.',
+      'Already scheduled for at least one of these recipients.',
       409,
     )
     check(
@@ -251,8 +281,10 @@ export const mailingActions = {
       409,
     )
     await c.one(
-      `INSERT INTO bulletin_delivery(bulletin,subscriber,revision) SELECT $1,id,revision FROM (${recipients}) a`,
+      `INSERT INTO bulletin_delivery(bulletin,subscriber,revision)
+        SELECT $1,id,revision FROM jsonb_to_recordset($2::jsonb) AS chosen(id uuid,revision uuid)`,
       d.key,
+      JSON.stringify(preview.rows.map(({ id, revision }) => ({ id, revision }))),
     )
     await c.audit('bulletin.queued', d.key)
     return { note: 'Scheduled for the next daily mailing run.' }

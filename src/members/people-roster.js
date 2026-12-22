@@ -1,4 +1,4 @@
-import { html, date, text, fold, act } from './ui.js'
+import { html, date, text, fold, act, app } from './ui.js'
 import roles from '../../members/roles.json'
 
 const groups = {
@@ -37,6 +37,7 @@ function record(p) {
     sub &&
     html`<p>
       ${!only && html`Announcements · ${sub.email} · `}
+      ${app.state.owner && html`<a href=${'#subscribers/' + sub.id}>Write email</a> · `}
       ${act('Unsubscribe', 'removeSubscriber', { subscriber: sub.id, revision: sub.revision }, 'link', 'Stop TMM announcements for ' + sub.email + '?')}
     </p>`
   const member = p.status === 'member'

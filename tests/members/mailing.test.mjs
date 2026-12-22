@@ -21,7 +21,7 @@ async function setup(t) {
   return { c, owner, visitor: client(c) }
 }
 async function preview(owner, subject) {
-  const message = { subject, body: 'Network announcements' }
+  const message = { audience: 'all', subject, body: 'Network announcements' }
   const { key, signature } = await owner('previewBulletin', message)
   return { ...message, key, signature, agree: true }
 }
@@ -129,6 +129,7 @@ test('Mobile mailing links, owner preview and searchable membership records', as
   await field('password').fill(password)
   await click('Sign in')
   await frame.getByText('New announcement', { exact: true }).click()
+  await frame.locator('.recipient-options input').first().check()
   await field('subject').fill('Next event')
   await field('body').fill('A private preview')
   await click('Preview announcement')
@@ -147,6 +148,23 @@ test('Mobile mailing links, owner preview and searchable membership records', as
   await frame.locator('a[href="#access/only"][aria-current="page"]').waitFor()
   await frame.locator('.access-list').getByText('listonly@example.test').waitFor()
   assert.equal(await frame.locator('.access-list > li').count(), 1)
+  await frame.getByRole('link', { name: 'Write email' }).click()
+  const picker = frame.locator('.recipient-picker')
+  await picker.getByText('1 selected · 2 shown').waitFor()
+  assert.ok(await picker.getByRole('checkbox', { name: /listonly/ }).isChecked())
+  await picker.getByRole('searchbox').fill('Ann Example')
+  await picker.getByRole('checkbox', { name: /Ann Example/ }).check()
+  await picker.getByText('2 selected · 1 shown').waitFor()
+  await field('subject').fill('Private note')
+  await field('body').fill('For two subscribers')
+  await click('Preview announcement')
+  await frame.locator('#bulletin-preview').getByText('2 recipients').waitFor()
+  await field('audience').selectOption('members')
+  assert.equal(await frame.locator('#bulletin-preview li').count(), 0)
+  await click('Preview announcement')
+  await frame.locator('#bulletin-preview').getByText('1 recipient').waitFor()
+  assert.equal(await frame.locator('#bulletin-preview li').count(), 1)
+  await open('access/only')
   await frame.getByRole('link', { name: 'All subscribers (2)' }).click()
   await frame.locator('.access-list').getByText('Ann Example').waitFor()
   assert.equal(await frame.locator('.access-list > li').count(), 2)
@@ -189,7 +207,7 @@ test('Imported preferences keep all 51 addresses separate from membership and pr
   const { people } = await owner('peopleAccess')
   assert.ok(people.every((p) => !('email' in p) && !('account' in p)))
   assert.ok(people.find((p) => p.name === 'Jennifer Trueblood').records.some((r) => r.role === 'panelist'))
-  await reviewer('previewBulletin', { subject: 'Test', body: 'Test' }, 403)
+  await reviewer('previewBulletin', { audience: 'all', subject: 'Test', body: 'Test' }, 403)
   const data = await owner('mailingAdmin')
   assert.equal(data.subscribers.length, 49)
   assert.deepEqual(data.budget, { cap: 300, used: 0, available: 210 })
@@ -245,7 +263,8 @@ test('A full 210-address run leaves 90 essential sends and resumes the remainder
   await owner('queueBulletin', await preview(owner, 'Growing network'))
   const recipients = []
   const job = {
-    ...c, pool: c.runtime,
+    ...c,
+    pool: c.runtime,
     mail: async (to, subject, body, optional) => {
       await reserveDelivery(c.runtime, 300, optional)
       recipients.push(to)
@@ -264,4 +283,48 @@ test('A full 210-address run leaves 90 essential sends and resumes the remainder
   assert.equal(recipients.length, 211)
   assert.equal(new Set(recipients).size, 211)
   assert.equal((await owner('mailingAdmin')).history[0].queued, 0)
+})
+
+test('A targeted announcement never expands to the whole list and checks membership and opt-outs', async (t) => {
+  const { c, owner } = await setup(t)
+  await owner('saveList', { mode: 'on', revision: null })
+  await c.pool.query(`INSERT INTO subscriber(email,mode,source) VALUES
+    ('one@example.test','each','groups'),('two@example.test','each','groups'),('silent@example.test','off','groups')`)
+  const { subscribers } = await owner('mailingAdmin')
+  const ids = subscribers.filter((r) => !r.name).map((r) => r.id)
+  const base = { subject: 'Invitation to discuss', body: 'A note for you.', audience: 'selected' }
+  await owner('previewBulletin', base, 400)
+  await owner('previewBulletin', { ...base, selected: [ids[0], ids[0]] }, 400)
+  const silent = (await c.pool.query("SELECT id FROM subscriber WHERE mode='off'")).rows[0]
+  await owner('previewBulletin', { ...base, selected: [silent.id] }, 409)
+  for (const [audience, n] of [
+    ['members', 1],
+    ['only', 2],
+    ['all', 3],
+  ]) {
+    assert.equal((await owner('previewBulletin', { ...base, audience })).recipients.length, n)
+  }
+  const task = async (selected) => {
+    const params = { ...base, selected }
+    const { recipients, key, signature } = await owner('previewBulletin', params)
+    assert.equal(recipients.length, selected.length)
+    return { ...params, key, signature, agree: true }
+  }
+  const both = await task(ids)
+  const first = await task([ids[0]])
+  await owner('queueBulletin', { ...first, audience: 'all', selected: [] }, 409)
+  await owner('queueBulletin', { ...first, selected: [ids[1]] }, 409)
+  await owner('queueBulletin', first)
+  await owner('queueBulletin', both, 409)
+  const other = await task([ids[1]])
+  const { id: subscriber, revision } = subscribers.find((r) => r.id === ids[1])
+  await owner('removeSubscriber', { subscriber, revision })
+  await owner('queueBulletin', other, 409)
+  c.inbox.length = 0
+  await deliverBulletins({ ...c, pool: c.runtime })
+  assert.deepEqual(
+    c.inbox.map((m) => m.to),
+    ['one@example.test'],
+  )
+  assert.ok(!c.inbox[0].text.includes('two@example.test'))
 })

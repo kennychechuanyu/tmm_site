@@ -5,6 +5,7 @@ import {
   act,
   btn,
   form,
+  select,
   area,
   text,
   email,
@@ -81,17 +82,79 @@ export async function mailing(path) {
     </p>`
 }
 
-function compose() {
+function compose(rows, initial) {
+  const count = rows.filter((r) => r.status === 'member').length
+  const only = rows.filter((r) => !r.status).length
+  const picked = new Set(rows.filter((r) => r.id === initial).map((r) => r.id))
+  let revision = 0
+  function sync(event) {
+    const source = event.currentTarget
+    const list = source.querySelector('.recipient-picker')
+    list.hidden = source.querySelector('[name=audience]').value !== 'selected'
+    const query = list.querySelector('input[type=search]').value.toLowerCase().trim()
+    let shown = 0
+    list.querySelectorAll('label.agree').forEach((label) => {
+      label.hidden = !label.textContent.toLowerCase().includes(query)
+      if (!label.hidden) shown++
+    })
+    list.querySelector('output').textContent = picked.size + ' selected · ' + shown + ' shown'
+    if (event.target.type !== 'search') {
+      revision++
+      render(null, document.getElementById('bulletin-preview'))
+    }
+  }
+  const chooser = html`<div @input=${sync}>
+    ${select(
+      'audience',
+      'Send to',
+      {
+        selected: 'Choose one or more people',
+        members: 'Subscribed members (' + count + ')',
+        only: 'Mailing list only (' + only + ')',
+        all: 'All subscribers (' + rows.length + ')',
+      },
+      'selected',
+    )}
+    <div class="recipient-picker">
+      ${initial && !picked.size && html`<p>This recipient is no longer available. No one is selected.</p>`}
+      <label
+        >Find a recipient<input type="search" autocomplete="off" placeholder="Name, email or institution"
+      /></label>
+      <output aria-live="polite">${picked.size} selected · ${rows.length} shown</output>
+      <div class="recipient-options">
+        ${rows.map(
+          (r) =>
+            html`<label class="agree"
+              ><input
+                type="checkbox"
+                .checked=${picked.has(r.id)}
+                @input=${(e) => (e.target.checked ? picked.add(r.id) : picked.delete(r.id))}
+              />
+              <span
+                >${r.name && html`<strong>${r.name}</strong> · `}${r.email}
+                ${r.institution && html`<br /><small>${r.institution}</small>`}</span
+              ></label
+            >`,
+        )}
+      </div>
+      <p>Selections stay checked when you search again. Each recipient gets a separate email.</p>
+    </div>
+  </div>`
+
   return form(
     'Preview announcement',
-    html`${text('subject', 'Subject', '', { max: 140 })} ${area('body', 'Message (plain text)', '', 6000)}
+    html`${chooser}${text('subject', 'Subject', '', { max: 140 })}
+      ${area('body', 'Message (plain text)', '', 6000)}
       <p>
         Each email includes an unsubscribe link. Announcements run daily at 06:20 UTC, subject to the
         available email allowance.
       </p>`,
     async (d) => {
-      const preview = await api('previewBulletin', d)
-      const { key, signature, each, digest } = preview
+      const current = revision
+      if (d.audience === 'selected' && !picked.size) throw Error('Choose at least one recipient.')
+      d.selected = d.audience === 'selected' ? [...picked] : []
+      const { key, signature, recipients } = await api('previewBulletin', d)
+      if (current !== revision) return
       const target = document.getElementById('bulletin-preview')
       const source = document.getElementById('bulletin-source')
       if (
@@ -104,7 +167,10 @@ function compose() {
         html`<section class="panel" style="overflow-wrap:anywhere">
           <h3>${d.subject}</h3>
           <p style="white-space:pre-wrap">${d.body}</p>
-          <p>${each + digest} recipients</p>
+          <p><strong>${recipients.length} ${recipients.length === 1 ? 'recipient' : 'recipients'}</strong></p>
+          <ul class="recipient-options">
+            ${recipients.map((r) => html`<li>${r.name && html`${r.name} · `}${r.email}</li>`)}
+          </ul>
           ${form('Schedule announcement', agree('I have checked the message above and approve sending it to these subscribers.'), (v) => change('queueBulletin', { ...d, ...v, key, signature }))}
         </section>`,
         target,
@@ -114,7 +180,7 @@ function compose() {
   )
 }
 
-export async function subscribers() {
+export async function subscribers(initial) {
   const data = await api('mailingAdmin')
   const { subscribers: rows, history, canSend, budget } = data
   return html`${heading('Mailing list', rows.length + ' subscribers receive TMM announcements.', 'Coordination')}
@@ -134,14 +200,16 @@ export async function subscribers() {
         'New announcement',
         html`<div
             id="bulletin-source"
-            @input=${() => {
+            @input=${(e) => {
+              if (e.target.type === 'search') return
               const el = document.getElementById('bulletin-preview')
               if (el) render(null, el)
             }}
           >
-            ${compose()}
+            ${compose(rows, initial)}
           </div>
           <div id="bulletin-preview"></div>`,
+        !!initial,
       )
     }
     ${
