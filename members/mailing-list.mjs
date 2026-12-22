@@ -16,7 +16,7 @@ import {
 } from './core.mjs'
 import { certificateOrigin } from './domains.mjs'
 
-const modes = z.enum(['each', 'digest', 'off'])
+const modes = z.enum(['on', 'each', 'digest', 'off'])
 const code = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
 const signature = z.string().regex(/^[a-f0-9]{64}$/)
 const link = (c) => certificateOrigin(c.origin) + '/my-tmm/#mailing/'
@@ -27,7 +27,8 @@ const lookup = (c, email) => c.one('SELECT id,mode,revision FROM subscriber WHER
 async function update(c, email, mode, revision, source) {
   const row = await lookup(c, email)
   changed(row?.revision ?? null, revision)
-  if (mode === row?.mode || (!row && mode === 'off')) {
+  if (mode === 'on') mode = row?.mode === 'digest' ? 'digest' : 'each'
+  if (mode === row?.mode && mode !== 'off') {
     await c.one('DELETE FROM list_confirmation WHERE email=$1', email)
     return { note: 'No change needed.' }
   }
@@ -60,13 +61,56 @@ async function update(c, email, mode, revision, source) {
     note: mode === 'off' ? 'Unsubscribed from TMM announcements.' : 'Your mailing list preference is saved.',
   }
 }
+// A later preference, especially an opt-out, always takes precedence over an application.
+export async function subscribeOnApproval(c, email, person, revision) {
+  const item =
+    revision === null
+      ? await c.one(
+          `INSERT INTO subscriber(email,mode,source) VALUES($1,'each','account')
+        ON CONFLICT DO NOTHING RETURNING id`,
+          email,
+        )
+      : await c.one(
+          `UPDATE subscriber SET mode='each',source='account',revision=gen_random_uuid(),changed_at=now()
+        WHERE email=$1 AND revision=$2 AND mode='off' RETURNING id`,
+          email,
+          revision,
+        )
+  if (!item) return
+  await c.one('DELETE FROM list_confirmation WHERE email=$1', email)
+  await c.one(
+    "INSERT INTO audit(actor,action,target) VALUES($1,'list.application.optin',$2)",
+    person,
+    item.id,
+  )
+}
+
+// The same audience drives the directory, preview, schedule and final delivery.
+// Prefer the original subscription for a mapped member who signs in at another address.
+export const recipients = `
+ SELECT DISTINCT ON (coalesce(m.person,p.id,s.id)) s.id,s.email,s.mode,s.revision,
+   coalesce(m.person,p.id) AS person
+ FROM subscriber s
+ LEFT JOIN member_delivery d ON d.subscriber=s.id
+ LEFT JOIN membership m ON m.id=d.term AND m.ended IS NULL
+ LEFT JOIN "user" u ON u.email=s.email AND u."emailVerified"
+ LEFT JOIN person p ON p.account=u.id
+ WHERE s.mode<>'off'
+ ORDER BY coalesce(m.person,p.id,s.id),m.person NULLS LAST,s.id`
+
+async function accountList(c) {
+  const match =
+    c.me && (await c.one(`SELECT id,email,mode,revision FROM (${recipients}) a WHERE person=$1`, c.me.id))
+  return match || (await lookup(c, c.user.email))
+}
+
 const message = { subject: required(140).regex(/^[^\r\n]+$/), body: required(6000) }
 function owner(c) {
   requireVerifiedSession(c)
   check(c.ownerReady, 'Only the network owner can schedule announcements. Sign in again if needed.')
 }
 async function audience(c, d, key) {
-  const rows = await c.all("SELECT id,revision,mode FROM subscriber WHERE mode<>'off' ORDER BY id")
+  const rows = await c.all(`SELECT id,revision,mode FROM (${recipients}) a ORDER BY id`)
   const each = rows.filter((r) => r.mode === 'each').length
   return {
     key,
@@ -78,11 +122,23 @@ async function audience(c, d, key) {
 export const mailingActions = {
   listPreference: action({}, async (c) => {
     requireVerifiedSession(c)
-    const row = await lookup(c, c.user.email)
-    return { mode: row?.mode ?? 'off', revision: row?.revision ?? null }
+    const row = await accountList(c)
+    return {
+      alternate: !!row?.email && row.email !== c.user.email,
+      mode: row?.mode ?? 'off',
+      revision: row?.revision ?? null,
+    }
   }),
   saveList: action({ mode: modes, revision: id.nullable() }, async (c, d) => {
     requireVerifiedSession(c)
+    const row = await accountList(c)
+    if (row?.email && row.email !== c.user.email) {
+      check(d.mode === 'off', revisionError, 409)
+      const own = await lookup(c, c.user.email)
+      const result = await update(c, row.email, d.mode, d.revision, 'account')
+      if (own && own.mode !== 'off') await update(c, c.user.email, 'off', own.revision, 'account')
+      return result
+    }
     return update(c, c.user.email, d.mode, d.revision, 'account')
   }),
   sendListLink: action({ email: address }, async (c, d) => {
@@ -136,10 +192,8 @@ export const mailingActions = {
   }),
   mailingAdmin: action({}, async (c) => {
     requireStaff(c)
-    const subscribers = await c.all(`SELECT s.id,s.email,s.mode,s.source,s.revision,s.changed_at,p.name
-      FROM subscriber s LEFT JOIN "user" u ON u.email=s.email AND u."emailVerified"
-      LEFT JOIN person p ON p.account=u.id AND p.status='member'
-      WHERE s.mode<>'off' ORDER BY s.email`)
+    const subscribers = await c.all(`SELECT a.id,a.email,a.revision,p.name
+      FROM (${recipients}) a LEFT JOIN person p ON p.id=a.person ORDER BY a.email`)
     const summary = await c.one(`SELECT count(*)::int AS members,count(u.id)::int AS linked FROM person p
       LEFT JOIN "user" u ON u.id=p.account AND u."emailVerified" WHERE p.status='member'`)
     const history = await c.all(`SELECT b.id,b.subject,b.body,b.created_at,b.cancelled_at,
@@ -148,7 +202,12 @@ export const mailingActions = {
       count(*) FILTER(WHERE d.status='skipped')::int AS skipped,
       count(*) FILTER(WHERE d.status IN ('sending','uncertain'))::int AS uncertain
       FROM bulletin b LEFT JOIN bulletin_delivery d ON d.bulletin=b.id GROUP BY b.id ORDER BY b.created_at DESC LIMIT 25`)
-    return { subscribers, ...summary, history, canSend: c.ownerReady }
+    const { used } = await c.one(
+      "SELECT count(*)::int AS used FROM delivery WHERE attempted_at>now()-interval '24 hours'",
+    )
+    const cap = c.mailLimit ?? 120
+    const available = Math.max(0, Math.floor(cap * 0.7) - used)
+    return { subscribers, ...summary, history, canSend: c.ownerReady, budget: { cap, used, available } }
   }),
   removeSubscriber: action({ subscriber: id, revision: id }, async (c, d) => {
     requireStaff(c)
@@ -191,7 +250,7 @@ export const mailingActions = {
       409,
     )
     await c.one(
-      `INSERT INTO bulletin_delivery(bulletin,subscriber,revision) SELECT $1,id,revision FROM subscriber WHERE mode<>'off'`,
+      `INSERT INTO bulletin_delivery(bulletin,subscriber,revision) SELECT $1,id,revision FROM (${recipients}) a`,
       d.key,
     )
     await c.audit('bulletin.queued', d.key)
@@ -218,7 +277,7 @@ export const mailingActions = {
 async function reserve(c, cutoff) {
   return transaction(c.pool, async ({ one, all }) => {
     const row = await one(
-      `SELECT s.* FROM subscriber s WHERE s.mode<>'off' AND EXISTS(
+      `SELECT s.* FROM subscriber s WHERE s.id IN (SELECT id FROM (${recipients}) a) AND EXISTS(
     SELECT 1 FROM bulletin_delivery d JOIN bulletin b ON b.id=d.bulletin
     WHERE d.subscriber=s.id AND s.revision=d.revision AND d.status='queued' AND b.cancelled_at IS NULL AND b.created_at<=$1)
     ORDER BY s.id LIMIT 1 FOR UPDATE OF s SKIP LOCKED`,
@@ -246,6 +305,8 @@ async function reserve(c, cutoff) {
 
 export async function deliverBulletins(c, deadline = Infinity) {
   await c.pool.query('DELETE FROM list_confirmation WHERE expires<=now()')
+  await c.pool.query(`UPDATE bulletin_delivery SET status='skipped' WHERE status='queued'
+    AND subscriber NOT IN (SELECT id FROM (${recipients}) a)`)
   const cutoff = (await c.pool.query('SELECT now()::text AS cutoff')).rows[0].cutoff
   let full = false
   async function worker() {
@@ -256,7 +317,7 @@ export async function deliverBulletins(c, deadline = Infinity) {
       const digestMode = row.mode === 'digest'
       const subject = digestMode ? 'TMM daily digest' : '[TMM] ' + items[0].subject
       const body = items.map((x) => (digestMode ? x.subject + '\n\n' : '') + x.body).join('\n\n——\n\n')
-      const footer = `\n\nTMM Network · ${certificateOrigin(c.origin)}/\nYou receive TMM announcements at this address.\nUnsubscribe: ${link(c)}stop/${row.id}/${stopKey(c, row)}\nChange delivery: ${link(c)}`
+      const footer = `\n\nTMM Network · ${certificateOrigin(c.origin)}/\nYou receive TMM announcements at this address.\nUnsubscribe: ${link(c)}stop/${row.id}/${stopKey(c, row)}\nManage subscription: ${link(c)}`
       let status = 'sent'
       try {
         await c.mail(row.email, subject, body + footer, true)

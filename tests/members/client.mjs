@@ -78,10 +78,16 @@ export async function applyInBrowser(c, page, frame) {
   await frame.locator('[name=institution]').first().fill('Independent')
   await frame.locator('[name=group]').first().fill('Research')
   await frame.locator('[name=interests]').first().fill('Psychology')
+  const announcements = frame.locator('[name=announcements]')
+  assert.equal(await announcements.isChecked(), false)
+  await announcements.check()
   await frame.getByRole('button', { name: 'Apply for membership' }).click()
   await frame.getByRole('heading', { name: 'Application under review' }).waitFor()
+  await frame.getByText(/asked to receive TMM announcements/).waitFor()
   const staff = await reviewer(c)
   const [{ ticket, revision }] = (await staff('membershipQueue')).applications
   await staff('reviewMembership', { ticket, revision, decision: 'approved' })
+  const { rows } = await c.pool.query("SELECT id FROM subscriber WHERE mode='each' AND source='account'")
+  assert.equal(rows.length, 1)
   await page.reload()
 }

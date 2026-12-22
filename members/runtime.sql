@@ -23,4 +23,5 @@ GRANT SELECT ON tmm.membership_reviewer TO tmm_web;
 GRANT SELECT, INSERT, UPDATE ON tmm.subscriber,tmm.bulletin_delivery TO tmm_web;
 GRANT SELECT, INSERT, UPDATE(cancelled_at) ON tmm.bulletin TO tmm_web;
 GRANT SELECT, INSERT, DELETE ON tmm.list_confirmation TO tmm_web;
+GRANT SELECT ON tmm.member_delivery TO tmm_web;
 COMMIT;

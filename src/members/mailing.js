@@ -5,7 +5,6 @@ import {
   act,
   btn,
   form,
-  select,
   area,
   text,
   email,
@@ -19,24 +18,14 @@ import {
   fold,
 } from './ui.js'
 
-const modes = { each: 'Each announcement', digest: 'Daily digest', off: 'Unsubscribed' }
-const intro =
-  'Occasional news about TMM events and discussions. A daily digest combines announcements on days with news.'
-function preferences(submit, handle, mode = '') {
-  return form(
-    submit,
-    select('mode', 'Delivery', mode ? modes : { '': 'Choose a preference', ...modes }, mode),
-    handle,
-  )
-}
-
+const intro = 'Get occasional emails about TMM events and discussions. Unsubscribe at any time.'
 export async function mailing(path) {
   const [step, first, second] = path
   const title = heading('TMM mailing list', intro)
   const request = form(
     'Email me a private link',
     html`${email('email', 'Email address')}
-      <p>Use this link to subscribe, change delivery or unsubscribe. No account is needed.</p>`,
+      <p>Use this link to subscribe or unsubscribe. No account is needed.</p>`,
     async (d) => {
       const result = await api('sendListLink', d)
       note(result.note)
@@ -53,7 +42,8 @@ export async function mailing(path) {
       <section class="panel">
         <h2>Confirm your preference</h2>
         <p>This applies to the address that received this link.</p>
-        ${preferences('Confirm preference', (d) => complete('confirmList', { ...d, code: first }))}
+        ${btn('Subscribe', () => complete('confirmList', { mode: 'on', code: first }), 'primary')}
+        ${btn('Unsubscribe', () => complete('confirmList', { mode: 'off', code: first }))}
       </section>
       <a href="#mailing">Request another link</a>`
   if (step === 'stop')
@@ -71,16 +61,22 @@ export async function mailing(path) {
         Already have an account? <a href="#settings">Sign in</a> and choose Manage mailing list in Settings.
       </p>
       <p><a href="#privacy">How TMM uses your email</a></p>`
-  const { mode, revision } = await api('listPreference')
+  const { mode, revision, alternate } = await api('listPreference')
+  const pending =
+    mode === 'off' && app.state.application?.announcements && !app.state.application?.addressChanged
   return html`${title}
     <section class="panel">
-      <h2 style="overflow-wrap:anywhere">${app.state.email}</h2>
-      <p>Current delivery · ${modes[mode]}</p>
-      ${preferences('Save preference', (d) => change('saveList', { ...d, revision }), mode)}
+      <h2 style="overflow-wrap:anywhere">${alternate ? 'Your existing subscription' : app.state.email}</h2>
+      ${alternate && html`<p>Announcements go to the address on your member record, which differs from your sign-in email.</p>`}
+      <p>
+        ${pending ? 'Your subscription will start when your membership is approved.' : mode === 'off' ? 'You are not subscribed.' : 'You are subscribed.'}
+      </p>
+      ${pending ? act('Cancel subscription request', 'saveList', { mode: 'off', revision }) : mode === 'off' ? act('Subscribe', 'saveList', { mode: 'on', revision }, 'primary') : act('Unsubscribe', 'saveList', { mode: 'off', revision })}
     </section>
     ${fold('Manage another address', request)}
     <p>
-      Preferences stay with this email address if you change your sign-in email or leave TMM.
+      Changing your sign-in email does not move your subscription. If you leave TMM, automatic member
+      subscriptions end and independent subscriptions continue.
       <a href="#settings">Back to Settings</a>
     </p>`
 }
@@ -108,7 +104,7 @@ function compose() {
         html`<section class="panel" style="overflow-wrap:anywhere">
           <h3>${d.subject}</h3>
           <p style="white-space:pre-wrap">${d.body}</p>
-          <p>${each + digest} recipients · ${each} individual · ${digest} digest</p>
+          <p>${each + digest} recipients</p>
           ${form('Schedule announcement', agree('I have checked the message above and approve sending it to these subscribers.'), (v) => change('queueBulletin', { ...d, ...v, key, signature }))}
         </section>`,
         target,
@@ -118,57 +114,19 @@ function compose() {
   )
 }
 
-function subscriberRoster(rows) {
-  const filters = {
-    all: 'All subscribers',
-    each: 'Each announcement',
-    digest: 'Daily digest',
-    matched: 'Matched members',
-    other: 'Other addresses',
-  }
-  function filter(event) {
-    const el = event.currentTarget
-    const query = el.querySelector('input').value.trim().toLowerCase()
-    const mode = el.querySelector('select').value
-    let count = 0
-    el.querySelectorAll('li').forEach((item, i) => {
-      const r = rows[i]
-      const matches =
-        mode === 'all' || mode === r.mode || (mode === 'matched' && !!r.name) || (mode === 'other' && !r.name)
-      item.hidden = !matches || ![r.name, r.email].some((s) => s?.toLowerCase().includes(query))
-      if (!item.hidden) count++
-    })
-    el.querySelector('output').textContent = count + (count === 1 ? ' result' : ' results')
-  }
-  return html`<section @input=${filter} @change=${filter} style="overflow-wrap:anywhere">
-    ${text('search', 'Search name or email', '', { optional: true, type: 'search' })}
-    ${select('filter', 'Show', filters, 'all')}
-    <output aria-live="polite">${rows.length} ${rows.length === 1 ? 'result' : 'results'}</output>
-    <ul style="max-height:28rem;overflow:auto;list-style:none;padding:0">
-      ${rows.map(
-        (r) =>
-          html`<li style="padding:0.75rem 0;border-bottom:1px solid #ddd">
-            <strong>${r.email}</strong><br />${r.name || 'No verified member match'} · ${modes[r.mode]}
-            <br />${act('Unsubscribe', 'removeSubscriber', { subscriber: r.id, revision: r.revision }, 'link', 'Stop TMM announcements for ' + r.email + '?')}
-          </li>`,
-      )}
-    </ul>
-  </section>`
-}
-
 export async function subscribers() {
   const data = await api('mailingAdmin')
-  const { subscribers: rows, members, linked, history, canSend } = data
-  const matched = rows.filter((r) => r.name).length
-  const each = rows.filter((r) => r.mode === 'each').length
-  return html`${heading('Mailing list', 'Subscribers choose their own delivery preferences. Membership does not add an address.', 'Coordination')}
-    <h2>${rows.length} subscribers</h2>
-    <p>${each} individual · ${rows.length - each} digest</p>
+  const { subscribers: rows, history, canSend, budget } = data
+  return html`${heading('Mailing list', rows.length + ' subscribers receive TMM announcements.', 'Coordination')}
     <p>
-      ${matched} of ${members} members matched (${members ? ((100 * matched) / members).toFixed(1) : 0}%). We
-      can check only the ${linked} verified member sign-in addresses. Members may use a different address.
+      <a href="#access/subscribed">All subscribers (${rows.length})</a> ·
+      <a href="#access/only">Mailing list only (${rows.filter((r) => !r.name).length})</a>
     </p>
-    <p><a href="#access">People & access →</a></p>
+    <p>
+      Mail allowance · ${budget.used} of ${budget.cap} used in the past 24 hours. Up to ${budget.available}
+      announcement emails available now.
+    </p>
+    ${rows.length > budget.available && html`<p>At the current allowance, a full mailing will take multiple daily runs. Remaining messages stay queued.</p>`}
     ${app.state.owner && !canSend && html`<p>Sign out and sign back in to schedule announcements.</p>`}
     ${
       canSend &&
@@ -201,10 +159,5 @@ export async function subscribers() {
               ${fold('View announcement', html`<p style="white-space:pre-wrap;overflow-wrap:anywhere">${r.body}</p>`)}
             </div>`,
         )}`
-    }
-    <h2>Manage subscribers</h2>
-    <p>
-      Unsubscribe only at the recipient’s request. To rejoin, they can confirm a new subscription themselves.
-    </p>
-    ${subscriberRoster(rows)}`
+    } `
 }

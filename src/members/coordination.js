@@ -289,7 +289,7 @@ export async function access(filter) {
   const data = await api('peopleAccess')
   const { people, claims } = data
   return html`${heading('People & access', 'Browse member and guest records, account connections and contributions.', 'Coordination')}
-    ${peopleRoster(people, filter)}
+    ${peopleRoster(people, data.subscriptions, filter)}
     <h2>Manage access</h2>
     <a class="workspace-link" href="#membership">Membership applications (${app.state.membershipCount}) →</a>
     <a class="workspace-link" href="#subscribers">Mailing list →</a>

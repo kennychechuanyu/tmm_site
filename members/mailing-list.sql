@@ -32,3 +32,11 @@ CREATE TABLE IF NOT EXISTS tmm.bulletin_delivery (
 );
 CREATE INDEX IF NOT EXISTS bulletin_queued ON tmm.bulletin_delivery(subscriber) WHERE status='queued';
 REVOKE ALL ON tmm.list_confirmation,tmm.bulletin,tmm.bulletin_delivery FROM PUBLIC;
+
+-- Match the existing roster without using display names as account identifiers.
+CREATE TABLE IF NOT EXISTS tmm.member_delivery (
+  term uuid PRIMARY KEY REFERENCES tmm.membership(id),
+  subscriber uuid UNIQUE NOT NULL REFERENCES tmm.subscriber(id),
+  inherited boolean NOT NULL
+);
+REVOKE ALL ON tmm.member_delivery FROM PUBLIC;

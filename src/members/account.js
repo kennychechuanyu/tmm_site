@@ -213,6 +213,7 @@ function joinForm(me) {
       ${a.answer && html`<p>Your reply · ${a.answer}</p>`}
       ${!a.addressChanged && (a.status==='clarification' ? form('Send reply',area('answer','Your reply','',1000),d=>change('replyMembership',{...ref,...d}))
         : html`<p>We’ll email you when a coordinator responds. Your profile won’t appear in People until approved.</p>`)}
+      ${a.announcements && !a.addressChanged && html`<p>You’ve asked to receive TMM announcements after approval. <a href="#mailing">Manage this preference</a></p>`}
       ${act('Withdraw application','withdrawMembership',ref,'link','Withdraw your application? You can apply again.')}
     </section>`
   }
@@ -227,7 +228,11 @@ function joinForm(me) {
         ${text('orcid','ORCID',me?.profile.orcid,{optional:true,hint:'0000-0000-0000-000X',max:19})}`)}
       <p>Once approved, these details will be public in <a href="/people/">People</a>. Your sign-in email and certificates stay private unless you share them.</p>
       ${me && html`<p>Your saved profile details, including any public contact email and photo, will also be public.</p>`}
-      ${agree(rules)}`,d=>change('join',me?{...d,name:me.name}:d))}`
+      ${app.state.subscribed
+        ? html`<p>You already receive TMM announcements. <a href="#mailing">Manage subscription</a></p>`
+        : html`<label class="agree"><input type="checkbox" name="announcements">
+          <span>Email me TMM announcements if my membership is approved (optional). I can unsubscribe at any time.</span></label>`}
+      ${agree(rules)}`,d=>change('join',{...d,name:me?.name??d.name,announcements:!!d.announcements}))}`
 }
 export async function connect() {
   if (app.state.me) {
@@ -286,7 +291,7 @@ export async function connect() {
     <p>Only here for a certificate? <a href="#attendance">Get an attendance certificate as a guest →</a></p>
     <div class="columns">
       ${findProfile(people)}
-      <section class="panel"><h2>New to the network?</h2><p>Membership is free. Joining does not subscribe you to emails.</p>${joinForm()}</section>
+      <section class="panel"><h2>New to the network?</h2><p>Membership is free. Announcement emails are optional.</p>${joinForm()}</section>
     </div>
     ${attendanceHelp()}`
 }
@@ -373,7 +378,7 @@ export function settings() {
         )}
         ${act('Sign out on all devices', 'logoutAll')}
         <h2>Membership and data</h2>
-        <p><a href="#mailing">Manage mailing list →</a> Choose individual announcements, a daily digest or unsubscribe. This is separate from membership and activity notifications.</p>
+        <p><a href="#mailing">Manage mailing list →</a> Subscribe or unsubscribe from TMM announcements. This is separate from membership and activity notifications.</p>
         ${
           ['member', 'guest'].includes(me?.status) &&
           html`<p>Optional email updates for registered events, changes to issued certificates and introductions are ${me.updates ? 'on' : 'off'}. New roles appear in My TMM without email. Verification codes, security notices and profile claim emails are separate.</p>
@@ -443,7 +448,7 @@ export function privacy() {
     ${local && html`<p class="aside">Local trial. Use a disposable address and password. Codes appear in the terminal. Anyone with access to that terminal can see local messages. A persistent pilot keeps data and backups on this computer.</p>`}
     <h2>Account and directory</h2>
     <p>To claim a public profile with another email, select it after signing in. The network owner checks your identity and verified address before connecting it. We email your verified sign-in address when your request is approved, declined or needs more information. Questions and replies stay in My TMM and are removed from the request when it closes. You can withdraw a pending claim at any time.</p>
-    <p>The <a href="#mailing">mailing list</a> stores the email address, delivery preference, source and time of the last change. The team can see active subscriptions. We retain opt-outs to prevent accidental resubscription. Changing or closing your account does not move or cancel a subscription. You can unsubscribe from any announcement.</p>
+    <p>The <a href="#mailing">mailing list</a> stores the email address, delivery preference, source and time of the last change. The team can see active subscriptions. We retain opt-outs to prevent accidental resubscription. Existing members were included by default. Leaving TMM ends that automatic subscription. Independent subscriptions stay with their email address. You can unsubscribe from any announcement.</p>
     <p>Signing in, joining TMM and subscribing to the mailing list are separate choices. We use your sign-in address to verify access, send account messages and handle requests. Your sign-in address stays out of the directory unless you add it as a contact address.</p>
     <p>A coordinator reviews your application, including your verified email and profile details. We email you when a decision or question is ready. Approval creates a public listing in People. Anyone can see your name, affiliation, photo and other profile details you provide. A My TMM account alone does not create a listing. Guests can collect attendance certificates without joining. Published event programs and news are separate.</p>
     <p>Selected works and your notes have the same audience as your profile. When you choose <strong>Import from DOI</strong>, TMM sends the DOI to Crossref to retrieve publication details. We don’t send your profile or email. You can also add a work manually.</p>

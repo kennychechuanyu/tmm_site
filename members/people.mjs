@@ -21,6 +21,7 @@ import { checkReviewRevision, reviewCounts, reviewable, workQueue } from './coor
 import { nextReminder } from './reminders.mjs'
 import { cancelUpcoming } from './activities.mjs'
 import { records } from './recognition.mjs'
+import { recipients } from './mailing-list.mjs'
 import { membershipActions, membershipState, submitMembership } from './membership.mjs'
 import { maxProfileLinks, openToOptions } from './profile-options.mjs'
 import { doiFrom, maxWorks, workKey, workLink } from './work-links.mjs'
@@ -189,6 +190,9 @@ async function withdraw(c, person, status) {
     person,
     status,
   )
+  await c.one(`UPDATE subscriber s SET mode='off',revision=gen_random_uuid(),changed_at=now()
+    FROM member_delivery d JOIN membership m ON m.id=d.term WHERE d.subscriber=s.id AND m.person=$1
+      AND m.ended IS NULL AND d.inherited AND s.source='coordinator' AND s.mode<>'off'`,person)
   await c.one('UPDATE membership SET ended=now() WHERE person=$1 AND ended IS NULL', person)
   await c.one('DELETE FROM notification WHERE person=$1', person)
   await c.one('UPDATE person SET updates=false WHERE id=$1', person)
@@ -349,7 +353,7 @@ export const peopleActions = {
     return { person, records: await records(c, person.id, true) }
   }),
   join: action(
-    { name, institution:required(180), group:required(160), interests:required(360),website:web.default(''),orcid:orcid.default(''),agree:z.literal(true),visibility:publicListing },
+    { name, institution:required(180), group:required(160), interests:required(360),website:web.default(''),orcid:orcid.default(''),announcements:z.boolean().default(false),agree:z.literal(true),visibility:publicListing },
     submitMembership,
   ),
   previewInvite: action({ code: inviteCode }, async (c, { code }) => {
@@ -660,14 +664,14 @@ export const peopleActions = {
   }),
   peopleAccess: action({}, async (c) => {
     requireStaff(c)
+    const subscriptions = await c.all(`SELECT id,email,person,revision FROM (${recipients}) a ORDER BY email`)
     return {
+      subscriptions,
       ...(await profileClaimQueue(c)),
       people: await c.all(
         `SELECT p.id,p.name,p.institution,p.status,p.account IS NOT NULL AS linked,p.visibility,
-          s.mode AS delivery, m.started AS since, coalesce(events.records,'[]'::jsonb) AS records
+          m.started AS since, coalesce(events.records,'[]'::jsonb) AS records
          FROM person p
-         LEFT JOIN "user" u ON u.id=p.account AND u."emailVerified" AND p.status='member'
-         LEFT JOIN subscriber s ON s.email=u.email
          LEFT JOIN membership m ON m.person=p.id AND m.ended IS NULL
          LEFT JOIN (
            SELECT r.person,jsonb_agg(jsonb_build_object(

@@ -121,8 +121,7 @@ test('Mobile mailing links, owner preview and searchable membership records', as
   await click('Email me a private link')
   await page.getByText(/Check your inbox or junk folder/).waitFor()
   await page.goto(c.inbox.at(-1).text.split('\n')[2])
-  await field('mode').selectOption('each')
-  await click('Confirm preference')
+  await click('Subscribe')
   await page.getByText('Your mailing list preference is saved.').waitFor()
   await open('subscribers')
   await field('password').waitFor()
@@ -140,7 +139,17 @@ test('Mobile mailing links, owner preview and searchable membership records', as
   await frame.locator('#bulletin-preview [name=agree]').check()
   await click('Schedule announcement')
   await frame.getByText('Cancel remaining deliveries').waitFor()
+  await c.pool.query(
+    "INSERT INTO subscriber(email,mode,source) VALUES('listonly@example.test','each','groups')",
+  )
   await open('access')
+  await frame.getByRole('link', { name: 'Mailing list only (1)' }).click()
+  await frame.locator('a[href="#access/only"][aria-current="page"]').waitFor()
+  await frame.locator('.access-list').getByText('listonly@example.test').waitFor()
+  assert.equal(await frame.locator('.access-list > li').count(), 1)
+  await frame.getByRole('link', { name: 'All subscribers (2)' }).click()
+  await frame.locator('.access-list').getByText('Ann Example').waitFor()
+  assert.equal(await frame.locator('.access-list > li').count(), 2)
   await frame.getByRole('link', { name: /^Guests \(\d+\)$/ }).click()
   const guests = frame.locator('.access-list')
   await guests.getByText('Jennifer Trueblood', { exact: true }).waitFor()
@@ -183,6 +192,7 @@ test('Imported preferences keep all 51 addresses separate from membership and pr
   await reviewer('previewBulletin', { subject: 'Test', body: 'Test' }, 403)
   const data = await owner('mailingAdmin')
   assert.equal(data.subscribers.length, 49)
+  assert.deepEqual(data.budget, { cap: 120, used: 0, available: 84 })
   assert.ok(
     !JSON.stringify(await visitor('directory', { publicOnly: true })).includes('recipient1@example.test'),
   )
@@ -195,4 +205,35 @@ test('Imported preferences keep all 51 addresses separate from membership and pr
   assert.equal(new Set(c.inbox.map((x) => x.to)).size, 49)
   assert.ok(!c.inbox.some((x) => x.to.match(/recipient5[01]@/)))
   assert.equal((await owner('mailingAdmin')).history[0].sent, 49)
+})
+
+test('An imported member appears once across alternate addresses and can stop announcements', async (t) => {
+  const { c, owner } = await setup(t)
+  const { me } = await owner('state')
+  const {
+    rows: [row],
+  } = await c.pool.query(
+    "INSERT INTO subscriber(email,mode,source) VALUES('original@example.test','digest','groups') RETURNING id",
+  )
+  await c.pool.query(
+    'INSERT INTO member_delivery(term,subscriber,inherited) SELECT id,$1,false FROM membership WHERE person=$2',
+    [row.id, me.id],
+  )
+  const pref = await owner('listPreference')
+  assert.equal(pref.alternate, true)
+  assert.equal(pref.mode, 'digest')
+  assert.equal((await owner('peopleAccess')).subscriptions[0].person, me.id)
+  await owner('saveList', { mode: 'off', revision: pref.revision })
+  assert.equal((await owner('mailingAdmin')).subscribers.length, 0)
+  await c.pool.query("UPDATE subscriber SET mode='digest'")
+  await c.pool.query("INSERT INTO subscriber(email,mode,source) VALUES($1,'each','account')", [email])
+  assert.equal((await owner('mailingAdmin')).subscribers.length, 1)
+  await owner('queueBulletin', await preview(owner, 'Merged'))
+  c.inbox.length = 0
+  await deliverBulletins({ ...c, pool: c.runtime })
+  assert.equal(c.inbox.length, 1)
+  assert.equal(c.inbox[0].to, 'original@example.test')
+  const current = await owner('listPreference')
+  await owner('saveList', { mode: 'off', revision: current.revision })
+  assert.equal((await owner('mailingAdmin')).subscribers.length, 0)
 })

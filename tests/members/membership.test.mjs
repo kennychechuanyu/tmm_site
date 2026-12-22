@@ -131,3 +131,24 @@ test('A membership-only reviewer can handle applications from the mobile workspa
   await frame.getByText('No open applications.').waitFor()
   assert.equal((await post('state')).me.status, 'member')
 })
+
+test('Announcement opt-in takes effect only at approval and respects later opt-outs', async (t) => {
+  const c = await serve({ dist: '.members-dist' })
+  t.after(() => c.stop())
+  const staff = await reviewer(c)
+  for (const [i, opt, decision, cancel, expected] of [
+    [1, true, 'approved', false, 'each'],
+    [2, false, 'approved', false, 'off'],
+    [3, true, 'declined', false, 'off'],
+    [4, true, 'approved', true, 'off'],
+  ]) {
+    const post = await account(c, 'mail' + i + '@example.test')
+    await post('join', { ...application, name: 'Applicant ' + i, announcements: opt })
+    assert.equal((await post('listPreference')).mode, 'off')
+    const [row] = (await staff('membershipQueue')).applications
+    assert.equal(row.announcements, undefined)
+    if (cancel) await post('saveList', { mode: 'off', revision: null })
+    await staff('reviewMembership', { ...ref(row), decision })
+    assert.equal((await post('listPreference')).mode, expected)
+  }
+})

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { action, check, digest, id, limit, missing, required, requireVerifiedSession } from './core.mjs'
 import { notifyApplicant } from './claim-mail.mjs'
 import { checkNoClaim } from './profile-claims.mjs'
+import { subscribeOnApproval } from './mailing-list.mjs'
 import { recipientKey } from './event-claims.mjs'
 
 const open = "kind='membership' AND resolved_at IS NULL"
@@ -39,8 +40,21 @@ export async function membershipState(c) {
     WHERE kind='membership' AND account=$1 ORDER BY created_at DESC LIMIT 1`,
     c.user.id,
   )
-  if (!row) return {}
-  return { application: { ticket: row.ticket, ...row.data, addressChanged: !!row.binding && row.binding !== stamp(c,c.user) } }
+  const preference = await c.one('SELECT mode,revision FROM subscriber WHERE email=$1', c.user.email)
+  const subscribed = ['each', 'digest'].includes(preference?.mode)
+  if (!row) return { subscribed }
+  if (row.data.announcements) {
+    row.data.announcements = !subscribed && row.data.announcementRevision === (preference?.revision ?? null)
+    delete row.data.announcementRevision
+  }
+  return {
+    subscribed,
+    application: {
+      ticket: row.ticket,
+      ...row.data,
+      addressChanged: !!row.binding && row.binding !== stamp(c, c.user),
+    },
+  }
 }
 
 async function eligible(c, user, person) {
@@ -57,7 +71,10 @@ async function eligible(c, user, person) {
     )
 }
 
-export async function submitMembership(c, { name, institution, group, interests, website, orcid }) {
+export async function submitMembership(
+  c,
+  { name, institution, group, interests, website, orcid, announcements },
+) {
   requireVerifiedSession(c)
   await eligible(c, c.user, c.me)
   check(!c.me || c.me.name === name, 'Use your existing profile name.', 409)
@@ -77,6 +94,13 @@ export async function submitMembership(c, { name, institution, group, interests,
     status: 'pending',
     revision: randomUUID(),
     stamp: stamp(c, c.user),
+  }
+  if (announcements) {
+    const preference = await c.one('SELECT mode,revision FROM subscriber WHERE email=$1', c.user.email)
+    if (!preference || preference.mode === 'off') {
+      data.announcements = true
+      data.announcementRevision = preference?.revision ?? null
+    }
   }
   const row = await c.one(
     `INSERT INTO request(account,person,kind,detail) VALUES($1,$2,'membership',$3) RETURNING id`,
@@ -130,7 +154,7 @@ export function membershipActions(duplicate) {
       requireVerifiedSession(c)
       check(await reviewer(c))
       const rows =
-        await c.all(`SELECT r.id AS ticket,r.person,r.created_at,u.email,r.detail::jsonb-'stamp'-'notice' AS data
+        await c.all(`SELECT r.id AS ticket,r.person,r.created_at,u.email,r.detail::jsonb-'stamp'-'notice'-'announcements'-'announcementRevision' AS data
         FROM request r JOIN "user" u ON u.id=r.account WHERE r.kind='membership' AND r.resolved_at IS NULL
         ORDER BY (r.detail::jsonb->>'status'='clarification'),r.created_at`)
       const people = rows.length ? await c.all('SELECT id,name FROM person') : []
@@ -210,6 +234,7 @@ export function membershipActions(duplicate) {
                 user.id,
               )
           await c.one('INSERT INTO membership(person) VALUES ($1)', member.id)
+          if (a.announcements) await subscribeOnApproval(c, user.email, member.id, a.announcementRevision)
           await c.audit('membership.started', member.id)
           await save(c, d.ticket, d.decision, null, member.id)
         } else await save(c, d.ticket, d.decision)

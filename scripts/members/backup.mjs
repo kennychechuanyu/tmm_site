@@ -14,6 +14,7 @@ const tables = [
   'staff',
   'membership_reviewer',
   'subscriber',
+  'member_delivery',
   'bulletin',
   'activity',
   'organizer',
@@ -129,7 +130,8 @@ export async function restoreBackup(config, path) {
   return transaction(config.pool, async (db) => {
     const columns = await schema(db)
     // Older backups have no owner grant. Both fields restore as NULL.
-    const beforeList = columns.filter((c) => !['subscriber','bulletin','list_confirmation','bulletin_delivery'].includes(c.table_name))
+    const beforeDelivery = columns.filter(c => c.table_name !== 'member_delivery')
+    const beforeList = beforeDelivery.filter((c) => !['subscriber','bulletin','list_confirmation','bulletin_delivery'].includes(c.table_name))
     const beforeMembershipReview = beforeList.filter((c) => c.table_name !== 'membership_reviewer')
     const beforeWorkspace = beforeMembershipReview.filter((c) => !['plan_session', 'member_notice'].includes(c.table_name))
     const beforeReview = beforeWorkspace.filter((c) => c.table_name !== 'request_review')
@@ -148,6 +150,7 @@ export async function restoreBackup(config, path) {
     if (
       ![
         columns,
+        beforeDelivery,
         beforeList,
         beforeMembershipReview,
         beforeWorkspace,
@@ -173,6 +176,7 @@ export async function restoreBackup(config, path) {
           'finance_receipt',
           'reminder',
           'subscriber',
+          'member_delivery',
           'bulletin',
           'membership_reviewer',
           'request_review',
