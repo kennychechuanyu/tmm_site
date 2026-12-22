@@ -658,15 +658,34 @@ export const peopleActions = {
     await c.one('DELETE FROM "user" WHERE id=$1', c.user.id)
     return { signedOut: true }
   }),
+  peopleAccess: action({}, async (c) => {
+    requireStaff(c)
+    return {
+      ...(await profileClaimQueue(c)),
+      people: await c.all(
+        `SELECT p.id,p.name,p.institution,p.status,p.account IS NOT NULL AS linked,p.visibility,
+          s.mode AS delivery, m.started AS since, coalesce(events.records,'[]'::jsonb) AS records
+         FROM person p
+         LEFT JOIN "user" u ON u.id=p.account AND u."emailVerified" AND p.status='member'
+         LEFT JOIN subscriber s ON s.email=u.email
+         LEFT JOIN membership m ON m.person=p.id AND m.ended IS NULL
+         LEFT JOIN (
+           SELECT r.person,jsonb_agg(jsonb_build_object(
+             'title',a.title,'starts',a.starts,'role',r.role,'state',r.state
+           ) ORDER BY a.starts DESC,r.role) AS records
+           FROM recognition r JOIN activity a ON a.id=r.activity GROUP BY r.person
+         ) events ON events.person=p.id
+         ORDER BY p.name,p.id`,
+      ),
+    }
+  }),
   queue: action({}, async (c) => {
     requireStaff(c)
     return {
       ...(await profileClaimQueue(c)),
       ...(await workQueue(c)),
       people: await c.all(
-        `SELECT p.id,p.name,p.institution,p.status,p.account IS NOT NULL AS linked,s.mode AS delivery FROM person p
-        LEFT JOIN "user" u ON u.id=p.account AND u."emailVerified" AND p.status='member'
-        LEFT JOIN subscriber s ON s.email=u.email ORDER BY p.name`,
+        `SELECT id,name,institution,status,account IS NOT NULL AS linked FROM person ORDER BY name`,
       ),
       requests: await c.all(
         `SELECT r.id,r.kind,r.detail,r.target,r.person,r.created_at,u.email,w.assignee,w.waiting,w.note,

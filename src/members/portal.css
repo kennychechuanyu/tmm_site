@@ -2200,3 +2200,16 @@ main:has(.profile-view) .directory-title {
 .portal [data-crop] img { margin:auto; border-radius:50% }
 .portal .work-entry .work-tools:empty { display:none }
 .portal .service-year[hidden], .portal .record-group[hidden], .portal [data-crop][hidden] { display:none }
+
+.portal .access-roster {overflow-wrap:anywhere}
+.portal .access-roster output,.portal .access-list small {color:var(--muted);font-size:.96rem}
+.portal .access-list {margin:.5rem 0 2rem;padding:0;max-height:58vh;overflow:auto;list-style:none}
+.portal .access-list > li {border-top:1px solid var(--line);padding:.9rem .3rem}
+.portal .access-summary {display:grid;grid-template-columns:3fr 2fr;gap:1rem}
+.portal .access-summary > div:last-child {text-align:right}
+.portal .access-list details,.portal .access-list p {margin:.55rem 0 0}
+.portal .access-list summary {font-size:1rem}
+@media(max-width:620px){
+  .portal .access-summary {display:block}
+  .portal .access-summary > div:last-child {margin-top:.35rem;text-align:left}
+}

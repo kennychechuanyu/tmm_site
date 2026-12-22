@@ -129,7 +129,7 @@ app.load = async (proof) => {
     else {
       const { views } = pages
       if (!Object.hasOwn(views, tab)) tab = 'overview'
-      const withId = ['manage', 'activities', 'board', 'organize', 'interest', 'queue', 'planning'].includes(tab)
+      const withId = ['manage', 'activities', 'board', 'organize', 'interest', 'queue', 'planning', 'access'].includes(tab)
       content = await views[tab](withId ? id : undefined, selected)
     }
     if (current !== revision) return

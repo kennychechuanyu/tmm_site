@@ -18,7 +18,7 @@ import {
 import { sessionProgress } from './open-call.js'
 import { peopleList, approveOrganizer } from './events.js'
 import { activities, callFor, ideaKind, interestKind, volunteerKind } from '../../members/open-call.mjs'
-import { roster } from './mailing.js'
+import { peopleRoster } from './people-roster.js'
 import { reviewProfiles } from './profile-claims.js'
 import { roles } from './records.js'
 
@@ -285,15 +285,15 @@ export async function inbox(id, filter) {
     </div>`
 }
 
-export async function access() {
-  const data = await team()
+export async function access(filter) {
+  const data = await api('peopleAccess')
   const { people, claims } = data
-  return html`${heading('People & access', 'Manage membership, contributor records and account connections.', 'Coordination')}
-    <p>${people.filter(p=>p.status==='member').length} members · ${people.filter(p=>p.status==='member'&&p.linked).length} connected · ${people.filter(p=>p.status==='guest').length} guests</p>
+  return html`${heading('People & access', 'Browse member and guest records, account connections and contributions.', 'Coordination')}
+    ${peopleRoster(people, filter)}
+    <h2>Manage access</h2>
     <a class="workspace-link" href="#membership">Membership applications (${app.state.membershipCount}) →</a>
     <a class="workspace-link" href="#subscribers">Mailing list →</a>
     <a class="workspace-link" href="#directory">Find a member →</a>
-    ${fold('Search and filter records',roster(people,'people'))}
     ${
       claims?.length > 0 &&
       html`<h2>Profile claims</h2>${claims.map(

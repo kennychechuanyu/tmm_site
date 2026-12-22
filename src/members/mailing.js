@@ -118,26 +118,14 @@ function compose() {
   )
 }
 
-export function roster(rows, kind) {
-  const audience = kind === 'subscribers'
-  const filters = audience
-    ? {
-        all: 'All subscribers',
-        each: 'Each announcement',
-        digest: 'Daily digest',
-        matched: 'Matched members',
-        other: 'Other addresses',
-      }
-    : {
-        all: 'All records',
-        member: 'Active members',
-        linked: 'Connected members',
-        unlinked: 'Unclaimed members',
-        subscribed: 'Subscribed at sign-in email',
-        guest: 'Guests',
-        left: 'Former members',
-        suspended: 'Suspended',
-      }
+function subscriberRoster(rows) {
+  const filters = {
+    all: 'All subscribers',
+    each: 'Each announcement',
+    digest: 'Daily digest',
+    matched: 'Matched members',
+    other: 'Other addresses',
+  }
   function filter(event) {
     const el = event.currentTarget
     const query = el.querySelector('input').value.trim().toLowerCase()
@@ -146,41 +134,22 @@ export function roster(rows, kind) {
     el.querySelectorAll('li').forEach((item, i) => {
       const r = rows[i]
       const matches =
-        mode === 'all' ||
-        mode === r.mode ||
-        mode === r.status ||
-        (mode === 'subscribed' && ['each','digest'].includes(r.delivery)) ||
-        (mode === 'matched' && !!r.name) ||
-        (mode === 'other' && !r.name) ||
-        (r.status === 'member' && ((mode === 'linked' && r.linked) || (mode === 'unlinked' && !r.linked)))
-      item.hidden =
-        !matches || ![r.name, r.institution, r.email].some((s) => s?.toLowerCase().includes(query))
+        mode === 'all' || mode === r.mode || (mode === 'matched' && !!r.name) || (mode === 'other' && !r.name)
+      item.hidden = !matches || ![r.name, r.email].some((s) => s?.toLowerCase().includes(query))
       if (!item.hidden) count++
     })
     el.querySelector('output').textContent = count + (count === 1 ? ' result' : ' results')
   }
   return html`<section @input=${filter} @change=${filter} style="overflow-wrap:anywhere">
-    ${text('search', audience ? 'Search name or email' : 'Search name or institution', '', { optional: true, type: 'search' })}
+    ${text('search', 'Search name or email', '', { optional: true, type: 'search' })}
     ${select('filter', 'Show', filters, 'all')}
-    <output aria-live="polite">${rows.length} ${rows.length===1?'result':'results'}</output>
+    <output aria-live="polite">${rows.length} ${rows.length === 1 ? 'result' : 'results'}</output>
     <ul style="max-height:28rem;overflow:auto;list-style:none;padding:0">
       ${rows.map(
         (r) =>
           html`<li style="padding:0.75rem 0;border-bottom:1px solid #ddd">
-            ${
-              audience
-                ? html`<strong>${r.email}</strong><br />${r.name || 'No verified member match'} ·
-                    ${modes[r.mode]}
-                    <br />${act('Unsubscribe', 'removeSubscriber', { subscriber: r.id, revision: r.revision }, 'link', 'Stop TMM announcements for ' + r.email + '?')}`
-                : html`<strong>${r.name}</strong> · ${r.status} · ${r.linked ? 'Connected' : 'Unclaimed'}
-                    <br />${r.institution}
-                    ${
-                      r.status === 'member' &&
-                      html`<br />Mailing list ·
-                        ${r.linked ? modes[r.delivery] || 'Not subscribed at sign-in email' : 'No verified account'}
-                        · <a href=${'#person/' + r.id}>Profile →</a>`
-                    }`
-            }
+            <strong>${r.email}</strong><br />${r.name || 'No verified member match'} · ${modes[r.mode]}
+            <br />${act('Unsubscribe', 'removeSubscriber', { subscriber: r.id, revision: r.revision }, 'link', 'Stop TMM announcements for ' + r.email + '?')}
           </li>`,
       )}
     </ul>
@@ -222,17 +191,20 @@ export async function subscribers() {
       html`<h2>Recent announcements</h2>
         ${history.map(
           (r) =>
-            html`<div><p>
-              <strong style="overflow-wrap:anywhere">${r.subject}</strong> · ${date(r.created_at)}
-              ${r.cancelled_at ? ' · Cancelled' : ''} <br />${r.queued} queued · ${r.sent} accepted by mail
-              server · ${r.skipped} skipped · ${r.uncertain} unconfirmed
-              ${canSend && r.queued > 0 && act('Cancel remaining deliveries', 'cancelBulletin', { bulletin: r.id }, 'link', 'Cancel all queued deliveries for this announcement?')}
-            </p>${fold('View announcement',html`<p style="white-space:pre-wrap;overflow-wrap:anywhere">${r.body}</p>`)}</div>`,
+            html`<div>
+              <p>
+                <strong style="overflow-wrap:anywhere">${r.subject}</strong> · ${date(r.created_at)}
+                ${r.cancelled_at ? ' · Cancelled' : ''} <br />${r.queued} queued · ${r.sent} accepted by mail
+                server · ${r.skipped} skipped · ${r.uncertain} unconfirmed
+                ${canSend && r.queued > 0 && act('Cancel remaining deliveries', 'cancelBulletin', { bulletin: r.id }, 'link', 'Cancel all queued deliveries for this announcement?')}
+              </p>
+              ${fold('View announcement', html`<p style="white-space:pre-wrap;overflow-wrap:anywhere">${r.body}</p>`)}
+            </div>`,
         )}`
     }
     <h2>Manage subscribers</h2>
     <p>
       Unsubscribe only at the recipient’s request. To rejoin, they can confirm a new subscription themselves.
     </p>
-    ${roster(rows, 'subscribers')}`
+    ${subscriberRoster(rows)}`
 }
