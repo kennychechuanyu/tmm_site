@@ -7,7 +7,7 @@ interface Props {
 }
 const {
   compact = false,
-  note = "Google sends one confirmation email; reply to it and you are on the list. Unsubscribe from any message.",
+  note = "Choose individual announcements or a daily digest. Unsubscribe from any announcement.",
 } = Astro.props;
 ---
 
@@ -15,7 +15,7 @@ const {
   <div class:list={["flex flex-col", compact ? "gap-2" : "gap-3"]}>
     <div>
       <a href={subscribeHref} class:list={["btn-primary", compact && "!text-sm"]}>
-        Join the mailing list
+        Subscribe or manage emails
       </a>
     </div>
     {note && (

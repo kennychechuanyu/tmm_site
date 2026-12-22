@@ -603,6 +603,7 @@ export const peopleActions = {
     return {
       email: c.user.email,
       person: c.me,
+      mailingList: await c.one('SELECT mode,source,changed_at FROM subscriber WHERE email=$1',c.user.email),
       notifications: await c.all(
         'SELECT kind,target,created_at,read_at FROM member_notice WHERE account=$1 AND person=$2 ORDER BY created_at DESC',
         c.user.id,
@@ -663,7 +664,9 @@ export const peopleActions = {
       ...(await profileClaimQueue(c)),
       ...(await workQueue(c)),
       people: await c.all(
-        `SELECT id,name,institution,status,account IS NOT NULL AS linked FROM person ORDER BY name`,
+        `SELECT p.id,p.name,p.institution,p.status,p.account IS NOT NULL AS linked,s.mode AS delivery FROM person p
+        LEFT JOIN "user" u ON u.id=p.account AND u."emailVerified" AND p.status='member'
+        LEFT JOIN subscriber s ON s.email=u.email ORDER BY p.name`,
       ),
       requests: await c.all(
         `SELECT r.id,r.kind,r.detail,r.target,r.person,r.created_at,u.email,w.assignee,w.waiting,w.note,

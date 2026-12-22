@@ -132,3 +132,14 @@ Install `workspace.sql` after `request-review.sql` before releasing the portal. 
 Use **Assigned to me**, **Unassigned** and **Waiting for a reply** to narrow the inbox. Profile claims stay with the owner. Service records are grouped by event. Check each recipient, role and contribution separately before choosing **Offer certificate**. For corrections, open **Review record**.
 
 **Notifications** is private to the account that held the profile at delivery. Updates appear when the member opens a page in My TMM. No background polling or additional email is required. Existing email preferences and the separate registration notice list still apply.
+
+## Mailing list
+
+Use My TMM → Coordination → Mailing list for new announcements. Keep Google Groups for the historical archive. The import is a one-time transfer. Do not send through both systems or reimport the original roster over later opt-outs.
+
+- The member directory and subscriptions are independent. “Matched” counts exact verified sign-in addresses for active members. A name match or historical contact address alone does not establish a subscription.
+- Subscribers choose individual delivery, daily digest or no mail. People without accounts can use a private link valid for 30 minutes. Settings links to the same controls. A sign-in email change leaves the old address’s preference in place.
+- Full coordinators can search subscribers and unsubscribe an address on request. Application review alone grants no mailing list access. Only the network owner can schedule or cancel announcements.
+- Preview the text and recipient count, then confirm the schedule. Changing the audience or message requires a fresh preview. New subscribers do not receive earlier announcements. A preference change skips pending deliveries. Cancellation cannot recall messages already handed off for delivery.
+- The daily run at 06:20 UTC processes account and activity mail first, then announcements. Each SMTP message has one recipient. The shared optional mail allowance may defer delivery to a later run. A digest covers queued announcements for one address. Check the history for outstanding deliveries. SMTP acceptance does not confirm inbox placement. Check the provider before handling unconfirmed attempts manually.
+- Restore leaves all addresses opted out, cancels announcements and drops delivery jobs and confirmation links. Reconcile all changes and opt-outs before resuming mail.

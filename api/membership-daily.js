@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
 import { configuration } from '../members/config.mjs'
 import { verifyRuntime } from '../members/core.mjs'
+import { deliverBulletins } from '../members/mailing-list.mjs'
 import { deliverPending } from '../members/mail.mjs'
 import { productionOrigin } from '../members/domains.mjs'
 
@@ -37,6 +38,7 @@ export default async function daily(req, res) {
     await live.pool.query('SELECT tmm.expire_membership_data()')
     await live.pool.query('DELETE FROM tmm.event_claim WHERE expires<=now()')
     await deliverPending(live, deadline)
+    await deliverBulletins(live, deadline)
     res.statusCode = 204
   } catch {
     res.statusCode = 503

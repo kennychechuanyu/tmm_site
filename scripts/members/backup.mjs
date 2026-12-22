@@ -13,6 +13,8 @@ const tables = [
   'membership',
   'staff',
   'membership_reviewer',
+  'subscriber',
+  'bulletin',
   'activity',
   'organizer',
   'registration',
@@ -31,6 +33,8 @@ const tables = [
   'member_notice',
 ]
 const transient = [
+  'list_confirmation',
+  'bulletin_delivery',
   'session',
   'strong_session',
   'verification',
@@ -125,7 +129,8 @@ export async function restoreBackup(config, path) {
   return transaction(config.pool, async (db) => {
     const columns = await schema(db)
     // Older backups have no owner grant. Both fields restore as NULL.
-    const beforeMembershipReview = columns.filter((c) => c.table_name !== 'membership_reviewer')
+    const beforeList = columns.filter((c) => !['subscriber','bulletin','list_confirmation','bulletin_delivery'].includes(c.table_name))
+    const beforeMembershipReview = beforeList.filter((c) => c.table_name !== 'membership_reviewer')
     const beforeWorkspace = beforeMembershipReview.filter((c) => !['plan_session', 'member_notice'].includes(c.table_name))
     const beforeReview = beforeWorkspace.filter((c) => c.table_name !== 'request_review')
     const beforeReminders = beforeReview.filter((c) => c.table_name !== 'reminder')
@@ -143,6 +148,7 @@ export async function restoreBackup(config, path) {
     if (
       ![
         columns,
+        beforeList,
         beforeMembershipReview,
         beforeWorkspace,
         beforeReview,
@@ -166,6 +172,8 @@ export async function restoreBackup(config, path) {
           'finance_entry',
           'finance_receipt',
           'reminder',
+          'subscriber',
+          'bulletin',
           'membership_reviewer',
           'request_review',
           'plan_session',
@@ -184,6 +192,8 @@ export async function restoreBackup(config, path) {
     // Keep restored information offline until the operator reconciles privacy changes and access.
     await db.one(`UPDATE person SET visibility='private',updates=false,profile=profile-'methods',profile_version=profile_version+1`)
     await db.one(`UPDATE recognition SET visible=false,link_digest=NULL,link_expires=NULL`)
+    await db.one("UPDATE bulletin SET cancelled_at=coalesce(cancelled_at,now())")
+    await db.one("UPDATE subscriber SET mode='off',revision=gen_random_uuid()")
     await db.one('DELETE FROM membership_reviewer')
     await db.one('DELETE FROM staff')
     await db.one('DELETE FROM organizer')

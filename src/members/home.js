@@ -178,6 +178,9 @@ export async function overview() {
           html`
         ${jump('#queue', 'Review inbox (' + app.state.inboxCount + ')')}
         ${reminder?.due > 0 && html`<a class="attention" href="#reminders">${reminder.due === 1 ? 'One follow-up due' : reminder.due + ' follow-ups due'} →</a>`}
+        ${jump('#membership', 'Membership applications (' + app.state.membershipCount + ')')}
+        ${jump('#access', 'People & access')}
+        ${jump('#subscribers', 'Mailing list')}
         ${jump('#reminders', 'Team reminders')}
         ${jump('#finance', 'Finances')}`,
         )

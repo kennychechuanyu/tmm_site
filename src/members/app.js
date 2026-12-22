@@ -94,6 +94,7 @@ app.load = async (proof) => {
       content = value ? await certificate(publicId(value), true, null, proof) : verificationHome()
     } else if (tab === 'activity') content = await pages.activity(id)
     else if (app.directory) content = await directory(tab === 'person' ? id : null)
+    else if (tab === 'mailing') content = await (await import('./mailing.js')).mailing(raw.split('/').slice(1))
     else if (!state.email) {
       app.next = location.hash.slice(1)
       content = pages.login()

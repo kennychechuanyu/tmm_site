@@ -126,6 +126,11 @@ export async function verifyRuntime(pool) {
     AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='tmm' AND table_name='session'
                 AND column_name='owner_password' AND is_nullable='NO')
     AND NOT has_table_privilege('tmm.audit','UPDATE,DELETE,TRUNCATE')
+    AND has_table_privilege('tmm.subscriber','SELECT')
+    AND has_table_privilege('tmm.subscriber','UPDATE')
+    AND NOT has_table_privilege('tmm.subscriber','DELETE,TRUNCATE')
+    AND has_table_privilege('tmm.bulletin_delivery','INSERT')
+    AND NOT has_column_privilege('tmm.bulletin','body','UPDATE')
     AND has_table_privilege('tmm.membership_reviewer','SELECT')
     AND NOT has_any_column_privilege('tmm.membership_reviewer','INSERT,UPDATE')
     AND NOT has_table_privilege('tmm.membership_reviewer','DELETE,TRUNCATE')

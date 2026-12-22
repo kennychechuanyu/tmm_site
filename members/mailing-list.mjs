@@ -1,0 +1,279 @@
+import { randomUUID } from 'node:crypto'
+import { z } from 'zod'
+import {
+  action,
+  address,
+  check,
+  MemberError,
+  digest,
+  id,
+  limit,
+  required,
+  requireStaff,
+  requireVerifiedSession,
+  token,
+  transaction,
+} from './core.mjs'
+import { certificateOrigin } from './domains.mjs'
+
+const modes = z.enum(['each', 'digest', 'off'])
+const code = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
+const signature = z.string().regex(/^[a-f0-9]{64}$/)
+const link = (c) => certificateOrigin(c.origin) + '/my-tmm/#mailing/'
+const stopKey = (c, row) => digest(c.secret, 'unsubscribe', row.id + ':' + row.revision)
+const revisionError = 'This preference changed. Refresh the page or request a new email link.'
+const changed = (a, b) => check(a === b, revisionError, 409)
+const lookup = (c, email) => c.one('SELECT id,mode,revision FROM subscriber WHERE email=$1 FOR UPDATE', email)
+async function update(c, email, mode, revision, source) {
+  const row = await lookup(c, email)
+  changed(row?.revision ?? null, revision)
+  if (mode === row?.mode || (!row && mode === 'off')) {
+    await c.one('DELETE FROM list_confirmation WHERE email=$1', email)
+    return { note: 'No change needed.' }
+  }
+  const item = row
+    ? await c.one(
+        `UPDATE subscriber SET mode=$2,source=$3,changed_at=now(),revision=gen_random_uuid() WHERE id=$1 RETURNING id`,
+        row.id,
+        mode,
+        source,
+      )
+    : await c.one(
+        `INSERT INTO subscriber(email,mode,source) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING id`,
+        email,
+        mode,
+        source,
+      )
+  check(item, revisionError, 409)
+  await c.one('DELETE FROM list_confirmation WHERE email=$1', email)
+  await c.one(
+    "UPDATE bulletin_delivery SET status='skipped' WHERE subscriber=$1 AND status='queued'",
+    item.id,
+  )
+  await c.one(
+    'INSERT INTO audit(actor,action,target) VALUES($1,$2,$3)',
+    source === 'confirmed' ? null : c.me?.id,
+    'list.' + source + '.' + mode,
+    item.id,
+  )
+  return {
+    note: mode === 'off' ? 'Unsubscribed from TMM announcements.' : 'Your mailing list preference is saved.',
+  }
+}
+const message = { subject: required(140).regex(/^[^\r\n]+$/), body: required(6000) }
+function owner(c) {
+  requireVerifiedSession(c)
+  check(c.ownerReady, 'Only the network owner can schedule announcements. Sign in again if needed.')
+}
+async function audience(c, d, key) {
+  const rows = await c.all("SELECT id,revision,mode FROM subscriber WHERE mode<>'off' ORDER BY id")
+  const each = rows.filter((r) => r.mode === 'each').length
+  return {
+    key,
+    each,
+    digest: rows.length - each,
+    signature: digest(c.secret, 'bulletin', JSON.stringify([c.session.id, key, d.subject, d.body, rows])),
+  }
+}
+export const mailingActions = {
+  listPreference: action({}, async (c) => {
+    requireVerifiedSession(c)
+    const row = await lookup(c, c.user.email)
+    return { mode: row?.mode ?? 'off', revision: row?.revision ?? null }
+  }),
+  saveList: action({ mode: modes, revision: id.nullable() }, async (c, d) => {
+    requireVerifiedSession(c)
+    return update(c, c.user.email, d.mode, d.revision, 'account')
+  }),
+  sendListLink: action({ email: address }, async (c, d) => {
+    await limit(c.db, c.secret, 'list-ip', c.ip, 8, 3600)
+    await limit(c.db, c.secret, 'list-email', d.email, 3, 3600)
+    await limit(c.db, c.secret, 'list-budget', 'all', 24, 86400)
+    const key = token()
+    const row = await lookup(c, d.email)
+    await c.one(
+      `INSERT INTO list_confirmation(code,email,revision,expires) VALUES($1,$2,$3,now()+interval '30 minutes')`,
+      digest(c.secret, 'list-link', key),
+      d.email,
+      row?.revision,
+    )
+    c.after.push(async () => {
+      try {
+        await c.mail(
+          d.email,
+          'Manage your TMM mailing list subscription',
+          `Choose how you receive announcements from Theory, Model, Measurement. This link is valid for 30 minutes.\n\n${link(c)}confirm/${key}\n\nNothing changes until you confirm. If you did not request this link, ignore this message.\n\nTMM Network`,
+          true,
+        )
+      } catch {
+        await c.pool.query('DELETE FROM list_confirmation WHERE code=$1', [
+          digest(c.secret, 'list-link', key),
+        ])
+        throw new MemberError(503, 'We could not send a link. Please try again later.')
+      }
+    })
+    return { note: 'Check your inbox or junk folder for a private link. It expires in 30 minutes.' }
+  }),
+  confirmList: action({ code, mode: modes }, async (c, d) => {
+    const hash = digest(c.secret, 'list-link', d.code)
+    const item = await c.one(
+      'SELECT email,revision FROM list_confirmation WHERE code=$1 AND expires>now()',
+      hash,
+    )
+    check(item, 'This link has expired or was used. Request a new one.', 409)
+    await lookup(c, item.email)
+    check(
+      await c.one('DELETE FROM list_confirmation WHERE code=$1 AND expires>now() RETURNING code', hash),
+      revisionError,
+      409,
+    )
+    return update(c, item.email, d.mode, item.revision, 'confirmed')
+  }),
+  stopList: action({ subscriber: id, code: signature }, async (c, d) => {
+    const row = await c.one('SELECT id,email,revision FROM subscriber WHERE id=$1 FOR UPDATE', d.subscriber)
+    check(row && stopKey(c, row) === d.code, revisionError, 409)
+    return update(c, row.email, 'off', row.revision, 'confirmed')
+  }),
+  mailingAdmin: action({}, async (c) => {
+    requireStaff(c)
+    const subscribers = await c.all(`SELECT s.id,s.email,s.mode,s.source,s.revision,s.changed_at,p.name
+      FROM subscriber s LEFT JOIN "user" u ON u.email=s.email AND u."emailVerified"
+      LEFT JOIN person p ON p.account=u.id AND p.status='member'
+      WHERE s.mode<>'off' ORDER BY s.email`)
+    const summary = await c.one(`SELECT count(*)::int AS members,count(u.id)::int AS linked FROM person p
+      LEFT JOIN "user" u ON u.id=p.account AND u."emailVerified" WHERE p.status='member'`)
+    const history = await c.all(`SELECT b.id,b.subject,b.body,b.created_at,b.cancelled_at,
+      count(*) FILTER(WHERE d.status='queued')::int AS queued,
+      count(*) FILTER(WHERE d.status='sent')::int AS sent,
+      count(*) FILTER(WHERE d.status='skipped')::int AS skipped,
+      count(*) FILTER(WHERE d.status IN ('sending','uncertain'))::int AS uncertain
+      FROM bulletin b LEFT JOIN bulletin_delivery d ON d.bulletin=b.id GROUP BY b.id ORDER BY b.created_at DESC LIMIT 25`)
+    return { subscribers, ...summary, history, canSend: c.ownerReady }
+  }),
+  removeSubscriber: action({ subscriber: id, revision: id }, async (c, d) => {
+    requireStaff(c)
+    const row = await c.one('SELECT email FROM subscriber WHERE id=$1', d.subscriber)
+    check(row)
+    return update(c, row.email, 'off', d.revision, 'coordinator')
+  }),
+  previewBulletin: action(message, async (c, d) => {
+    owner(c)
+    return audience(c, d, randomUUID())
+  }),
+  queueBulletin: action({ ...message, key: id, signature, agree: z.literal(true) }, async (c, d) => {
+    owner(c)
+    await c.one('SELECT pg_advisory_xact_lock(930058)')
+    await c.one('LOCK TABLE subscriber IN SHARE MODE')
+    const preview = await audience(c, d, d.key)
+    check(
+      preview.signature === d.signature && preview.each + preview.digest > 0,
+      'The audience or message changed. Preview again.',
+      409,
+    )
+    check(
+      !(await c.one(
+        "SELECT 1 FROM bulletin WHERE subject=$1 AND body=$2 AND cancelled_at IS NULL AND created_at>now()-interval '24 hours'",
+        d.subject,
+        d.body,
+      )),
+      'Already scheduled.',
+      409,
+    )
+    check(
+      await c.one(
+        'INSERT INTO bulletin(id,author,subject,body) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id',
+        d.key,
+        c.me.id,
+        d.subject,
+        d.body,
+      ),
+      'Already scheduled.',
+      409,
+    )
+    await c.one(
+      `INSERT INTO bulletin_delivery(bulletin,subscriber,revision) SELECT $1,id,revision FROM subscriber WHERE mode<>'off'`,
+      d.key,
+    )
+    await c.audit('bulletin.queued', d.key)
+    return { note: 'Scheduled for the next daily mailing run.' }
+  }),
+  cancelBulletin: action({ bulletin: id }, async (c, d) => {
+    owner(c)
+    check(
+      await c.one(
+        'UPDATE bulletin SET cancelled_at=now() WHERE id=$1 AND cancelled_at IS NULL RETURNING id',
+        d.bulletin,
+      ),
+    )
+    await c.one(
+      "UPDATE bulletin_delivery SET status='skipped' WHERE bulletin=$1 AND status='queued'",
+      d.bulletin,
+    )
+    await c.audit('bulletin.cancelled', d.bulletin)
+    return { note: 'Remaining queued deliveries cancelled.' }
+  }),
+}
+
+// Claim one recipient at a time. Never automatically repeat an ambiguous SMTP attempt.
+async function reserve(c, cutoff) {
+  return transaction(c.pool, async ({ one, all }) => {
+    const row = await one(
+      `SELECT s.* FROM subscriber s WHERE s.mode<>'off' AND EXISTS(
+    SELECT 1 FROM bulletin_delivery d JOIN bulletin b ON b.id=d.bulletin
+    WHERE d.subscriber=s.id AND s.revision=d.revision AND d.status='queued' AND b.cancelled_at IS NULL AND b.created_at<=$1)
+    ORDER BY s.id LIMIT 1 FOR UPDATE OF s SKIP LOCKED`,
+      cutoff,
+    )
+    if (!row) return
+    const items = await all(
+      `SELECT b.id,b.subject,b.body FROM bulletin_delivery d JOIN bulletin b ON b.id=d.bulletin
+    WHERE d.subscriber=$1 AND d.revision=$2 AND d.status='queued' AND b.cancelled_at IS NULL AND b.created_at<=$3
+    ORDER BY b.created_at LIMIT $4 FOR UPDATE OF d SKIP LOCKED`,
+      row.id,
+      row.revision,
+      cutoff,
+      row.mode === 'digest' ? 100 : 1,
+    )
+    if (!items.length) return
+    await one(
+      "UPDATE bulletin_delivery SET status='sending' WHERE subscriber=$1 AND bulletin=ANY($2::uuid[])",
+      row.id,
+      items.map((x) => x.id),
+    )
+    return { row, items }
+  })
+}
+
+export async function deliverBulletins(c, deadline = Infinity) {
+  await c.pool.query('DELETE FROM list_confirmation WHERE expires<=now()')
+  const cutoff = (await c.pool.query('SELECT now()::text AS cutoff')).rows[0].cutoff
+  let full = false
+  async function worker() {
+    while (!full && Date.now() < deadline) {
+      const job = await reserve(c, cutoff)
+      if (!job) return
+      const { row, items } = job
+      const digestMode = row.mode === 'digest'
+      const subject = digestMode ? 'TMM daily digest' : '[TMM] ' + items[0].subject
+      const body = items.map((x) => (digestMode ? x.subject + '\n\n' : '') + x.body).join('\n\n——\n\n')
+      const footer = `\n\nTMM Network · ${certificateOrigin(c.origin)}/\nYou receive TMM announcements at this address.\nUnsubscribe: ${link(c)}stop/${row.id}/${stopKey(c, row)}\nChange delivery: ${link(c)}`
+      let status = 'sent'
+      try {
+        await c.mail(row.email, subject, body + footer, true)
+      } catch (e) {
+        if (e.status === 429) {
+          full = true
+          status = 'queued'
+        } else status = 'uncertain'
+      }
+      await c.pool.query(
+        `UPDATE bulletin_delivery d SET status=CASE WHEN $3='queued' AND
+      (s.revision<>d.revision OR b.cancelled_at IS NOT NULL) THEN 'skipped' ELSE $3 END
+      FROM subscriber s,bulletin b WHERE s.id=d.subscriber AND b.id=d.bulletin AND d.subscriber=$1
+      AND d.bulletin=ANY($2::uuid[]) AND d.status='sending'`,
+        [row.id, items.map((x) => x.id), status],
+      )
+    }
+  }
+  await Promise.all([worker(), worker(), worker()])
+}

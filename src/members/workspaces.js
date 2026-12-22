@@ -11,6 +11,7 @@ const teamTabs = {
   queue: 'Inbox',
   planning: 'Activities',
   access: 'People',
+  subscribers: 'Mailing list',
   reminders: 'Reminders',
   finance: 'Finances',
   changes: 'Recent changes',

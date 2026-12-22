@@ -42,6 +42,8 @@ export async function migrate(config) {
   await installReminders(pool)
   await installRequestReview(pool)
   await installWorkspace(pool)
+  const list = await readFile(new URL('../../members/mailing-list.sql', import.meta.url), 'utf8')
+  await transaction(pool, ({ db }) => db.query(list))
 }
 
 export async function grants(pool) {

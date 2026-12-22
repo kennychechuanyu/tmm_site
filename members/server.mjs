@@ -11,7 +11,10 @@ import { coordinationActions } from './coordination.mjs'
 import { reminderActions } from './reminders.mjs'
 import { workspaceActions } from './workspace.mjs'
 
+import { mailingActions } from './mailing-list.mjs'
+
 const actions = {
+  ...mailingActions,
   ...workspaceActions,
   ...coordinationActions,
   ...reminderActions,
@@ -24,6 +27,9 @@ const actions = {
   ...communityActions,
 }
 const publicReads = new Set([
+  'sendListLink',
+  'confirmList',
+  'stopList',
   'state',
   'directory',
   'person',
@@ -169,7 +175,8 @@ export function endpoint(config) {
       for (const deliver of ctx.after) {
         try {
           await deliver()
-        } catch {
+        } catch (error) {
+          if (key === 'sendListLink' && error instanceof MemberError) throw error
           throw new MemberError(503, 'Delivery failed. Check mail settings and reissue the invitation.')
         }
       }
