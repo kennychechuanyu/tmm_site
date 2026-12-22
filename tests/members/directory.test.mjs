@@ -33,7 +33,7 @@ test('Portrait batches recheck the profile audience and removals', async (t) => 
   assert.equal(await list(anon, internal), undefined)
   assert.deepEqual(await images(anon, internal), [])
   assert.deepEqual(await images(viewer, internal), [])
-  await viewer('join', { name: 'Anonymous Viewer', institution: 'Lab', agree: true })
+  await viewer.seedMember({ name: 'Anonymous Viewer', institution: 'Lab', agree: true })
   assert.deepEqual(await images(viewer, only), [])
   assert.equal(await list(viewer, only), undefined)
   assert.deepEqual(await images(viewer, internal), [{ id, photo }])

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { applyInBrowser } from './client.mjs'
 import { chromium } from 'playwright'
 import { serve } from '../../scripts/members/http.mjs'
 import { activities, ideaKind, interestKind, volunteerKind } from '../../members/open-call.mjs'
@@ -23,14 +24,14 @@ test('The five open calls collect private, independent requests without granting
   const c = await serve({ debug: true })
   t.after(() => c.stop())
   const coordinator = await account(c, 'coordinator@example.test')
-  await coordinator('join', { name: 'Test Reviewer', institution: 'Test', agree: true })
+  await coordinator.seedMember({ name: 'Test Reviewer', institution: 'Test', agree: true })
   const setup = await coordinator('enroll', { password })
   await coordinator('challenge', { code: totp(setup.key), recovery: false })
   await c.pool.query('INSERT INTO staff(person) VALUES ($1)', [(await coordinator('state')).me.id])
   const user = await account(c, 'reader@example.test')
   await client(c)('respondToCall', application, 401)
   await user('respondToCall', application, 403)
-  await user('join', { name: 'Test Reader', institution: 'Test University', agree: true })
+  await user.seedMember({ name: 'Test Reader', institution: 'Test University', agree: true })
   const mail = c.inbox.length
   await user('respondToCall', { ...application, opportunity: 'seminar-series' }, 400)
   await user('respondToCall', { ...application, agree: false }, 400)
@@ -132,7 +133,7 @@ test('Visitors can pick a role, sign in, join, respond and withdraw from My acti
   await button('Sign in').click()
   await input('name').fill('Test Organizer')
   await input('agree').check()
-  await button('Join TMM').click()
+  await applyInBrowser(c,page,frame)
   await button('Submit application').waitFor()
   assert.equal(await frame.locator('h1').innerText(), 'Measurement Challenge')
   assert.deepEqual(await input('role').locator('option').allTextContents(), [
@@ -182,7 +183,7 @@ test('Undated proposals stay private, allow separate ideas and never create sess
   const c = await serve({ debug: true })
   t.after(() => c.stop())
   const coordinator = await account(c, 'idea-reviewer@example.test')
-  await coordinator('join', { name: 'Test Coordinator', institution: '', agree: true })
+  await coordinator.seedMember({ name: 'Test Coordinator', institution: '', agree: true })
   const setup = await coordinator('enroll', { password })
   await coordinator('challenge', { code: totp(setup.key), recovery: false })
   await c.pool.query('INSERT INTO staff(person) VALUES ($1)', [(await coordinator('state')).me.id])
@@ -195,7 +196,7 @@ test('Undated proposals stay private, allow separate ideas and never create sess
   }
   await client(c)('suggestActivity', idea, 401)
   await member('suggestActivity', idea, 403)
-  await member('join', { name: 'Test Proposer', institution: 'Test Lab', agree: true })
+  await member.seedMember({ name: 'Test Proposer', institution: 'Test Lab', agree: true })
   const mail = c.inbox.length
   await member('suggestActivity', { ...idea, agree: false }, 400)
   await member('suggestActivity', { ...idea, role: 'staff' }, 400)

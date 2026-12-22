@@ -29,7 +29,7 @@ const notice = { opportunity: 'reading-club', agree: true, response: { type: 'in
 async function participant(c, name, staff = false) {
   const email = name.toLowerCase() + '@example.test'
   const post = await account(c, email)
-  await post('join', { name, institution: 'Local university', agree: true })
+  await post.seedMember({ name, institution: 'Local university', agree: true })
   const { me } = await post('state')
   if (staff) await c.pool.query('INSERT INTO staff(person) VALUES ($1)', [me.id])
   return { post, email, id: me.id }

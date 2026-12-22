@@ -174,6 +174,10 @@ export const eventClaims = {
         request.account,
       )
       person = guest.id
+      // An attendance review can create a guest while a membership application is pending.
+      await c.one(`UPDATE request SET person=$2,
+        detail=jsonb_set(detail::jsonb,'{revision}',to_jsonb(gen_random_uuid()))::text
+        WHERE account=$1 AND kind='membership' AND resolved_at IS NULL`, request.account, person)
     }
     const record = await offerAttendance(c, person, request.activity, c.me.id, d.name)
     await c.one('UPDATE request SET resolved_at=now() WHERE id=$1', d.ticket)

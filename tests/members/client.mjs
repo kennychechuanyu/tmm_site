@@ -48,5 +48,40 @@ export async function account(config, email) {
   await post('setPassword', { email, otp: code(config, email), password })
   await post('login', { email, password })
   assert.equal((await post('state')).email, email)
+  // Seed pre-existing profiles without involving a new application or sending mail.
+  post.seedMember = async ({ name, institution }) => {
+    const {
+      rows: [person],
+    } = await config.pool.query(
+      `INSERT INTO person(name,institution,account,status,visibility,agreed_at)
+      SELECT $1,$2,id,'member','public',now() FROM "user" WHERE email=$3 RETURNING id`,
+      [name, institution, email],
+    )
+    await config.pool.query('INSERT INTO membership(person) VALUES ($1)', [person.id])
+    await config.pool.query("INSERT INTO audit(actor,action,target) VALUES ($1,'join',$1)", [person.id])
+  }
   return post
+}
+
+export async function reviewer(c, email = 'admissions@example.test') {
+  const post = await account(c, email)
+  await post.seedMember({ name: 'Reviewer ' + email, institution: 'Independent' })
+  await c.pool.query(
+    `INSERT INTO membership_reviewer(term,account) SELECT m.id,p.account FROM membership m
+ JOIN person p ON p.id=m.person WHERE p.id=$1 AND m.ended IS NULL`,
+    [(await post('state')).me.id],
+  )
+  return post
+}
+
+export async function applyInBrowser(c, page, frame) {
+  await frame.locator('[name=institution]').first().fill('Independent')
+  await frame.locator('[name=group]').first().fill('Research')
+  await frame.locator('[name=interests]').first().fill('Psychology')
+  await frame.getByRole('button', { name: 'Apply for membership' }).click()
+  await frame.getByRole('heading', { name: 'Application under review' }).waitFor()
+  const staff = await reviewer(c)
+  const [{ ticket, revision }] = (await staff('membershipQueue')).applications
+  await staff('reviewMembership', { ticket, revision, decision: 'approved' })
+  await page.reload()
 }

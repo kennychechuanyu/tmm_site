@@ -47,7 +47,7 @@ test('Additional profile links are optional, editable and separate from the pers
   t.after(() => c.stop())
   const email = 'links@example.test'
   const member = await account(c, email)
-  await member('join', { name: 'Link Example', institution: 'Independent', agree: true })
+  await member.seedMember({ name: 'Link Example', institution: 'Independent', agree: true })
   const { me } = await member('state')
   const website = 'https://example.test/'
   const website2 = 'https://example.test/other'
@@ -124,7 +124,7 @@ test('Editing other profile fields preserves links saved before the five-link li
   const c = await serve()
   t.after(() => c.stop())
   const member = await account(c, 'existing-links@example.test')
-  await member('join', { name: 'Existing Member', institution: 'Independent', agree: true })
+  await member.seedMember({ name: 'Existing Member', institution: 'Independent', agree: true })
   const { me } = await member('state')
   const links = Array.from({ length: 6 }, (_, i) => ({ label: '', url: 'https://example.test/' + i }))
   await c.pool.query('UPDATE person SET profile=$1 WHERE id=$2', [{ ...profile, links }, me.id])
@@ -186,10 +186,10 @@ test('Only members can import. Works follow profile visibility and survive older
   const member = await account(c, 'researcher@example.test')
   await visitor('lookupWork', { doi }, 401)
   await member('lookupWork', { doi }, 403)
-  await member('join', { institution: '', name: 'Test Researcher', agree: true, visibility: 'public' })
+  await member.seedMember({ institution: '', name: 'Test Researcher', agree: true, visibility: 'public' })
   const person = (await member('state')).me.id
   const viewer = await account(c, 'viewer@example.test')
-  await viewer('join', { institution: '', name: 'Another Researcher', agree: true })
+  await viewer.seedMember({ institution: '', name: 'Another Researcher', agree: true })
   const save = { name: 'Test Researcher', institution: 'Independent', visibility: 'public', person, version: 0 }
   const submit = (works, status = 200) =>
     member('saveProfile', { ...save, profile: { ...profile, works } }, status)
@@ -221,7 +221,7 @@ test('A member imports, reviews, reorders and shares selected works on mobile an
   t.after(() => c.stop())
   const email = 'profile@example.test'
   const member = await account(c, email)
-  await member('join', { institution: '', name: 'Researcher Example', agree: true, visibility: 'public' })
+  await member.seedMember({ institution: '', name: 'Researcher Example', agree: true, visibility: 'public' })
   const id = (await member('state')).me.id
   const original = globalThis.fetch
   let lookups = 0

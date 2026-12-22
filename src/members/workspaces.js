@@ -27,10 +27,11 @@ function links(tabs, route) {
   )
 }
 export function nav(route) {
-  const { email, me, staff, inboxCount } = app.state
+  const { email, me, staff } = app.state
+  const inboxCount = (app.state.inboxCount || 0) + (app.state.membershipCount || 0)
   if (app.directory || !email) return null
   const member = me?.status === 'member'
-  const team = staff && (Object.hasOwn(teamTabs, route) || route === 'manage')
+  const team = staff && (Object.hasOwn(teamTabs, route) || route === 'manage' || route === 'membership')
   const tabs = team
     ? teamTabs
     : member
@@ -56,6 +57,8 @@ export function nav(route) {
         ${team ? '← My TMM' : 'Coordination' + (inboxCount ? ' (' + inboxCount + ')' : '') + ' →'}</a>`
       }
       ${links(tabs, current)}
+      ${app.state.membershipReviewer && (team || !staff) && links({membership:'Membership ('+app.state.membershipCount+')'},current)}
+      ${['guest','left'].includes(me?.status) && links({join:'Membership'},current)}
       <div class="workspace-account">
         ${['guest', 'member'].includes(me?.status) && !team && html`<a href="#updates" aria-current=${route === 'updates' ? 'page' : nothing}>Notifications${app.state.unread ? ' (' + app.state.unread + ')' : ''}</a>`}
         <a href="#settings" aria-current=${route === 'settings' ? 'page' : nothing}>Settings</a>

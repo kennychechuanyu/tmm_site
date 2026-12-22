@@ -75,6 +75,7 @@ try {
         check(row.verified && row.status === 'member')
         await one('INSERT INTO staff(person) VALUES ($1) ON CONFLICT DO NOTHING', person)
       } else {
+        await one('DELETE FROM membership_reviewer WHERE term IN (SELECT id FROM membership WHERE person=$1)', person)
         await one('DELETE FROM staff WHERE person=$1', person)
         await one('DELETE FROM organizer WHERE person=$1', person)
       }

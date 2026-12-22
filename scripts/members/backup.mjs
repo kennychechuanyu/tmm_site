@@ -12,6 +12,7 @@ const tables = [
   'person',
   'membership',
   'staff',
+  'membership_reviewer',
   'activity',
   'organizer',
   'registration',
@@ -76,7 +77,7 @@ export async function saveBackup(config, path) {
           : table === 'activity'
             ? "to_jsonb(x)-'meeting_url'"
           : table === 'request'
-            ? `CASE WHEN x.kind='profile claim' THEN
+            ? `CASE WHEN x.kind IN ('profile claim','membership') THEN
                 jsonb_set(to_jsonb(x),'{detail}',to_jsonb((x.detail::jsonb-'notice')::text))
               ELSE to_jsonb(x) END`
             : 'to_jsonb(x)'
@@ -124,7 +125,8 @@ export async function restoreBackup(config, path) {
   return transaction(config.pool, async (db) => {
     const columns = await schema(db)
     // Older backups have no owner grant. Both fields restore as NULL.
-    const beforeWorkspace = columns.filter((c) => !['plan_session', 'member_notice'].includes(c.table_name))
+    const beforeMembershipReview = columns.filter((c) => c.table_name !== 'membership_reviewer')
+    const beforeWorkspace = beforeMembershipReview.filter((c) => !['plan_session', 'member_notice'].includes(c.table_name))
     const beforeReview = beforeWorkspace.filter((c) => c.table_name !== 'request_review')
     const beforeReminders = beforeReview.filter((c) => c.table_name !== 'reminder')
     const beforeReceipts = beforeReminders.filter((c) => c.table_name !== 'finance_receipt')
@@ -141,6 +143,7 @@ export async function restoreBackup(config, path) {
     if (
       ![
         columns,
+        beforeMembershipReview,
         beforeWorkspace,
         beforeReview,
         beforeReminders,
@@ -163,6 +166,7 @@ export async function restoreBackup(config, path) {
           'finance_entry',
           'finance_receipt',
           'reminder',
+          'membership_reviewer',
           'request_review',
           'plan_session',
           'member_notice',
@@ -180,6 +184,7 @@ export async function restoreBackup(config, path) {
     // Keep restored information offline until the operator reconciles privacy changes and access.
     await db.one(`UPDATE person SET visibility='private',updates=false,profile=profile-'methods',profile_version=profile_version+1`)
     await db.one(`UPDATE recognition SET visible=false,link_digest=NULL,link_expires=NULL`)
+    await db.one('DELETE FROM membership_reviewer')
     await db.one('DELETE FROM staff')
     await db.one('DELETE FROM organizer')
     await db.one(`INSERT INTO audit(action) VALUES('restore')`)

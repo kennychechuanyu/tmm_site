@@ -73,7 +73,7 @@ test('Programme approval checks every role, preserves previous issues and never 
   const post = await account(c, 'niels-vanhasbroeck@example.test')
   const { match } = await post('eventMatch')
   assert.deepEqual(match.roles, ['co', 'moderator'])
-  await post('join', { name: 'Another name', institution: '', agree: true }, 409)
+  await post('join', { name: 'Another name', institution: 'Independent', group:'Field',interests:'Test',agree: true }, 409)
   await post('connectEvent', { match: match.id, agree: true, visibility: 'private' }, 400)
   await post('connectEvent', { match: match.id, agree: true })
   assert.equal((await post('state')).me.visibility, 'public')

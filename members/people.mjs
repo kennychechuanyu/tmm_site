@@ -21,7 +21,7 @@ import { checkReviewRevision, reviewCounts, reviewable, workQueue } from './coor
 import { nextReminder } from './reminders.mjs'
 import { cancelUpcoming } from './activities.mjs'
 import { records } from './recognition.mjs'
-import { recipientKey } from './event-claims.mjs'
+import { membershipActions, membershipState, submitMembership } from './membership.mjs'
 import { maxProfileLinks, openToOptions } from './profile-options.mjs'
 import { doiFrom, maxWorks, workKey, workLink } from './work-links.mjs'
 import { checkNoClaim, closeClaims, profileClaimEligible, profileClaimQueue } from './profile-claims.mjs'
@@ -120,9 +120,12 @@ const normalize = (value) =>
     .normalize('NFKD')
     .toLowerCase()
     .replace(/[\p{M}\s\p{P}]/gu, '')
+function sameName(rows,value,except){
+  return rows.some((row) => row.id !== except && normalize(row.name) === normalize(value))
+}
 async function duplicate(c, value) {
   const rows = await c.all('SELECT id,name FROM person')
-  return rows.some((row) => row.id !== c.me?.id && normalize(row.name) === normalize(value))
+  return sameName(rows,value,c.me?.id)
 }
 export async function createClaimCode(c, person, email) {
   const row = missing(
@@ -223,7 +226,7 @@ async function profileGuide(c) {
   if (p?.status !== 'member') return
   const last = await c.one(
     `SELECT action FROM audit WHERE target=$1 AND action IN
-      ('join','separate profile','claim','event.connect','profile.connect',
+      ('membership.started','join','separate profile','claim','event.connect','profile.connect',
        'profile.public','profile.members','profile.private')
      ORDER BY id DESC LIMIT 1`,
     p.id,
@@ -234,6 +237,7 @@ async function profileGuide(c) {
 }
 
 export const peopleActions = {
+  ...membershipActions(sameName),
   sessionStatus: action({}, async (c) => ({ status: c.me?.status, staff: c.staff, owner: c.owner })),
   state: action({}, async (c) => {
     if (!c.user) return { local: c.local }
@@ -259,6 +263,7 @@ export const peopleActions = {
           )
         : {}),
       profileGuide: await profileGuide(c),
+      ...(await membershipState(c)),
       staff: c.staff,
       owner: c.owner,
       reminder: c.staff ? await nextReminder(c) : undefined,
@@ -288,7 +293,7 @@ export const peopleActions = {
           (SELECT decision FROM request_review WHERE ticket=request.id) AS decision,
           CASE WHEN kind='profile claim' THEN detail::jsonb->>'status' END AS claim_status,
           CASE WHEN kind=$2 THEN split_part(detail,chr(10),1) END AS idea_title
-          FROM request WHERE account=$1 ORDER BY created_at DESC`,
+          FROM request WHERE account=$1 AND kind<>'membership' ORDER BY created_at DESC`,
         c.user.id,
         ideaKind,
         c.me?.id ?? null,
@@ -344,39 +349,8 @@ export const peopleActions = {
     return { person, records: await records(c, person.id, true) }
   }),
   join: action(
-    { name, institution: short(180), agree: z.literal(true), visibility: publicListing },
-    async (c, data) => {
-      check(!c.me || ['left', 'guest'].includes(c.me.status))
-      if (!c.me) await checkNoClaim(c, c.user.id)
-      if (!c.me)
-        check(
-          !(await c.one(
-            'SELECT 1 FROM event_claim WHERE recipient=$1 AND expires>now()',
-            recipientKey(c.secret, c.user.email),
-          )),
-          'Review your existing event record in My TMM before joining.',
-          409,
-        )
-      await c.one('SELECT pg_advisory_xact_lock(930052)')
-      if (!c.me && (await duplicate(c, data.name))) {
-        return request(c, 'possible duplicate', data.name + ' · ' + data.institution)
-      }
-      const row = c.me
-        ? await c.one(
-            `UPDATE person SET status='member',visibility='public',agreed_at=now() WHERE id=$1 RETURNING id`,
-            c.me.id,
-          )
-        : await c.one(
-            `INSERT INTO person(name,institution,account,status,agreed_at,visibility)
-          VALUES ($1,$2,$3,'member',now(),'public') RETURNING id`,
-            data.name,
-            data.institution,
-            c.user.id,
-          )
-      await c.one('INSERT INTO membership(person) VALUES ($1)', row.id)
-      await c.audit('join', row.id)
-      return { note: 'Your profile is now listed in People.' }
-    },
+    { name, institution:required(180), group:required(160), interests:required(360),website:web.default(''),orcid:orcid.default(''),agree:z.literal(true),visibility:publicListing },
+    submitMembership,
   ),
   previewInvite: action({ code: inviteCode }, async (c, { code }) => {
     const { name, institution, status, visibility } = await invitation(c, code)
@@ -651,7 +625,7 @@ export const peopleActions = {
         p,
       ),
       requests: await c.all(
-        `SELECT kind,CASE WHEN kind='profile claim' THEN (detail::jsonb-'stamp'-'revision'-'notice')::text
+        `SELECT kind,CASE WHEN kind IN ('profile claim','membership') THEN (detail::jsonb-'stamp'-'revision'-'notice')::text
            ELSE detail END AS detail,created_at,resolved_at FROM request WHERE account=$1`,
         c.user.id,
       ),
@@ -728,6 +702,7 @@ export const peopleActions = {
       await checkReviewRevision(c, d.ticket, d.revision)
       check(!(await c.one('SELECT id FROM person WHERE account=$1', row.account)))
       await checkNoClaim(c, row.account)
+      await closeClaims(c,row.account)
       const person = await c.one(
         `INSERT INTO person(name,institution,account,status,agreed_at,visibility)
       VALUES($1,$2,$3,'member',now(),'public') RETURNING id`,

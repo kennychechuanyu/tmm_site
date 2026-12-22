@@ -19,4 +19,5 @@ TO tmm_web;
 GRANT SELECT, INSERT ON tmm.finance_entry, tmm.finance_receipt, tmm.audit, tmm.strong_session, tmm.delivery TO tmm_web;
 GRANT USAGE ON SEQUENCE tmm.audit_id_seq TO tmm_web;
 GRANT SELECT, DELETE ON tmm.staff, tmm.event_claim TO tmm_web;
+GRANT SELECT ON tmm.membership_reviewer TO tmm_web;
 COMMIT;

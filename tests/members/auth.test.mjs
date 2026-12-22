@@ -63,7 +63,7 @@ test('Verified account, sign-in choices, password reset and authenticator enforc
   await anon('queue', {}, 401)
   await anon('state', {}, 403, { origin: 'https://example.test' })
   const alice = await account(config, email)
-  await alice('join', { name: 'Alice Tester', institution: 'Test', agree: true })
+  await alice.seedMember({ name: 'Alice Tester', institution: 'Test', agree: true })
   await alice('queue', {}, 403)
   await anon('sendCode', { email })
   const otp = code(config, email)

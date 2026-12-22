@@ -4,7 +4,7 @@ import { action, check, id, missing, requireStaff, short } from './core.mjs'
 import { ideaKind, volunteerKind, interestKind } from './open-call.mjs'
 
 // Shared by the inbox, its count and every handoff. Claims have their own owner-only policy.
-export const reviewable = `r.kind<>'profile claim' AND r.resolved_at IS NULL
+export const reviewable = `r.kind NOT IN ('profile claim','membership') AND r.resolved_at IS NULL
   AND r.account IS DISTINCT FROM $1 AND r.person IS DISTINCT FROM $2
   AND NOT EXISTS (SELECT 1 FROM post t WHERE t.id=r.target AND t.person=$2 AND r.kind='post report')`
 

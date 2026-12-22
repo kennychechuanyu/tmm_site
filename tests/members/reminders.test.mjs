@@ -11,7 +11,7 @@ import { reminderCalendar } from '../../src/members/calendar.js'
 
 async function member(c, name, staff = false) {
   const post = await account(c, name.toLowerCase() + '@example.test')
-  await post('join', { name, institution: 'Example', agree: true })
+  await post.seedMember({ name, institution: 'Example', agree: true })
   const { me } = await post('state')
   if (staff) await c.pool.query('INSERT INTO staff(person) VALUES ($1)', [me.id])
   return { post, id: me.id }

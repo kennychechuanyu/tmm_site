@@ -105,6 +105,7 @@ export function login() {
   const switchStep = (key) => switchAuth(key, document.querySelector('.welcome input[name=email]')?.value.trim() ?? address)
   const activityName = activities.find((a) => a.slug === app.next?.split('/')[1])?.name
   const guidance = {
+    join: app.next === 'join/status' ? 'Sign in to check your membership application or reply to a question.' : 'Create your account, then apply for free membership. A coordinator will review your application before your profile appears in People.',
     organize: activityName && 'Sign in to help organize the ' + activityName + '.',
     interest: activityName && 'Sign in to get an email when registration opens for the ' + activityName + '.',
     board: html`Sign in to the members-only Community board to post a question or reply privately. <a href="/community/#board">How introductions work →</a>`,
@@ -158,7 +159,7 @@ export function login() {
     content = form(
       'Send verification code',
       html`
-      <p>${step === 'code' ? 'For verified accounts without two-step sign-in. Coordinators and organizers use a password.' : step === 'reset' ? 'Set a new password with your verified email.' : 'Use an email you expect to keep. We’ll send you a code to set your password. After signing in, join for free or connect an existing record.'}</p>
+      <p>${step === 'code' ? 'For verified accounts without two-step sign-in. Coordinators and organizers use a password.' : step === 'reset' ? 'Set a new password with your verified email.' : 'Use an email you expect to keep. We’ll send you a code to set your password. After signing in, apply for free membership or connect an existing record.'}</p>
       ${email('email', 'Sign-in email', address)}
     `,
       async ({ email }) => {
@@ -199,28 +200,35 @@ export function login() {
     </div>`
 }
 const rules = html`I agree to respectful academic exchange. I will share only material I have permission to share, protect other members’ details and avoid unsolicited advertising. <a href="#privacy" target="_blank" rel="noopener">Read about data and visibility ↗</a>`
-function afterJoin() {
-  const target = location.hash.slice(1)
-  if (activities.some((a) => target === 'organize/' + a.slug || target === 'interest/' + a.slug))
-    return target
-  return /^(?:activities(?:\/(?:propose|schedule|[0-9a-f-]{36}))?|board(?:\/(?:post|introductions))?|directory|records|profile)$/.test(
-    target,
-  )
-    ? target
-    : 'overview'
+function joinForm(me) {
+  const a=app.state.application
+  if(a?.revision){
+    const ref={ticket:a.ticket,revision:a.revision}
+    return html`<section class="panel">
+      <h2>${a.status==='clarification'?'More information needed':'Application under review'}</h2>
+      ${a.addressChanged && html`<p>Your sign-in address has changed. Withdraw and reapply to confirm your new address.</p>`}
+      ${me && me.name !== a.name && html`<p>Your certificate name differs from this application. Withdraw and reapply with your connected name, or contact the team for a correction.</p>`}
+      <p>${a.name} · ${a.group} · ${a.institution}</p><p>${a.interests}</p>
+      ${a.question && html`<p><strong>Question from the coordinating team</strong><br>${a.question}</p>`}
+      ${a.answer && html`<p>Your reply · ${a.answer}</p>`}
+      ${!a.addressChanged && (a.status==='clarification' ? form('Send reply',area('answer','Your reply','',1000),d=>change('replyMembership',{...ref,...d}))
+        : html`<p>We’ll email you when a coordinator responds. Your profile won’t appear in People until approved.</p>`)}
+      ${act('Withdraw application','withdrawMembership',ref,'link','Withdraw your application? You can apply again.')}
+    </section>`
+  }
+  return html`${a?.status==='declined' && html`<p>Your last application was declined. You can apply again or <a href="/contact/">contact us</a>.</p>`}
+    ${form('Apply for membership',html`
+      <p>A coordinator will review your application. We’ll email you the decision or ask for more information in My TMM.</p>
+      ${me ? html`<p>Apply as ${me.name}. Your records will stay connected.</p>` : text('name','Full name','',{max:120})}
+      ${text('institution','Institution or organization',me?.institution,{hint:'University, employer or Independent'})}
+      ${text('group','Department or field',me?.profile.group,{max:160})}
+      ${area('interests','Research interests',me?.profile.interests,360)}
+      ${fold('Website and ORCID (optional)',html`${text('website','Website',me?.profile.website,{type:'url',max:400,optional:true,hint:'https://'})}
+        ${text('orcid','ORCID',me?.profile.orcid,{optional:true,hint:'0000-0000-0000-000X',max:19})}`)}
+      <p>Once approved, these details will be public in <a href="/people/">People</a>. Your sign-in email and certificates stay private unless you share them.</p>
+      ${me && html`<p>Your saved profile details, including any public contact email and photo, will also be public.</p>`}
+      ${agree(rules)}`,d=>change('join',me?{...d,name:me.name}:d))}`
 }
-const joinForm = (me) =>
-  form(
-    'Join TMM',
-    html`
-  ${me ? html`<p>Join as ${me.name}. Your existing records will stay connected.</p>` : html`${text('name', 'Full name', '', { max: 120 })}
-    ${text('institution', 'Institution or organization (you can add this later)', '', { optional: true, hint: 'University, employer or Independent' })}`}
-  <p>To complete your profile after joining, add your affiliation, department or field, and research interests. Independent members and practitioners are welcome.</p>
-  <p>Joining lists your name, affiliation and profile details publicly in <a href="/people/">People</a>. Your sign-in email and certificates stay private unless you share them.</p>
-  ${me?.status === 'left' && html`<p>Rejoining will also republish your saved profile details, including any public contact email and photo.</p>`}
-  ${agree(rules)}`,
-    (d) => change('join', me ? { ...d, name: me.name, institution: me.institution } : d, afterJoin()),
-  )
 export async function connect() {
   if (app.state.me) {
     return html`<section>
@@ -266,6 +274,7 @@ export async function connect() {
     return html`${heading('Attendance certificate', 'No automatic match for this email. You can request a private review without joining TMM.')}
       ${attendanceHelp(true)}
       <p>Already listed in People? <a href="#claim/search">Connect your member profile →</a></p>`
+  if (app.state.application?.revision) return html`${heading('TMM membership')}${joinForm()}<p><a href="#attendance">Get an attendance certificate as a guest →</a></p>`
   const { people, pending, previous } = await api('claimOptions')
   if (pending) return pendingProfile(pending)
   const person = manual && people.find((p) => p.id === selected)
@@ -435,7 +444,7 @@ export function privacy() {
     <h2>Account and directory</h2>
     <p>To claim a public profile with another email, select it after signing in. The network owner checks your identity and verified address before connecting it. We email your verified sign-in address when your request is approved, declined or needs more information. Questions and replies stay in My TMM and are removed from the request when it closes. You can withdraw a pending claim at any time.</p>
     <p>Signing in, joining TMM and subscribing to the mailing list are separate choices. We use your sign-in address to verify access, send account messages and handle requests. Your sign-in address stays out of the directory unless you add it as a contact address.</p>
-    <p>Joining TMM creates a public listing in People. Anyone can see your name, affiliation, photo and other profile details you provide. A My TMM account alone does not create a listing. Guests can collect attendance certificates without joining. Published event programs and news are separate.</p>
+    <p>A coordinator reviews your application, including your verified email and profile details. We email you when a decision or question is ready. Approval creates a public listing in People. Anyone can see your name, affiliation, photo and other profile details you provide. A My TMM account alone does not create a listing. Guests can collect attendance certificates without joining. Published event programs and news are separate.</p>
     <p>Selected works and your notes have the same audience as your profile. When you choose <strong>Import from DOI</strong>, TMM sends the DOI to Crossref to retrieve publication details. We don’t send your profile or email. You can also add a work manually.</p>
     <h2>Activities and collaboration</h2>
     <p>Only the coordinating team reviews activity ideas, volunteer applications and registration notice requests. You can withdraw a pending response in My activities. A notice request covers one activity and is separate from the mailing list.</p>

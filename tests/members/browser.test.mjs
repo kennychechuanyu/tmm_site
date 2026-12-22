@@ -7,11 +7,11 @@ import { serve } from '../../scripts/members/http.mjs'
 import { sample, sampleAddress } from '../../scripts/members/sample.mjs'
 import { account, client, code, password } from './client.mjs'
 
-test('A new member can defer review and complete an independent profile with just four fields', async (t) => {
+test('An existing member can defer review and complete an independent profile with just four fields', async (t) => {
   const c = await serve({ dist: '.members-dist' })
   t.after(() => c.stop())
   const address = 'independent@example.test'
-  await account(c, address)
+  await (await account(c, address)).seedMember({name:'Example Consultant',institution:''})
   const browser = await chromium.launch()
   t.after(() => browser.close())
   const page = await browser.newPage({ viewport: { width: 360, height: 800 } })
@@ -27,9 +27,6 @@ test('A new member can defer review and complete an independent profile with jus
   }
   await page.goto(c.origin + '/my-tmm/')
   await signIn()
-  await input('name').fill('Example Consultant')
-  await input('agree').check()
-  await button('Join TMM').click()
   await review.waitFor()
   await button('Do this later').click()
   await page.getByText('You can finish this later under Profile.').waitFor()
@@ -417,7 +414,7 @@ test('Certificate filters keep each event together and annual exports include on
   t.after(() => c.stop())
   const email = 'archive@example.test'
   const post = await account(c, email)
-  await post('join', { name: 'Archive Example', institution: 'Lab', agree: true })
+  await post.seedMember({ name: 'Archive Example', institution: 'Lab', agree: true })
   const { me } = await post('state')
   const {
     rows: [approver],

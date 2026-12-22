@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { applyInBrowser } from './client.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { serve } from '../../scripts/members/http.mjs'
@@ -278,7 +279,7 @@ test('Visitors can find people and return to an activity after joining on mobile
   assert.equal(await frame.locator('select[name=visibility]').count(), 0)
   assert.equal(await frame.locator('[name=languages]').count(), 0)
   await field('agree').check()
-  await button('Join TMM').click()
+  await applyInBrowser(c,page,frame)
   await frame.locator('.current-activity').getByText(activity.title, { exact: true }).waitFor()
   await button('Register').waitFor()
   await fit('Selected activity')

@@ -137,6 +137,8 @@ const emailLoginAllowed = `SELECT 1 FROM "user" u WHERE u.email=$1 AND u."emailV
   AND NOT coalesce(u."twoFactorEnabled",false)
   AND NOT EXISTS (SELECT 1 FROM person p WHERE p.account=u.id AND (
     EXISTS (SELECT 1 FROM staff f WHERE f.person=p.id) OR
+    EXISTS (SELECT 1 FROM membership_reviewer r JOIN membership m ON m.id=r.term
+      WHERE m.person=p.id AND m.ended IS NULL AND r.account=u.id) OR
     EXISTS (SELECT 1 FROM organizer o WHERE o.person=p.id AND o.expires>now())))`
 const password = z.string().min(1).max(credentialLimit)
 const newPassword = password.regex(newPasswordPattern)

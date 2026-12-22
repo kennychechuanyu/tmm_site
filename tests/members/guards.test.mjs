@@ -75,7 +75,7 @@ test('Only opted-in recipients can receive updates and they can cancel undeliver
   const c = await serve()
   t.after(() => c.stop())
   const post = await account(c, 'notices@example.test')
-  await post('join', { name: 'Updates Test', institution: 'Lab', agree: true })
+  await post.seedMember({ name: 'Updates Test', institution: 'Lab', agree: true })
   const db = queries(c.pool)
   const person = (await post('state')).me.id
   await notify(db, person, 'board')

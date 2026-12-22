@@ -53,6 +53,8 @@ export async function checkNoClaim(c, account) {
 
 // Also called when another connection route wins the race for the same person.
 export async function closeClaims(c, account, person = null) {
+  await c.one(`UPDATE request SET detail='{"status":"closed"}',resolved_at=now()
+    WHERE kind='membership' AND account=$1 AND resolved_at IS NULL`,account)
   const closed = await c.all(
     `UPDATE request SET detail='{"status":"closed"}',resolved_at=now()
     WHERE kind=$1 AND resolved_at IS NULL AND (account=$2 OR target=$3) RETURNING id`,
@@ -167,6 +169,7 @@ export const profileClaims = {
     async (c, d) => {
       check(!c.me)
       requireVerifiedSession(c)
+      check(!(await c.one("SELECT 1 FROM request WHERE kind='membership' AND account=$1 AND resolved_at IS NULL",c.user.id)), 'Withdraw your membership application before requesting a profile.',409)
       await checkNoClaim(c, c.user.id)
       await limit(c.db, c.secret, 'profile-claims', c.user.id, 5, 86400)
       const profile = await candidate(c, d.person)

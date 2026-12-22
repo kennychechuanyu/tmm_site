@@ -10,3 +10,9 @@ CREATE TABLE IF NOT EXISTS tmm.request_review (
   changed_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 REVOKE ALL ON tmm.request_review FROM PUBLIC;
+
+CREATE TABLE IF NOT EXISTS tmm.membership_reviewer (
+  term uuid PRIMARY KEY REFERENCES tmm.membership(id),
+  account text NOT NULL REFERENCES tmm."user"(id) ON DELETE CASCADE
+);
+REVOKE ALL ON tmm.membership_reviewer FROM PUBLIC;

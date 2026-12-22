@@ -35,6 +35,12 @@ If you selected the wrong profile, search again. If you think we made a mistake,
   },
 }
 
+const membershipMessages = {
+  approved: { subject: 'Welcome to TMM', text: home => `Your membership has been approved. Your profile is now public in People. Review your details in My TMM.\n${home}#profile` },
+  clarification: { subject: 'A question about your TMM membership application', text: home => `Please sign in to My TMM to read the question and reply. Please don’t send identity documents or access codes.\n${home}#join/status` },
+  declined: { subject: 'Your TMM membership application', text: home => `We couldn’t approve your application. Your account and certificates are unaffected. You can apply again or contact the coordinating team.\n${home}#join/status` },
+}
+
 const recipient = (secret, ticket, account, email) =>
   digest(secret, 'profile-claim-mail', JSON.stringify([ticket, account, email]))
 
@@ -51,7 +57,7 @@ export async function notifyApplicant(c, ticket, applicant, note, profileVersion
   }
   await c.one(
     `UPDATE request SET detail=jsonb_set(detail::jsonb,'{notice}',$2::jsonb)::text
-     WHERE id=$1 AND kind='profile claim'`,
+     WHERE id=$1 AND kind IN ('profile claim','membership')`,
     ticket,
     JSON.stringify(notice),
   )
@@ -71,18 +77,18 @@ export async function notifyApplicant(c, ticket, applicant, note, profileVersion
   return response
 }
 
-const pending = `(CASE WHEN kind='profile claim' THEN detail::jsonb->'notice' END)`
+const pending = `(CASE WHEN kind IN ('profile claim','membership') THEN detail::jsonb->'notice' END)`
 
 async function deliverClaimNotice(config, ticket, id) {
   const item = await transaction(config.pool, async ({ one }) => {
     const row = await one(
-      `SELECT r.detail,r.account,u.email,u."emailVerified" AS verified,
+      `SELECT r.kind,r.detail,r.account,u.email,u."emailVerified" AS verified,
         p.account AS linked,p.status AS membership,p.visibility,p.profile_version,
         EXISTS(SELECT 1 FROM person a WHERE a.account=r.account) AS connected,
         EXISTS(SELECT 1 FROM request newer WHERE newer.account=r.account AND newer.kind=r.kind
           AND newer.created_at>r.created_at) AS superseded
-       FROM request r LEFT JOIN "user" u ON u.id=r.account LEFT JOIN person p ON p.id=r.target
-       WHERE r.id=$1 AND r.kind='profile claim' FOR UPDATE OF r SKIP LOCKED`,
+       FROM request r LEFT JOIN "user" u ON u.id=r.account LEFT JOIN person p ON p.id=CASE WHEN r.kind='membership' THEN r.person ELSE r.target END
+       WHERE r.id=$1 AND r.kind IN ('profile claim','membership') FOR UPDATE OF r SKIP LOCKED`,
       ticket,
     )
     if (!row) return
@@ -107,10 +113,10 @@ async function deliverClaimNotice(config, ticket, id) {
       ticket,
       JSON.stringify(notice),
     )
-    return { email: row.email, status, notice }
+    return { email: row.email, status, notice, kind: row.kind }
   })
   if (!item) return 'skipped'
-  const message = messages[item.status]
+  const message = (item.kind === 'membership' ? membershipMessages : messages)[item.status]
   const text = message.text((config.publicOrigin ?? config.origin) + '/my-tmm/') + '\n\nTMM Network'
   const receipt = [ticket, id, item.notice.attempts]
   const guard = `WHERE id=$1 AND ${pending}->>'id'=$2 AND (${pending}->>'attempts')::int=$3`
@@ -132,6 +138,9 @@ async function deliverClaimNotice(config, ticket, id) {
 
 function stillRelevant(row, status, notice) {
   if (status === 'approved') return row.linked === row.account && row.membership === 'member'
+  if (row.kind === 'membership') return !row.superseded &&
+    (!row.connected || (row.linked === row.account && ['guest','left'].includes(row.membership))) &&
+    ['clarification','declined'].includes(status)
   if (row.connected || row.superseded) return false
   if (status === 'declined') return true
   return (

@@ -11,7 +11,7 @@ test('An organizer can manage one assigned event but cannot approve their own co
   t.after(() => c.stop())
   const email = 'local-organizer@example.test'
   const post = await account(c, email)
-  await post('join', { name: 'Local Organizer', institution: 'Example Institute', agree: true })
+  await post.seedMember({ name: 'Local Organizer', institution: 'Example Institute', agree: true })
   const setup = await post('enroll', { password })
   await post('challenge', { code: totp(setup.key), recovery: false })
   const person = (await post('state')).me.id

@@ -66,7 +66,7 @@ test('Only the owner can approve a verified profile claim. Other claims, links a
   const post = await account(c, newAddress)
   const old = await account(c, oldAddress)
   const staff = await account(c, 'coordinator@example.test')
-  await staff('join', { name: 'Another coordinator', institution: 'Lab', agree: true })
+  await staff.seedMember({ name: 'Another coordinator', institution: 'Lab', agree: true })
   const setup2 = await staff('enroll', { password })
   await staff('challenge', { code: totp(setup2.key), recovery: false })
   await db.one('INSERT INTO staff(person) VALUES($1)', (await staff('state')).me.id)
@@ -91,7 +91,7 @@ test('Only the owner can approve a verified profile claim. Other claims, links a
   await other('requestProfile', input, 409)
   await post('requestProfile', input)
   await post('requestProfile', input, 409)
-  await post('join', { name: 'New Person', institution: 'Lab', agree: true }, 409)
+  await post('join', { name: 'New Person', institution: 'Lab',group:'Field',interests:'Test', agree: true }, 409)
   await post('records', {}, 403)
   await other('requestProfile', await choice(other))
   const pending = (await post('claimOptions')).pending

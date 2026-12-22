@@ -11,7 +11,7 @@ import { join } from 'node:path'
 
 async function coordinator(c, email, owner = false) {
   const post = await account(c, email)
-  await post('join', {
+  await post.seedMember({
     name: owner ? 'Finance Owner' : 'Finance Reviewer',
     institution: 'Example',
     agree: true,
@@ -50,7 +50,7 @@ test('Only authenticated coordinators can see finances and only the appointed ow
   const entry = item()
   await client(c)('finance', {}, 401)
   const member = await account(c, 'ordinary@example.test')
-  await member('join', { name: 'Ordinary Member', institution: 'Example', agree: true })
+  await member.seedMember({ name: 'Ordinary Member', institution: 'Example', agree: true })
   await member('finance', {}, 403)
   const { post: owner } = await coordinator(c, 'test-primary@example.test', true)
   const { post: viewer, person, key } = await coordinator(c, 'test-coord@example.test')
@@ -203,7 +203,7 @@ test('Receipts are private, sealed, bound to one ledger entry and included in a 
   const { post: owner } = await coordinator(c, 'finance-primary@example.test', true)
   const { post: reader, person } = await coordinator(c, 'finance-reader@example.test')
   const member = await account(c, 'member@example.test')
-  await member('join', { name: 'Member', institution: 'Example', agree: true })
+  await member.seedMember({ name: 'Member', institution: 'Example', agree: true })
   const bytes = await receiptPdf()
   const pdf = bytes.toString('base64')
   const entry = { ...item(), fingerprint: createHash('sha256').update(bytes).digest('hex') }

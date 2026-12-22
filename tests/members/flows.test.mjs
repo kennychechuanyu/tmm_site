@@ -9,7 +9,7 @@ import { queries } from '../../members/core.mjs'
 
 const member = async (c, slug) => {
   const post = await account(c, slug + '@example.test')
-  await post('join', { name: 'Test ' + slug, institution: 'Research lab', agree: true })
+  await post.seedMember({ name: 'Test ' + slug, institution: 'Research lab', agree: true })
   return post
 }
 const enroll = async (post) => {
@@ -78,8 +78,8 @@ test('The inaugural program, verified claims, guests, opt-in records and withdra
   const other = await account(c, 'other@example.test')
   const anon = client(c)
   const reg = { name: 'Kenny Yu', institution: 'KU Leuven', agree: true }
-  await other('join', reg)
-  await other('join', reg)
+  // Legacy duplicate tickets can still be resolved after the migration.
+  await c.pool.query(`INSERT INTO request(account,kind,detail) SELECT id,'possible duplicate',$1 FROM "user" WHERE email='other@example.test'`,[reg.name])
   assert.equal((await other('state')).requests.length, 1)
   assert.equal((await other('state')).me, undefined)
   await kenny('invite', { person, email, verified: true }, 403)

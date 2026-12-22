@@ -245,6 +245,7 @@ export async function inbox(id, filter) {
         (waiting.length ? ' Awaiting replies (' + waiting.length + ').' : ''),
       app.state.owner ? 'Network owner' : 'Coordinating team',
     )}
+    <p><a href="#membership">Membership applications (${app.state.membershipCount} to review) →</a></p>
     <nav class="hub-filters" aria-label="Filter requests">
       ${Object.entries(filters).map(([key, [name, test]]) => html`<a href=${path(key)} aria-current=${key === filter ? 'page' : 'false'}>${name} (${all.filter(test).length})</a>`)}
     </nav>
