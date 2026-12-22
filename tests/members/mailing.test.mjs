@@ -132,6 +132,20 @@ test('Mobile mailing links, owner preview and searchable membership records', as
   await frame.locator('.recipient-options input').first().check()
   await field('subject').fill('Next event')
   await field('body').fill('A private preview')
+  await field('timing').selectOption('scheduled')
+  await field('when').fill('2035-02-01T10:00')
+  await frame
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'File.pdf', mimeType: 'application/pdf', buffer: pdf })
+  await frame.getByText('File.pdf (1 KB)', { exact: false }).first().waitFor()
+  await click('Save draft')
+  await frame.getByRole('link', { name: 'Next event' }).click()
+  await frame.getByText('File.pdf (1 KB)', { exact: false }).first().waitFor()
+  await click('Preview announcement')
+  await frame.getByText('Schedule announcement').waitFor()
+  await click('Remove')
+  assert.equal(await frame.locator('#mail-files p').count(), 0)
+  assert.equal(await frame.getByText('Schedule announcement').count(), 0)
   await click('Preview announcement')
   await frame.getByText('Schedule announcement').waitFor()
   await field('body').fill('A revised preview')
@@ -327,4 +341,65 @@ test('A targeted announcement never expands to the whole list and checks members
     ['one@example.test'],
   )
   assert.ok(!c.inbox[0].text.includes('two@example.test'))
+})
+
+const pdf = Buffer.from('%PDF-1.7\nstartxref\n12\n%%EOF')
+test('Private drafts, signed attachments, scheduling and immediate delivery', async (t) => {
+  const { c, owner, visitor } = await setup(t)
+  await c.pool.query(
+    "INSERT INTO subscriber(email,mode,source) VALUES('reader@example.test','each','account')",
+  )
+  const file = { name: 'Programme.pdf', data: pdf.toString('base64') }
+  const base = {
+    subject: 'Conference',
+    body: 'Programme enclosed',
+    audience: 'all',
+    attachments: [file],
+    timing: 'now',
+  }
+  await visitor('saveMailDraft', base, 401)
+  await owner('saveMailDraft', { ...base, attachments: [{ ...file, name: '../test.pdf' }] }, 400)
+  await owner('previewBulletin', { ...base, attachments: [{ ...file, data: 'YQ==' }] }, 400)
+  const large = Buffer.from('%PDF-1.7\n' + ' '.repeat(1400000) + '\nstartxref\n12\n%%EOF').toString('base64')
+  await owner(
+    'saveMailDraft',
+    {
+      ...base,
+      attachments: [
+        { ...file, data: large },
+        { name: 'two.pdf', data: large },
+      ],
+    },
+    413,
+  )
+  const { draft } = await owner('saveMailDraft', { ...base, subject: '' })
+  const saved = await owner('readMailDraft', { id: draft.id })
+  assert.deepEqual(saved.attachments, [file])
+  const updated = await owner('saveMailDraft', { ...base, draft })
+  await owner('deleteMailDraft', { draft }, 409)
+  const schedule = {
+    ...base,
+    draft: updated.draft,
+    timing: 'scheduled',
+    when: '2035-01-02T18:00',
+    zone: 'Europe/Brussels',
+  }
+  for (const when of ['2020-01-01T10:00', '2030-03-31T02:30', '2030-10-27T02:30', '2030-02-31T12:50'])
+    await owner('previewBulletin', { ...schedule, when }, 400)
+  const { key, signature, sendAt } = await owner('previewBulletin', schedule)
+  assert.equal(sendAt, '2035-01-02T17:00:00.000Z')
+  const payload = { ...schedule, key, signature, agree: true }
+  await owner('queueBulletin', { ...payload, attachments: [] }, 409)
+  await owner('queueBulletin', { ...payload, timing: 'now' }, 409)
+  await owner('queueBulletin', payload)
+  assert.equal((await owner('mailingAdmin')).drafts.length, 0)
+  c.inbox.length = 0
+  await deliverBulletins({ ...c, pool: c.runtime })
+  assert.equal(c.inbox.length, 0)
+  const next = await owner('previewBulletin', base)
+  await owner('cancelBulletin', { bulletin: key })
+  await owner('queueBulletin', { ...base, key: next.key, signature: next.signature, agree: true })
+  assert.equal(c.inbox.length, 1)
+  assert.deepEqual(c.inbox[0].attachments[0].content, pdf)
+  assert.equal(c.inbox[0].attachments[0].filename, file.name)
 })

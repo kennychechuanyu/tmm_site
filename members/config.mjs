@@ -73,9 +73,9 @@ export function configuration(env) {
     pool,
     mailLimit: cap,
     verifyMail: () => smtp.verify(),
-    mail: async (to, subject, text, optional = false) => {
+    mail: async (to, subject, text, optional = false, attachments = []) => {
       await reserveDelivery(pool, cap, optional)
-      await smtp.sendMail({ from: { name: 'TMM Network', address: from }, replyTo: from, to, subject, text })
+      await smtp.sendMail({ from: { name: 'TMM Network', address: from }, replyTo: from, to, subject, text, attachments })
     },
   }
 }

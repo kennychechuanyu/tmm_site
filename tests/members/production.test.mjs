@@ -263,6 +263,40 @@ test('Fresh installation, encrypted PostgreSQL, STARTTLS mail, activation and th
     assert.match(smtp.messages[1], /Two-step sign-in was turned on/)
     assert.equal((await runtime.pool.query('SELECT count(*)::int AS n FROM delivery')).rows[0].n, 2)
     await assert.rejects(runtime.pool.query('DELETE FROM audit'), { code: '42501' })
+    await assert.rejects(runtime.pool.query('INSERT INTO mail_wakeup DEFAULT VALUES'), { code: '42501' })
+    const { default: wake } = await import('../../api/membership-mail.js')
+    const operator = databaseConfiguration({ ...settings, TMM_DATABASE_URL: settings.TMM_OWNER_URL })
+    try {
+      const file = Buffer.from('%PDF-1.7\nstartxref\n12\n%%EOF').toString('base64')
+      await operator.pool.query(
+        `WITH reader AS (
+          INSERT INTO subscriber(email,mode,source) VALUES('reader@example.test','each','account')
+          RETURNING id,revision
+        ), message AS (
+          INSERT INTO bulletin(id,author,subject,body,attachments)
+          SELECT gen_random_uuid(),id,'Event','Programme attached',$1 FROM person LIMIT 1 RETURNING id
+        )
+        INSERT INTO bulletin_delivery(bulletin,subscriber,revision)
+        SELECT message.id,reader.id,reader.revision FROM message,reader`,
+        [JSON.stringify([{ name: 'agenda.pdf', data: file }])],
+      )
+      const { rows } = await operator.pool.query(
+        "INSERT INTO mail_wakeup(expires) VALUES(now()+interval '1 minute') RETURNING ticket",
+      )
+      const trigger = async (ticket) => {
+        const response = { setHeader() {}, end() {} }
+        await wake({ method: 'POST', headers: { host: 'tmmpsych.org', authorization: 'Bearer ' + ticket } }, response)
+        return response.statusCode
+      }
+      assert.equal(await trigger('invalid'), 401)
+      assert.equal(await trigger(rows[0].ticket), 204)
+      assert.equal(await trigger(rows[0].ticket), 401)
+      assert.equal(smtp.messages.length, 3)
+      assert.match(smtp.messages[2], /Content-Disposition: attachment; filename=agenda.pdf/i)
+      assert.ok(smtp.messages[2].includes(file))
+    } finally {
+      await operator.pool.end()
+    }
   } finally {
     await runtime.pool.end()
   }

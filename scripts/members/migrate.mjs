@@ -43,7 +43,8 @@ export async function migrate(config) {
   await installRequestReview(pool)
   await installWorkspace(pool)
   const list = await readFile(new URL('../../members/mailing-list.sql', import.meta.url), 'utf8')
-  await transaction(pool, ({ db }) => db.query(list))
+  const options = await readFile(new URL('../../members/bulletin-options.sql', import.meta.url), 'utf8')
+  await transaction(pool, ({ db }) => db.query(list + '\n' + options))
 }
 
 export async function grants(pool) {

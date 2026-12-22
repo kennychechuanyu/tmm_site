@@ -16,6 +16,7 @@ const tables = [
   'subscriber',
   'member_delivery',
   'bulletin',
+  'mail_draft',
   'activity',
   'organizer',
   'registration',
@@ -34,6 +35,7 @@ const tables = [
   'member_notice',
 ]
 const transient = [
+  'mail_wakeup',
   'list_confirmation',
   'bulletin_delivery',
   'session',
@@ -130,7 +132,10 @@ export async function restoreBackup(config, path) {
   return transaction(config.pool, async (db) => {
     const columns = await schema(db)
     // Older backups have no owner grant. Both fields restore as NULL.
-    const beforeDelivery = columns.filter(c => c.table_name !== 'member_delivery')
+    const beforeSchedule = columns.filter((c) =>
+      !['mail_draft','mail_wakeup'].includes(c.table_name) &&
+      !(c.table_name === 'bulletin' && ['send_at','zone','attachments'].includes(c.column_name)))
+    const beforeDelivery = beforeSchedule.filter(c => c.table_name !== 'member_delivery')
     const beforeList = beforeDelivery.filter((c) => !['subscriber','bulletin','list_confirmation','bulletin_delivery'].includes(c.table_name))
     const beforeMembershipReview = beforeList.filter((c) => c.table_name !== 'membership_reviewer')
     const beforeWorkspace = beforeMembershipReview.filter((c) => !['plan_session', 'member_notice'].includes(c.table_name))
@@ -150,6 +155,7 @@ export async function restoreBackup(config, path) {
     if (
       ![
         columns,
+        beforeSchedule,
         beforeDelivery,
         beforeList,
         beforeMembershipReview,
@@ -178,6 +184,7 @@ export async function restoreBackup(config, path) {
           'subscriber',
           'member_delivery',
           'bulletin',
+          'mail_draft',
           'membership_reviewer',
           'request_review',
           'plan_session',
@@ -187,6 +194,10 @@ export async function restoreBackup(config, path) {
       )
         continue
       if (typeof data.rows[table] !== 'string') throw Error('Missing backup table.')
+      if (table === 'bulletin' && !data.columns.some(c => c.table_name === table && c.column_name === 'send_at'))
+        data.rows[table] = JSON.stringify(JSON.parse(data.rows[table]).map(row => ({
+          ...row, send_at: row.created_at, zone: 'UTC', attachments: []
+        })))
       await db.one(
         `INSERT INTO tmm."${table}" OVERRIDING SYSTEM VALUE SELECT * FROM jsonb_populate_recordset(NULL::tmm."${table}",$1::jsonb)`,
         data.rows[table],

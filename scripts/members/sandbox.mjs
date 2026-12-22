@@ -121,8 +121,8 @@ export async function sandbox({
       inbox,
       stop,
       origin: 'http://' + host + ':' + (webPort || (await portNumber())),
-      mail: async (to, subject, text) => {
-        inbox.push({ to, subject, text })
+      mail: async (to, subject, text, optional, attachments) => {
+        inbox.push({ to, subject, text, ...(attachments?.length ? { attachments } : {}) })
       },
     }
     await migrate(config)

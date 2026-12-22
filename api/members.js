@@ -4,6 +4,8 @@ import { productionOrigin } from '../members/domains.mjs'
 
 import { verifyRuntime } from '../members/core.mjs'
 
+export const config = { maxDuration: 60 }
+
 let handle
 async function start() {
   const config = configuration(process.env)

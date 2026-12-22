@@ -48,7 +48,7 @@ async function payload(req) {
     check(size <= maxBytes, 'Request too large.', 413)
     const input = JSON.parse(body)
     if (size > standardLimit)
-      check(['recordFinance', 'reimburse', 'attachReceipt'].includes(input?.action), 'Request too large.', 413)
+      check(['recordFinance', 'reimburse', 'attachReceipt', 'saveMailDraft', 'previewBulletin', 'queueBulletin'].includes(input?.action), 'Request too large.', 413)
     return input
   }
   check(Number(req.headers['content-length'] || 0) <= maxBytes, 'Request too large.', 413)

@@ -1,5 +1,8 @@
+import { ref } from 'lit-html/directives/ref.js'
 import {
   html,
+  run,
+  download,
   app,
   api,
   act,
@@ -82,10 +85,86 @@ export async function mailing(path) {
     </p>`
 }
 
-function compose(rows, initial) {
+const stamp = (time, zone) =>
+  new Date(time).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }) +
+  ' · ' +
+  zone
+const size = (file) => atob(file.data).length
+const description = (file) => file.name + ' (' + Math.ceil(size(file) / 1000) + ' KB)'
+function compose(rows, initial, saved) {
+  const attachments = saved.attachments || []
+  let reading = false
+  const local = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const zone = saved.zone || (Intl.supportedValuesOf('timeZone').includes(local) ? local : 'UTC')
+  const zones = Object.fromEntries([zone, 'UTC', ...Intl.supportedValuesOf('timeZone')].map((z) => [z, z]))
+  const scheduled = saved.timing === 'scheduled'
+  const clear = () => {
+    revision++
+    render(null, document.getElementById('bulletin-preview'))
+  }
+  function fileList() {
+    return attachments.map(
+      (file) =>
+        html`<p style="overflow-wrap:anywhere">
+          ${description(file)}
+          ${btn('Download', () => download(file.name, 'data:application/pdf;base64,' + file.data), 'link')}
+          ${btn(
+            'Remove',
+            () => {
+              attachments.splice(attachments.indexOf(file), 1)
+              clear()
+              render(fileList(), document.getElementById('mail-files'))
+            },
+            'link',
+          )}
+        </p>`,
+    )
+  }
+  async function add(input) {
+    const files = [...input.files]
+    input.value = ''
+    clear()
+    if (
+      attachments.length + files.length > 3 ||
+      attachments.reduce((n, f) => n + size(f), 0) + files.reduce((n, f) => n + f.size, 0) > 2700000
+    )
+      throw Error('Choose up to three PDFs totalling 2.7 MB or less.')
+    reading = true
+    const target = document.getElementById('mail-files')
+    try {
+      const added = []
+      for (const file of files) {
+        if (
+          !/\.pdf$/i.test(file.name) ||
+          [...attachments, ...added].some((f) => f.name.toLowerCase() === file.name.toLowerCase())
+        )
+          throw Error('Use PDF files with distinct names.')
+        const bytes = new Uint8Array(await file.arrayBuffer())
+        let raw = ''
+        for (let i = 0; i < bytes.length; i += 16384)
+          raw += String.fromCharCode(...bytes.subarray(i, i + 16384))
+        added.push({ name: file.name, data: btoa(raw) })
+      }
+      attachments.push(...added)
+      if (target.isConnected) render(fileList(), target)
+    } finally {
+      reading = false
+    }
+  }
+  function payload(data) {
+    if (reading) throw Error('Wait for attachments to finish loading.')
+    return {
+      ...data,
+      selected: data.audience === 'selected' ? [...picked] : [],
+      attachments: [...attachments],
+      draft: saved.draft,
+    }
+  }
   const count = rows.filter((r) => r.status === 'member').length
   const only = rows.filter((r) => !r.status).length
-  const picked = new Set(rows.filter((r) => r.id === initial).map((r) => r.id))
+  const picked = new Set(
+    rows.filter((r) => saved.selected?.includes(r.id) || r.id === initial).map((r) => r.id),
+  )
   let revision = 0
   function sync(event) {
     const source = event.currentTarget
@@ -98,10 +177,6 @@ function compose(rows, initial) {
       if (!label.hidden) shown++
     })
     list.querySelector('output').textContent = picked.size + ' selected · ' + shown + ' shown'
-    if (event.target.type !== 'search') {
-      revision++
-      render(null, document.getElementById('bulletin-preview'))
-    }
   }
   const chooser = html`<div @input=${sync}>
     ${select(
@@ -113,9 +188,10 @@ function compose(rows, initial) {
         only: 'Mailing list only (' + only + ')',
         all: 'All subscribers (' + rows.length + ')',
       },
-      'selected',
+      saved.audience || 'selected',
     )}
-    <div class="recipient-picker">
+    <div class="recipient-picker" ?hidden=${!!saved.audience && saved.audience !== 'selected'}>
+      ${saved.selected?.length > picked.size && html`<p>Some recipients are no longer subscribed. Check the remaining selection.</p>`}
       ${initial && !picked.size && html`<p>This recipient is no longer available. No one is selected.</p>`}
       <label
         >Find a recipient<input type="search" autocomplete="off" placeholder="Name, email or institution"
@@ -143,19 +219,48 @@ function compose(rows, initial) {
 
   return form(
     'Preview announcement',
-    html`${chooser}${text('subject', 'Subject', '', { max: 140 })}
-      ${area('body', 'Message (plain text)', '', 6000)}
-      <p>
-        Each email includes an unsubscribe link. Announcements run daily at 06:20 UTC, subject to the
-        available email allowance.
-      </p>`,
-    async (d) => {
+    html`<div
+      @input=${(e) => {
+        if (e.target.type !== 'search') clear()
+        if (e.target.name === 'timing')
+          e.currentTarget.querySelector('.schedule-fields').hidden = e.target.value !== 'scheduled'
+      }}
+    >
+      ${chooser}${text('subject', 'Subject', saved.subject, { max: 140 })}
+      ${area('body', 'Message (plain text)', saved.body, 6000)}
+      <label
+        >Attach PDFs<input
+          type="file"
+          accept=".pdf,application/pdf"
+          multiple
+          @change=${(e) => {
+            const input = e.target
+            run(() => add(input))
+          }}
+      /></label>
+      <small>Up to 3 PDFs · 2.7 MB total. Only attach documents you trust and can share.</small>
+      <div
+        id="mail-files"
+        aria-live="polite"
+        ${ref((el) => {
+          if (el) render(fileList(), el)
+        })}
+      ></div>
+      ${select('timing', 'Delivery', { now: 'Send now', scheduled: 'Schedule send' }, scheduled ? 'scheduled' : 'now')}
+      <div class="schedule-fields" ?hidden=${!scheduled}>
+        ${text('when', 'Date and time', saved.when, { type: 'datetime-local', optional: true })}
+        ${select('zone', 'Time zone', zones, zone)}
+      </div>
+      <p>Each email includes an unsubscribe link. Messages over the allowance wait until capacity returns.</p>
+      ${btn('Save draft', () => change('saveMailDraft', payload(Object.fromEntries(new FormData(document.querySelector('#bulletin-source form')))), 'subscribers'))}
+    </div>`,
+    async (values) => {
       const current = revision
-      if (d.audience === 'selected' && !picked.size) throw Error('Choose at least one recipient.')
-      d.selected = d.audience === 'selected' ? [...picked] : []
-      const { key, signature, recipients } = await api('previewBulletin', d)
-      if (current !== revision) return
       const target = document.getElementById('bulletin-preview')
+      if (values.audience === 'selected' && !picked.size) throw Error('Choose at least one recipient.')
+      const d = payload(values)
+      const { key, signature, recipients, sendAt, digests } = await api('previewBulletin', d)
+      if (current !== revision) return
       const source = document.getElementById('bulletin-source')
       if (
         !target?.isConnected ||
@@ -167,11 +272,15 @@ function compose(rows, initial) {
         html`<section class="panel" style="overflow-wrap:anywhere">
           <h3>${d.subject}</h3>
           <p style="white-space:pre-wrap">${d.body}</p>
+          ${d.attachments.map((file) => html`<p>${description(file)}</p>`)}
+          <p>
+            ${sendAt ? stamp(sendAt, d.zone) : 'Send now'}${digests ? ' · ' + digests + ' on daily delivery (06:20 UTC)' : ''}
+          </p>
           <p><strong>${recipients.length} ${recipients.length === 1 ? 'recipient' : 'recipients'}</strong></p>
           <ul class="recipient-options">
             ${recipients.map((r) => html`<li>${r.name && html`${r.name} · `}${r.email}</li>`)}
           </ul>
-          ${form('Schedule announcement', agree('I have checked the message above and approve sending it to these subscribers.'), (v) => change('queueBulletin', { ...d, ...v, key, signature }))}
+          ${form(sendAt ? 'Schedule announcement' : 'Send now', agree('I have checked the message above and approve sending it to these subscribers.'), (v) => change('queueBulletin', { ...d, ...v, key, signature }, 'subscribers'))}
         </section>`,
         target,
       )
@@ -180,9 +289,11 @@ function compose(rows, initial) {
   )
 }
 
-export async function subscribers(initial) {
+export async function subscribers(initial, selected) {
+  const editing = initial === 'draft'
+  const saved = editing ? await api('readMailDraft', { id: selected }) : {}
   const data = await api('mailingAdmin')
-  const { subscribers: rows, history, canSend, budget } = data
+  const { subscribers: rows, history, drafts, canSend, budget } = data
   return html`${heading('Mailing list', rows.length + ' subscribers receive TMM announcements.', 'Coordination')}
     <p>
       <a href="#access/subscribed">All subscribers (${rows.length})</a> ·
@@ -192,40 +303,58 @@ export async function subscribers(initial) {
       Mail allowance · ${budget.used} of ${budget.cap} used in the past 24 hours. Up to ${budget.available}
       announcement emails available now.
     </p>
-    ${rows.length > budget.available && html`<p>At the current allowance, a full mailing will take multiple daily runs. Remaining messages stay queued.</p>`}
+    ${rows.length > budget.available && html`<p>At the current allowance, a full mailing will take multiple runs. Remaining messages stay queued.</p>`}
     ${app.state.owner && !canSend && html`<p>Sign out and sign back in to schedule announcements.</p>`}
     ${
       canSend &&
       fold(
-        'New announcement',
-        html`<div
-            id="bulletin-source"
-            @input=${(e) => {
-              if (e.target.type === 'search') return
-              const el = document.getElementById('bulletin-preview')
-              if (el) render(null, el)
-            }}
-          >
-            ${compose(rows, initial)}
-          </div>
+        editing ? 'Edit draft' : 'New announcement',
+        html`<div id="bulletin-source">${compose(rows, editing ? undefined : initial, saved)}</div>
           <div id="bulletin-preview"></div>`,
         !!initial,
       )
     }
     ${
-      history.length > 0 &&
-      html`<h2>Recent announcements</h2>
-        ${history.map(
+      canSend &&
+      html`<h2>Drafts (${drafts.length})</h2>
+        ${drafts.map(
+          (r) =>
+            html`<p style="overflow-wrap:anywhere">
+              <a href=${'#subscribers/draft/' + r.id}>${r.subject || 'Untitled draft'}</a> ·
+              ${date(r.updated_at)} · ${r.files} PDFs
+              ${btn(
+                'Delete draft',
+                () => {
+                  if (confirm('Delete this draft and its attachments?'))
+                    return change(
+                      'deleteMailDraft',
+                      { draft: { id: r.id, revision: r.revision } },
+                      'subscribers',
+                    )
+                },
+                'link',
+              )}
+            </p>`,
+        )}`
+    }
+    ${['Scheduled and queued', 'Sent and closed'].map((title, index) => {
+      const group = history.filter((r) => (index ? !r.queued : r.queued))
+      return html`<h2>${title} (${group.length})</h2>
+        ${group.map(
           (r) =>
             html`<div>
               <p>
-                <strong style="overflow-wrap:anywhere">${r.subject}</strong> · ${date(r.created_at)}
+                <strong style="overflow-wrap:anywhere">${r.subject}</strong> · ${stamp(r.send_at, r.zone)}
                 ${r.cancelled_at ? ' · Cancelled' : ''} <br />${r.queued} queued · ${r.sent} accepted by mail
                 server · ${r.skipped} skipped · ${r.uncertain} unconfirmed
                 ${canSend && r.queued > 0 && act('Cancel remaining deliveries', 'cancelBulletin', { bulletin: r.id }, 'link', 'Cancel all queued deliveries for this announcement?')}
               </p>
-              ${fold('View announcement', html`<p style="white-space:pre-wrap;overflow-wrap:anywhere">${r.body}</p>`)}
+              ${fold(
+                'View announcement',
+                html`<p style="white-space:pre-wrap;overflow-wrap:anywhere">${r.body}</p>
+                  ${r.files.map((name) => html`<p>${name}</p>`)}`,
+              )}
             </div>`,
         )}`
-    } `
+    })} `
 }

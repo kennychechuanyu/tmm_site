@@ -22,7 +22,7 @@ export const views = {
   activities,
   manage,
   board,
-  subscribers: async (id) => (await import('./mailing.js')).subscribers(id),
+  subscribers: async (id, selected) => (await import('./mailing.js')).subscribers(id, selected),
   membership: async () => (await import('./membership.js')).membership(),
   queue: coordination('inbox'),
   access: coordination('access'),
