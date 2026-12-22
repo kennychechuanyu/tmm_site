@@ -1,3 +1,4 @@
+import { dailyMailLimit, optionalMailLimit } from './mail-budget.mjs'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import {
@@ -205,8 +206,8 @@ export const mailingActions = {
     const { used } = await c.one(
       "SELECT count(*)::int AS used FROM delivery WHERE attempted_at>now()-interval '24 hours'",
     )
-    const cap = c.mailLimit ?? 120
-    const available = Math.max(0, Math.floor(cap * 0.7) - used)
+    const cap = c.mailLimit ?? dailyMailLimit
+    const available = Math.max(0, optionalMailLimit(cap) - used)
     return { subscribers, ...summary, history, canSend: c.ownerReady, budget: { cap, used, available } }
   }),
   removeSubscriber: action({ subscriber: id, revision: id }, async (c, d) => {

@@ -1,3 +1,4 @@
+import { dailyMailLimit } from '../../members/mail-budget.mjs'
 import { execFileSync } from 'node:child_process'
 import { token } from '../../members/core.mjs'
 import { join } from 'node:path'
@@ -65,6 +66,6 @@ export async function localSettings({ org, project, host }, initialize = false) 
     TMM_SECRET: keys.TMM_SECRET,
     TMM_BACKUP_KEY: keys.TMM_BACKUP_KEY,
     CRON_SECRET: keys.CRON_SECRET,
-    TMM_MAIL_LIMIT: '120',
+    TMM_MAIL_LIMIT: String(dailyMailLimit),
   }
 }

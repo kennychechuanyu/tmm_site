@@ -1,3 +1,4 @@
+import { dailyMailLimit } from '../../members/mail-budget.mjs'
 import { prepareMailWindow } from './mail-window.mjs'
 import { createInterface } from 'node:readline/promises'
 import { Writable } from 'node:stream'
@@ -110,7 +111,7 @@ async function setup() {
         TMM_SECRET: keys.TMM_SECRET,
         TMM_BACKUP_KEY: keys.TMM_BACKUP_KEY,
         CRON_SECRET: keys.CRON_SECRET,
-        TMM_MAIL_LIMIT: '120',
+        TMM_MAIL_LIMIT: String(dailyMailLimit),
       }
       if (!backupOnly) {
         console.log('將在 Supabase 專案', project, '建立或檢查 TMM 的私有資料表、網站帳號和公開名錄。')

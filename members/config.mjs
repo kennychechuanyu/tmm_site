@@ -1,3 +1,4 @@
+import { dailyMailLimit } from './mail-budget.mjs'
 import { reserveDelivery } from './mail.mjs'
 import nodemailer from 'nodemailer'
 import { database, address } from './core.mjs'
@@ -63,8 +64,8 @@ export function configuration(env) {
     disableFileAccess: true,
     disableUrlAccess: true,
   })
-  const cap = Number(env.TMM_MAIL_LIMIT || 120)
-  if (!Number.isInteger(cap) || cap < 1 || cap > 300) throw Error('Set a mail limit between 1 and 300.')
+  const cap = Number(env.TMM_MAIL_LIMIT || dailyMailLimit)
+  if (!Number.isInteger(cap) || cap < 1 || cap > dailyMailLimit) throw Error(`Set a mail limit between 1 and ${dailyMailLimit}.`)
   const { origin, secret, pool } = databaseConfiguration(env)
   return {
     origin,

@@ -192,7 +192,7 @@ test('Imported preferences keep all 51 addresses separate from membership and pr
   await reviewer('previewBulletin', { subject: 'Test', body: 'Test' }, 403)
   const data = await owner('mailingAdmin')
   assert.equal(data.subscribers.length, 49)
-  assert.deepEqual(data.budget, { cap: 120, used: 0, available: 84 })
+  assert.deepEqual(data.budget, { cap: 300, used: 0, available: 210 })
   assert.ok(
     !JSON.stringify(await visitor('directory', { publicOnly: true })).includes('recipient1@example.test'),
   )
@@ -236,4 +236,32 @@ test('An imported member appears once across alternate addresses and can stop an
   const current = await owner('listPreference')
   await owner('saveList', { mode: 'off', revision: current.revision })
   assert.equal((await owner('mailingAdmin')).subscribers.length, 0)
+})
+
+test('A full 210-address run leaves 90 essential sends and resumes the remainder without duplicates', async (t) => {
+  const { c, owner } = await setup(t)
+  await c.pool.query(`INSERT INTO subscriber(email,mode,source)
+    SELECT 'recipient'||i||'@example.test','each','account' FROM generate_series(1,211) i`)
+  await owner('queueBulletin', await preview(owner, 'Growing network'))
+  const recipients = []
+  const job = {
+    ...c, pool: c.runtime,
+    mail: async (to, subject, body, optional) => {
+      await reserveDelivery(c.runtime, 300, optional)
+      recipients.push(to)
+    },
+  }
+  await deliverBulletins(job)
+  const { budget, history } = await owner('mailingAdmin')
+  assert.deepEqual(budget, { cap: 300, used: 210, available: 0 })
+  assert.equal(history[0].queued, 1)
+  assert.equal(recipients.length, 210)
+  await c.pool.query('INSERT INTO delivery SELECT FROM generate_series(1,89)')
+  await reserveDelivery(c.runtime, 300)
+  await assert.rejects(reserveDelivery(c.runtime, 300), { status: 429 })
+  await c.pool.query("UPDATE delivery SET attempted_at=now()-interval '25 hours'")
+  await deliverBulletins(job)
+  assert.equal(recipients.length, 211)
+  assert.equal(new Set(recipients).size, 211)
+  assert.equal((await owner('mailingAdmin')).history[0].queued, 0)
 })

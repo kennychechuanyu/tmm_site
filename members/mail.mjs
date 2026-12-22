@@ -1,3 +1,4 @@
+import { optionalMailLimit } from './mail-budget.mjs'
 import { check, MemberError, transaction } from './core.mjs'
 import { retryClaimNotices } from './claim-mail.mjs'
 
@@ -10,7 +11,7 @@ export async function reserveDelivery(pool, cap, optional = false) {
       "SELECT count(*)::int AS used FROM delivery WHERE attempted_at>now()-interval '24 hours'",
     )
     check(
-      used < (optional ? Math.floor(cap * 0.7) : cap),
+      used < (optional ? optionalMailLimit(cap) : cap),
       'The mail limit has been reached. Try again later.',
       429,
     )
