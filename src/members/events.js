@@ -159,7 +159,7 @@ export function managedSessions(events) {
   })
 }
 
-export async function activities(selected, ticket) {
+export async function activities(selected, ticket, page) {
   if (selected === 'propose') return proposeActivity()
   if (selected === 'schedule') {
     const plan = app.state.requests.find((r) => r.id === ticket && r.decision === 'approved')
@@ -172,7 +172,7 @@ export async function activities(selected, ticket) {
       ${eventForm({}, plan)}
     </section>`
   }
-  const { events: calendar } = await api('calendar')
+  const { events: calendar } = page ?? await api('calendar')
   const assigned = calendar.filter(e => e.assigned)
   const hosting = assigned.length > 0 && app.state.managementLogin
   const subsections = sections('My activities', {
@@ -241,8 +241,8 @@ export async function activities(selected, ticket) {
       </article>`
     })}`
 }
-export async function manage(activity, selected) {
-  const { event: a, roster, team, duties, messages, candidates: directory } = await api('dashboard', { activity })
+export async function manage(activity, selected, page) {
+  const { event: a, roster, team, duties, messages, candidates: directory } = page ?? await api('dashboard', { activity })
   const { staff, me } = app.state
   const people = staff ? directory : roster.filter((p) => p.state === 'registered')
   const candidates = people.filter((p) => p.id !== me.id && !['left', 'suspended'].includes(p.status))

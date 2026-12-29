@@ -56,9 +56,9 @@ function entry(data, item) {
   </article>`
 }
 
-export async function reminders() {
+export async function reminders(page) {
   if (!app.state.staff) throw Error('Only the coordinating team can view reminders.')
-  const data = await api('reminders')
+  const data = page ?? await api('reminders')
   const active = data.items.filter((r) => !r.done)
   const due = active.filter((r) => r.followUp <= data.today)
   const later = active.filter((r) => r.followUp > data.today)

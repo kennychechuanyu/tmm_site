@@ -202,9 +202,9 @@ function exportLedger(entries, voids) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
 
-export async function finance() {
+export async function finance(page) {
   if (!app.state.staff) throw Error('Only the coordinating team can view finances.')
-  const { entries, today, canWrite } = await api('finance')
+  const { entries, today, canWrite } = page ?? await api('finance')
   const { voids, totals, payments } = summary(entries)
   const byId = new Map(entries.map((e) => [e.id, e]))
   const active = entries.filter((e) => e.kind !== 'void' && !voids.has(e.id))

@@ -45,8 +45,8 @@ function introductionFor(post) {
     ),
   )
 }
-export async function board(selected) {
-  const { posts, introductions, blocked } = await api('board')
+export async function board(selected, page) {
+  const { posts, introductions, blocked } = page ?? await api('board')
   const { me, staff } = app.state
   return html`${heading('Community board', html`Use this members-only board to find a collaborator, ask about a method, discuss a paper or find a co-organizer.
     <a href="/community/#board">How introductions work →</a>`)}

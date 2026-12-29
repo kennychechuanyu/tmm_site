@@ -77,8 +77,8 @@ function feedTools(events, subscription) {
   )
 }
 
-export async function myCalendar() {
-  const { events, subscription } = await api('calendar')
+export async function myCalendar(page) {
+  const { events, subscription } = page ?? await api('calendar')
   const mine = events
     .filter(
       (e) =>

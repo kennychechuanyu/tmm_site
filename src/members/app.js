@@ -29,6 +29,24 @@ function endReview() {
   app.fileProof = undefined
   render(html`<p class="aside">This review link has expired. Ask the recipient for a new one.</p>`, frame)
 }
+// Only request the data for this navigation. Never pass a claim, private link
+// or other unrecognized fragment to the server as a page identifier.
+async function pageData(tab, id) {
+  const section = tab || 'overview'
+  if (['person', 'manage'].includes(section) && /^[a-f0-9-]{36}$/i.test(id))
+    return api('workspace', { section, id })
+  if (section === 'updates')
+    return api('workspace', { section, index: /^\d{1,5}$/.test(id) ? Number(id) : 0 })
+  if (['statement', 'certificate', 'attendance'].includes(section))
+    return api('workspace', { section: 'records' })
+  if (section === 'planning' && id) return api('workspace', { section: 'plans' })
+  if (['overview', 'calendar', 'records', 'profile', 'board', 'directory', 'queue', 'planning', 'access',
+    'membership', 'network', 'subscribers', 'reminders', 'finance', 'changes'].includes(section)
+    || (section === 'activities' && !['schedule', 'propose'].includes(id)))
+    return api('workspace', { section })
+  return { state: await api('state') }
+}
+
 app.load = async (proof) => {
   const current = ++revision
   app.fileProof = proof
@@ -51,12 +69,14 @@ app.load = async (proof) => {
   }
   if (app.directory) {
     tab = route === 'person' ? 'person' : 'directory'
-    if (tab === 'person') document.getElementById('people-start')?.remove()
   }
   try {
     const reviewing = tab === 'review'
     const verifying = tab === 'verify'
-    if (verifying || reviewing) render(nothing, frame)
+    if (verifying || reviewing) {
+      document.getElementById('workspace-start')?.remove()
+      render(nothing, frame)
+    }
     // A rapid second tap must not open the menu of a workspace being replaced.
     const previousNav = frame.querySelector('.workspace-nav')
     if (previousNav) previousNav.inert = true
@@ -64,9 +84,9 @@ app.load = async (proof) => {
     if (previousPane) previousPane.inert = true
     const listTop = frame.querySelector('.review-list')?.scrollTop || 0
     // People and certificate verification do not need the account, activity or board screens.
-    const [state, pages] = app.directory || reviewing || verifying
-      ? [{}, null]
-      : await Promise.all([api('state'), import('./member-pages.js')])
+    const [{ state, page }, pages] = app.directory || reviewing || verifying
+      ? [{ state: {} }, null]
+      : await Promise.all([pageData(tab, id), import('./member-pages.js').then((mod) => mod.prepare(tab))])
     if (current !== revision) return
     if (app.state.view !== state.view) app.lastReview = app.enroll = app.newAddress = app.reviewLater = null
     app.state = state
@@ -101,10 +121,10 @@ app.load = async (proof) => {
     else if (!state.email) {
       app.next = location.hash.slice(1)
       content = pages.login()
-    } else if (tab === 'settings') content = pages.views.settings()
+    } else if (tab === 'settings') content = pages.settings()
     else if (tab === 'attendance' && state.me) {
       tab = 'records'
-      content = await records()
+      content = await records(undefined, page)
     }
     else if (tab === 'claim' && state.me?.status === 'member') {
       content = html`${heading('Your profile is connected', state.me.name)}
@@ -121,19 +141,18 @@ app.load = async (proof) => {
     ) {
       tab = 'join'
       content = await pages.connect()
-    } else if (tab === 'records' && id) content = await records(id)
-    else if (tab === 'updates' && ['guest', 'member'].includes(state.me.status)) content = await pages.updates(id)
-    else if (tab === 'statement') content = await statement(id)
-    else if (tab === 'certificate') content = await certificate(id, false)
+    } else if (tab === 'records' && id) content = await records(id, page)
+    else if (tab === 'updates' && ['guest', 'member'].includes(state.me.status)) content = await pages.updates(id, page)
+    else if (tab === 'statement') content = await statement(id, page)
+    else if (tab === 'certificate') content = await certificate(id, false, null, null, page)
     else if (state.me.status !== 'member') {
       tab = 'records'
-      content = await records()
-    } else if (tab === 'person') content = await directory(id)
+      content = await records(undefined, page)
+    } else if (tab === 'person') content = await directory(id, page)
     else {
       const { views } = pages
       if (!Object.hasOwn(views, tab)) tab = 'overview'
-      const withId = ['manage', 'activities', 'board', 'organize', 'interest', 'queue', 'planning', 'access', 'subscribers'].includes(tab)
-      content = await views[tab](withId ? id : undefined, selected)
+      content = await views[tab]({ id, selected, page })
     }
     if (current !== revision) return
     render(nothing, frame)
@@ -252,6 +271,7 @@ if (frame) {
     app.fileProof = undefined
     reviewKey = ''
     document.getElementById('people-start')?.remove()
+    document.getElementById('workspace-start')?.remove()
     render(nothing, frame)
   })
   document.addEventListener('visibilitychange', async () => {

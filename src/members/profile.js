@@ -193,10 +193,10 @@ function linkEditor(p, changed) {
   }
 }
 
-export async function profile() {
+export async function profile(page) {
   const me = app.state.me,
     p = me.profile
-  const { records } = await api('records')
+  const { records } = page ?? await api('records')
   const shared = records.filter((r) => r.visible).length
   const linked = records.filter((r) => r.link_expires).length
   const optional = (key, label, max = 360, type = 'text') =>

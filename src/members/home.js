@@ -52,9 +52,11 @@ function session(e) {
   </div>`
 }
 
-export async function overview() {
+export async function overview(page) {
   const { me, requests, reminder, introductions, staff } = app.state
-  const [recognition, { events }] = await Promise.all([api('records'), api('calendar')])
+  const { recognition, calendar: { events } } = page ?? {
+    recognition: await api('records'), calendar: await api('calendar'),
+  }
   const offers = groupEvents(recognition.records.filter((r) => r.state === 'offered'))
   const confirmed = recognition.records.filter((r) => r.state === 'issued')
   const issued = groupEvents(confirmed)

@@ -49,15 +49,18 @@ const team = [...coordinatingCommittee].sort((a, b) =>
       <script is:inline id="people-start">
         // Start the live public read while the browser downloads the UI. Never
         // put the directory in the static page, storage or a shared cache.
-        if (location.hash.split("/")[0] !== "#person") {
-          document.currentScript.pending = fetch("/api/members", {
+        const [view, person] = location.hash.split("/");
+        if (view !== "#person" || /^[a-f0-9-]{36}$/i.test(person)) {
+          const start = document.currentScript;
+          start.person = view === "#person" ? person : undefined;
+          start.pending = fetch("/api/members", {
             method: "POST",
             credentials: "omit",
             cache: "no-store",
             signal: AbortSignal.timeout?.(12000),
             redirect: "error",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: "directory", publicOnly: true }),
+            body: JSON.stringify({ action: start.person ? "person" : "directory", person: start.person, publicOnly: true }),
           }).catch(() => null);
         }
       </script>

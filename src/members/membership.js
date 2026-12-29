@@ -39,8 +39,8 @@ function review(a) {
     }
   </section>`
 }
-export async function membership() {
-  const { applications } = await api('membershipQueue')
+export async function membership(page) {
+  const { applications } = page ?? await api('membershipQueue')
   return html`${heading('Membership applications', 'One coordinator can decide. Check the affiliation and research interests, and look for an existing profile before approving.', 'Coordination')}
   ${applications.length ? applications.map(review) : html`<p>No open applications.</p>`}`
 }

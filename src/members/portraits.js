@@ -4,17 +4,21 @@ import { api, html, nothing } from './ui.js'
 export function directoryPhoto(person) {
   const local = /^\/images\/people\/([\w-]+)\.(?:png|jpe?g|webp)$/i.exec(person.photo)
   if (!local && !person.uploaded) return nothing
+  const thumbnail = local && '/images/people/small/' + local[1] + '.webp'
   const fallback = (event) => {
     const image = event.currentTarget
     if (local && image.getAttribute('src') !== person.photo) image.src = person.photo
     else image.hidden = true
   }
   return html`<img class="directory-photo" width="88" height="88" alt="" loading=${person.team ? 'eager' : 'lazy'} decoding="async"
-    src=${local ? '/images/people/small/' + local[1] + '.webp' : nothing}
+    src=${local && person.team ? thumbnail : nothing}
+    data-portrait=${local && !person.team ? thumbnail : nothing}
     data-upload=${person.uploaded ? person.id : nothing} @error=${fallback} />`
 }
 
-// Uploaded WebP portraits are private to the profile's audience. Only request nearby rows.
+// Native lazy loading may fetch several screens at once. Reserve the portrait
+// space, then load nearby rows, including rows revealed by a search.
+// Uploaded images still require a fresh audience check on the server.
 export function watchPortraits(publicOnly) {
   let observer
   return ref((grid) => {
@@ -22,7 +26,7 @@ export function watchPortraits(publicOnly) {
     if (!grid) return
     queueMicrotask(() => {
       if (!grid.isConnected) return
-      const images = grid.querySelectorAll('img[data-upload]')
+      const images = grid.querySelectorAll('img[data-portrait], img[data-upload]')
       if (!images.length) return
       const pending = new Set()
       let busy = false
@@ -46,15 +50,25 @@ export function watchPortraits(publicOnly) {
         }
         busy = false
       }
+      const show = (img) => {
+        // This row is already near the viewport. Start decoding as soon as
+        // the source arrives, without a second native lazy-loading delay.
+        if (observer) img.loading = 'eager'
+        if (img.dataset.portrait) {
+          observer?.unobserve(img)
+          img.src = img.dataset.portrait
+        } else pending.add(img)
+      }
       if (!window.IntersectionObserver) {
-        images.forEach((image) => pending.add(image))
+        images.forEach(show)
         load()
         return
       }
       observer = new IntersectionObserver(
         (entries) => {
+          if (!grid.isConnected) return
           for (const { target, isIntersecting } of entries) {
-            if (isIntersecting) pending.add(target)
+            if (isIntersecting) show(target)
             else pending.delete(target)
           }
           load()

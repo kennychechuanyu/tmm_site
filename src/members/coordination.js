@@ -204,8 +204,8 @@ function serviceBatch(reviews, selected, filter) {
     )}`
 }
 
-export async function inbox(id, filter) {
-  const data = await team()
+export async function inbox(id, filter, page) {
+  const data = page ?? await team()
   const filters = {
     all: ['All requests', () => true],
     mine: ['Assigned to me', (r) => r.assignee === app.state.me.id],
@@ -285,8 +285,8 @@ export async function inbox(id, filter) {
     </div>`
 }
 
-export async function access(filter) {
-  const data = await api('peopleAccess')
+export async function access(filter, page) {
+  const data = page ?? await api('peopleAccess')
   const { people, claims } = data
   return html`${heading('People & access', 'Browse member and guest records, account connections and contributions.', 'Coordination')}
     ${peopleRoster(people, data.subscriptions, filter)}
@@ -345,17 +345,17 @@ export async function access(filter) {
     <a class="workspace-link" href="#changes">Recent changes →</a>`
 }
 
-export async function planning(selected) {
+export async function planning(selected, page) {
   if (!app.state.staff) throw Error('Only coordinators can manage all sessions. Open Activities for your own sessions.')
   const tabs = sections('Activity management', {planning:'Sessions','planning/calls':'Open calls & plans'},selected ? 'planning/calls' : 'planning')
   if (!selected) {
-    const {events} = await api('calendar')
+    const {events} = page ?? await api('calendar')
     return html`${tabs}
       ${heading('Manage sessions','Manage bookings, contact participants and confirm contributions. Times shown in ' + Intl.DateTimeFormat().resolvedOptions().timeZone + '.', 'Coordination')}
       <div class="actions"><a href="#activities/schedule">Submit a scheduled session →</a><a href="/activities/">Public activities ↗</a></div>
       ${managedSessions(events)}`
   }
-  const [data, {events}] = await Promise.all([team(),api('calendar')])
+  const {queue:data, calendar:{events}} = page ?? {queue:await team(), calendar:await api('calendar')}
   const ideas = data.requests.filter((r) => r.kind === ideaKind)
   const plans=data.decisions.filter(r=>r.decision==='approved')
   return html`${tabs}
@@ -426,8 +426,8 @@ export async function planning(selected) {
   `
 }
 
-export async function changes() {
-  const { log, people } = await team()
+export async function changes(page) {
+  const { log, people } = page ?? await team()
   const names = new Map(people.map((p) => [p.id, p.name]))
   return html`${heading('Recent changes', 'The latest 50 recorded actions.', 'Coordination')}
     ${log.map(

@@ -233,11 +233,11 @@ const sortKey = (p) =>
     .trim()
     .split(' ')
     .pop()
-export async function directory(person) {
+export async function directory(person, page) {
   const publicOnly = app.directory
   if (person) {
     const [{ person: profile, records }, programme] = await Promise.all([
-      api('person', { person, publicOnly }),
+      page ?? api('person', { person, publicOnly }),
       inauguralProgramme(),
     ])
     const groups = publicEvents(records, programmeFor(profile, programme))
@@ -247,7 +247,7 @@ export async function directory(person) {
       ${groups.length > 0 && html`<h2>Contributions to TMM</h2>
         ${groups.length > 3 ? publicHistory(groups) : publicYears(groups)}`}`
   }
-  const [{ people }, programme] = await Promise.all([api('directory', { publicOnly }), inauguralProgramme()])
+  const [{ people }, programme] = await Promise.all([page ?? api('directory', { publicOnly }), inauguralProgramme()])
   const catalog = new Map()
   for (const p of people) {
     p.events = personEvents(p, programme)
@@ -860,8 +860,8 @@ export function awaitingReview({ pending, needsReviewer, ownerReady }, showActio
   </section>`
 }
 
-export async function records(selected) {
-  const recognition = await api('records')
+export async function records(selected, page) {
+  const recognition = page ?? await api('records')
   const { records: rows } = recognition
   const active = rows.filter((r) => r.state === 'issued' || r.state === 'offered')
   const history = rows.filter((r) => !active.includes(r))
@@ -902,8 +902,8 @@ const print = async (root) => {
   await Promise.all(images.map((img) => img.decode()))
   window.print()
 }
-export async function statement(period) {
-  const { records } = await api('records')
+export async function statement(period, page) {
+  const { records } = page ?? await api('records')
   const issued = records.filter((r) => r.state === 'issued' && (!period || String(year(r))===period))
   let combine=true
   if (!issued.length) return html`${heading('Academic service record','Accept an offered certificate before preparing your record.')}<a href="#records">Go to Certificates →</a>`
@@ -1007,14 +1007,14 @@ export async function statement(period) {
       <div ${ref((el) => { if (el) { entries = el; drawEntries() } })}></div>
     </article>`
 }
-export async function certificate(id, publicOnly, access, proof) {
+export async function certificate(id, publicOnly, access, proof, page) {
   let r, qr, result
   if (publicOnly) {
     result = access || (await api('verify', { record: id, proof }))
     r = result.record
     qr = result.qr
   } else {
-    r = (await api('records')).records.find((r) => r.id === id && r.state === 'issued')
+    r = (page ?? await api('records')).records.find((r) => r.id === id && r.state === 'issued')
     if (r?.visible) ({ qr } = await api('verify', { record: id }))
   }
   if (!r) throw Error('This certificate is unavailable.')

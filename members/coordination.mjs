@@ -34,10 +34,10 @@ export async function reviewCounts(c) {
   )
 }
 
-export async function workQueue(c) {
+export async function workQueue(c, section) {
   requireStaff(c)
-  const coordinators = await c.all(`SELECT p.id,p.name ${activeStaff} ORDER BY p.name`)
-  const reviews = await c.all(
+  const coordinators = section === 'plans' ? undefined : await c.all(`SELECT p.id,p.name ${activeStaff} ORDER BY p.name`)
+  const reviews = section === 'plans' ? undefined : await c.all(
     `SELECT 'post' AS type,b.id,b.title,b.details,b.commitment,p.name,NULL::uuid AS activity,
         b.expires AS stamp,NULL::text AS role FROM post b JOIN person p ON p.id=b.person WHERE ${board('$1')}
       UNION ALL SELECT 'session',a.id,a.title,a.notes,NULL,p.name,a.id,a.starts,NULL
@@ -47,7 +47,7 @@ export async function workQueue(c) {
         WHERE ${drafts('$1')} ORDER BY stamp,id`,
     c.me.id,
   )
-  const decisions = await c.all(
+  const decisions = section === 'queue' ? undefined : await c.all(
     `SELECT r.id,ARRAY(SELECT activity FROM plan_session WHERE ticket=r.id AND active) AS session_ids,
       r.kind,r.target,r.person,p.name,w.decision,w.changed_at,
       split_part(r.detail,chr(10),1) AS title
@@ -57,7 +57,7 @@ export async function workQueue(c) {
     ideaKind,
     volunteerKind,
   )
-  const deadlines = await c.all(`SELECT title,deadline::text,provisional FROM reminder
+  const deadlines = section === 'plans' ? undefined : await c.all(`SELECT title,deadline::text,provisional FROM reminder
     WHERE NOT done AND deadline IS NOT NULL ORDER BY deadline,title LIMIT 3`)
   return { coordinators, reviews, decisions, deadlines }
 }

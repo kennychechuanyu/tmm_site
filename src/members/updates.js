@@ -17,9 +17,9 @@ const messages = {
   intro: ['You received an introduction request', 'board/introductions'],
   reply: ['Your introduction request received a reply', 'board/introductions'],
 }
-export async function updates(value) {
+export async function updates(value, data) {
   const page = /^\d{1,5}$/.test(value) ? Number(value) : 0
-  const { items, more } = await api('notices', { page })
+  const { items, more } = data ?? await api('notices', { page })
   const unread = items.filter((n) => !n.read_at).map((n) => n.id)
   return html`${heading('Notifications', 'Only you can see these updates. Marking one as read leaves the request or record unchanged.')}
     ${unread.length > 0 && act('Mark this page as read', 'readNotices', { ids: unread })}

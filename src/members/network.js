@@ -19,8 +19,8 @@ const monthLabel = (month) =>
     year: 'numeric',
     timeZone: 'UTC',
   })
-export async function network() {
-  const { snapshot: s, growth, sessions, contributors, groups } = await api('networkOverview')
+export async function network(page) {
+  const { snapshot: s, growth, sessions, contributors, groups } = page ?? await api('networkOverview')
   const now = Date.parse(s.as_of)
   const years = [
     ...new Set(

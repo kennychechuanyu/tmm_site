@@ -13,10 +13,12 @@ import { financeActions } from './finance.mjs'
 import { coordinationActions } from './coordination.mjs'
 import { reminderActions } from './reminders.mjs'
 import { workspaceActions } from './workspace.mjs'
+import { workspace } from './page-data.mjs'
 
 import { mailingActions } from './mailing-list.mjs'
 
 const actions = {
+  workspace,
   ...mailingActions,
   ...workspaceActions,
   ...coordinationActions,
@@ -37,6 +39,7 @@ const publicReads = new Set([
   'confirmList',
   'stopList',
   'state',
+  'workspace',
   'directory',
   'person',
   'programme',
@@ -98,7 +101,7 @@ export function endpoint(config) {
       // Only public, cookie-free reads can run without loading the login service.
       // Never use this path for a member view, even if its session has expired.
       const anonymous = !req.headers.cookie && req.headers['x-tmm-view'] === undefined &&
-        (key === 'programme' || ((key === 'directory' || key === 'person') && input.publicOnly === true))
+        (['programme', 'state', 'workspace', 'activity'].includes(key) || ((key === 'directory' || key === 'person') && input.publicOnly === true))
       const accounts = anonymous ? null : await import('./auth.mjs')
       const authRequest = accounts && Object.hasOwn(accounts.authActions, key)
       check(authRequest || Object.hasOwn(actions, key), 'Unknown action.', 400)
@@ -107,9 +110,10 @@ export function endpoint(config) {
       const result = action.schema.safeParse(input)
       check(result.success, 'Please check the required fields, formats and lengths.', 400)
       await limit(pool, secret, 'traffic', ip, 300, 60)
-      // A single statement reads the current audience and the public rows together.
-      if (anonymous && (key === 'directory' || key === 'programme')) {
-        const response = await action.handle(queries(pool), result.data)
+      // Without a cookie there is no session to hydrate. Keep the traffic
+      // limit and strict request validation, including for the login screen.
+      if (anonymous && key !== 'person') {
+        const response = await action.handle({ ...queries(pool), local }, result.data)
         return res.end(JSON.stringify(response))
       }
       if (accounts) auth ??= accounts.authentication(config)

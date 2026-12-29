@@ -17,10 +17,11 @@ export const note = (text = '', error = false) => {
 }
 export async function api(action, values = {}) {
   const anonymous = app.directory || app.verifier || action === 'verify' || action === 'verifyLink'
-  const initial = app.directory && action === 'directory' && values.publicOnly && !values.portraits
-    ? document.getElementById('people-start')
-    : null
-  const pending = initial?.pending
+  const initial = document.getElementById(app.directory ? 'people-start' : 'workspace-start')
+  const samePage = app.directory
+    ? values.publicOnly && !values.portraits && (action === 'directory' || action === 'person') && initial?.person === values.person
+    : action === 'workspace' && values.section === 'overview' && !app.state.view
+  const pending = samePage && initial?.pending
   initial?.remove()
   const response = pending ? await pending : await fetch('/api/members', {
     method: 'POST',
@@ -37,7 +38,9 @@ export async function api(action, values = {}) {
     if (!app.directory) throw error
     return null
   })
-  if (!response) throw Error('The directory could not be loaded. Check your connection and try again.')
+  if (!response) throw Error(app.directory
+    ? 'The directory could not be loaded. Check your connection and try again.'
+    : 'My TMM could not be loaded. Check your connection and try again.')
   const data = await response.json().catch(() => ({}))
   if (app.directory && response.ok) {
     if (action === 'directory' && !Array.isArray(values.portraits ? data?.portraits : data?.people))

@@ -14,5 +14,22 @@ const verifier = Astro.params.portal === "verify";
   description={verifier ? "Check a certificate against TMM’s current records." : "Your TMM profile, activities and contributions."}
   noindex
 >
+  <Fragment slot="head">
+    {!verifier && (
+      <script is:inline id="workspace-start">
+        // Only the default home view. Do not start a private read for a review link.
+        if (!location.hash || location.hash === "#overview") {
+          document.currentScript.pending = fetch("/api/members", {
+            method: "POST",
+            credentials: "same-origin",
+            cache: "no-store",
+            redirect: "error",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "workspace", section: "overview" }),
+          }).catch(() => null);
+        }
+      </script>
+    )}
+  </Fragment>
   <MemberPortal verifier={verifier} />
 </BaseLayout>

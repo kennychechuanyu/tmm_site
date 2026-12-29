@@ -289,10 +289,10 @@ function compose(rows, initial, saved) {
   )
 }
 
-export async function subscribers(initial, selected) {
+export async function subscribers(initial, selected, page) {
   const editing = initial === 'draft'
   const saved = editing ? await api('readMailDraft', { id: selected }) : {}
-  const data = await api('mailingAdmin')
+  const data = page ?? await api('mailingAdmin')
   const { subscribers: rows, history, drafts, canSend, budget } = data
   return html`${heading('Mailing list', rows.length + ' subscribers receive TMM announcements.', 'Coordination')}
     <p>

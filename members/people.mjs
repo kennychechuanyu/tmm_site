@@ -244,12 +244,17 @@ async function profileGuide(c) {
 export const peopleActions = {
   ...membershipActions(sameName),
   sessionStatus: action({}, async (c) => ({ status: c.me?.status, staff: c.staff, owner: c.owner })),
-  state: action({}, async (c) => {
+  state: action({}, async (c, { section } = {}) => {
     if (!c.user) return { local: c.local }
     if (c.me) delete c.me.profile.methods
+    // Keep the full state contract for account flows and earlier clients.
+    // On signed-in page reads only load the data that the page or navigation uses.
+    const compact = !!section && c.me?.status === 'member'
+    const home = !compact || section === 'overview'
+    const useRequests = home || section === 'activities' || section === 'records'
     const counts = c.staff ? await reviewCounts(c) : null
     const roles =
-      c.me?.status === 'member'
+      !compact && c.me?.status === 'member'
         ? await c.all('SELECT activity FROM organizer WHERE person=$1 AND expires>now()', c.me.id)
         : []
     return {
@@ -257,7 +262,7 @@ export const peopleActions = {
       email: c.user.email,
       view: c.view,
       expiresIn: Math.max(0, new Date(c.session.expiresAt).getTime() - Date.now()),
-      me: c.me,
+      me: compact && !home && section !== 'profile' ? { ...c.me, photo: undefined } : c.me,
       ...(['guest', 'member'].includes(c.me?.status)
         ? await c.one(
             `SELECT
@@ -267,13 +272,13 @@ export const peopleActions = {
             c.user.id,
           )
         : {}),
-      profileGuide: await profileGuide(c),
+      profileGuide: home || ['profile', 'records'].includes(section) ? await profileGuide(c) : undefined,
       ...(await membershipState(c)),
       staff: c.staff,
       owner: c.owner,
-      reminder: c.staff ? await nextReminder(c) : undefined,
+      reminder: c.staff && (home || ['queue', 'network'].includes(section)) ? await nextReminder(c) : undefined,
       claimCount: c.owner ? counts.claims : undefined,
-      introductions: c.me?.status === 'member' ? (await c.one(
+      introductions: home && c.me?.status === 'member' ? (await c.one(
         `SELECT count(*)::int AS n FROM introduction i JOIN post t ON t.id=i.post
           WHERE t.person=$1 AND i.state='pending' AND t.state='open' AND t.expires>now()
           AND NOT EXISTS (SELECT 1 FROM blocked WHERE (owner=$1 AND target=i.sender) OR (owner=i.sender AND target=$1))`,
@@ -284,8 +289,8 @@ export const peopleActions = {
       enrolled: !!c.user.twoFactorEnabled,
       managementLogin: !!c.managementLogin,
       recovery: c.recovery,
-      organizer: roles.length > 0,
-      requests: await c.all(
+      organizer: compact ? undefined : roles.length > 0,
+      requests: !useRequests ? [] : await c.all(
         `SELECT id,kind,target,created_at,resolved_at,
           EXISTS(SELECT 1 FROM request_review WHERE ticket=request.id) AS under_review,
           EXISTS(SELECT 1 FROM request_review WHERE ticket=request.id AND waiting) AS awaiting_reply,
@@ -692,15 +697,16 @@ export const peopleActions = {
       ),
     }
   }),
-  queue: action({}, async (c) => {
+  queue: action({}, async (c, { section } = {}) => {
     requireStaff(c)
+    const history = !section || section === 'changes'
     return {
-      ...(await profileClaimQueue(c)),
-      ...(await workQueue(c)),
-      people: await c.all(
+      ...(!section || section === 'queue' ? await profileClaimQueue(c) : {}),
+      ...(section !== 'changes' ? await workQueue(c, section) : {}),
+      people: !history ? undefined : await c.all(
         `SELECT id,name,institution,status,account IS NOT NULL AS linked FROM person ORDER BY name`,
       ),
-      requests: await c.all(
+      requests: section === 'changes' ? undefined : await c.all(
         `SELECT r.id,r.kind,r.detail,r.target,r.person,r.created_at,u.email,w.assignee,w.waiting,w.note,
           coalesce(w.revision,0) AS revision,w.changed_at,x.activity,x.role,a.title AS event_title,p.name AS applicant,p.institution,
           CASE WHEN a.id IS NOT NULL THEN u."emailVerified" AND p.account=u.id AND p.status='member' AND a.starts>now() AND a.state='open' END AS eligible
@@ -717,7 +723,7 @@ export const peopleActions = {
         interestKind,
         ideaKind,
       ),
-      log: await c.all('SELECT action,actor,target,at FROM audit ORDER BY id DESC LIMIT 50'),
+      log: history ? await c.all('SELECT action,actor,target,at FROM audit ORDER BY id DESC LIMIT 50') : undefined,
     }
   }),
   separateProfile: action(
