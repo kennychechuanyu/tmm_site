@@ -242,7 +242,7 @@ export async function activities(selected, ticket, page) {
     })}`
 }
 export async function manage(activity, selected, page) {
-  const { event: a, roster, team, duties, messages, candidates: directory } = page ?? await api('dashboard', { activity })
+  const { event: a, roster, team, duties, messages, mailSignature, candidates: directory } = page ?? await api('dashboard', { activity })
   const { staff, me } = app.state
   const people = staff ? directory : roster.filter((p) => p.state === 'registered')
   const candidates = people.filter((p) => p.id !== me.id && !['left', 'suspended'].includes(p.status))
@@ -282,7 +282,7 @@ export async function manage(activity, selected, page) {
   const head = html`<a href=${staff ? '#planning' : '#activities/hosting'}>← ${staff ? 'Manage sessions' : 'Sessions you organize'}</a>
     ${heading(a.title, stamp(a.starts) + ' · ' + zone + ' · ' + sessionProgress({...a,seats,recognized:false}), 'Organizer dashboard')}
     ${sections('Manage this session', tabs, base+view)}`
-  if (view === 'roster' || view === 'messages') return html`${head}${registrationTools(a,roster,messages,view)}`
+  if (view === 'roster' || view === 'messages') return html`${head}${await registrationTools(a,roster,messages,view,mailSignature)}`
   if (view === 'details') return html`${head}
     <p class="prose-text">${a.notes}</p>
     <p>${stamp(a.starts)} – ${stamp(a.ends)} · Capacity ${a.capacity}</p>

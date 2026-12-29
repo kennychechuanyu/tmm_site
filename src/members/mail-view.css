@@ -1,0 +1,35 @@
+.portal .mail-copy {
+  color: #192f4a;
+  background: white;
+  font:
+    16px/1.5 Arial,
+    sans-serif;
+  margin: 0.8rem 0 1.1rem;
+  overflow-wrap: anywhere;
+}
+.portal .mail-copy a {
+  color: #1657a5;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.portal .mail-copy :is(ul, ol) {
+  margin: 4px 0;
+  padding-left: 28px;
+  list-style-type: disc;
+}
+.portal .mail-copy ol {
+  list-style-type: decimal;
+}
+.portal .mail-copy :is(.mail-heading, [data-kind='heading']) {
+  margin: 12px 0 4px;
+  font:
+    bold 20px/1.35 Arial,
+    sans-serif;
+}
+.portal .mail-signoff {
+  margin-top: 20px;
+}
+.portal .mail-links {
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}

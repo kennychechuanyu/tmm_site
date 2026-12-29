@@ -9,6 +9,7 @@ import { updates } from './updates.js'
 
 const coordination = () => import('./coordination.js')
 const chunks = {
+  signature: () => import('./mail-compose.js'),
   calendar: () => import('./my-calendar.js'),
   network: () => import('./network.js'),
   subscribers: () => import('./mailing.js'),
@@ -34,6 +35,7 @@ export async function prepare(tab) {
     activity,
     updates,
     views: {
+      signature: () => extra.signatureSettings(),
       overview: ({ page }) => overview(page),
       calendar: ({ page }) => extra.myCalendar(page),
       network: ({ page }) => extra.network(page),

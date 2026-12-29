@@ -254,6 +254,8 @@ if (frame) {
   window.addEventListener('hashchange', (event) => {
     const discard = app.dirty === 'message'
       ? 'Leave this session and discard the unsent message?'
+      : app.dirty === 'announcement' ? 'Discard the unsaved announcement?'
+      : app.dirty === 'signature' ? 'Discard your unsaved signature?'
       : 'Leave the profile editor and discard your unsaved changes?'
     if (app.dirty && !confirm(discard)) {
       history.replaceState(null, '', event.oldURL)
@@ -292,7 +294,7 @@ if (frame) {
       const latest = await api('sessionStatus')
       if (
         current === revision &&
-        (latest.status !== app.state.me?.status || latest.staff !== app.state.staff || latest.owner !== app.state.owner)
+        (latest.status !== app.state.me?.status || latest.staff !== app.state.staff || latest.mailSender !== app.state.mailSender || latest.owner !== app.state.owner)
       )
         await app.load()
     } catch {

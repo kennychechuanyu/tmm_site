@@ -80,7 +80,7 @@ export const workspaceActions = {
   notices: action({ page: z.int().min(0).max(100000).default(0) }, async (c, { page }) => {
     const rows = await c.all(
       `SELECT n.id,n.kind,n.target,n.created_at,n.read_at,
-      m.subject,m.body,m.activity AS session,(SELECT name FROM person WHERE id=m.author) AS sender,
+      m.subject,m.body,m.formatting,m.activity AS session,(SELECT name FROM person WHERE id=m.author) AS sender,
       CASE WHEN n.kind='eventMessage' THEN (SELECT title FROM activity WHERE id=m.activity)
       WHEN n.kind='offer' THEN (SELECT e.title FROM recognition x JOIN activity e ON e.id=x.activity
         WHERE x.id=n.target AND x.person=n.person)

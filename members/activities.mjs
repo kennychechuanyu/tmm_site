@@ -1,3 +1,4 @@
+import { savedSignature } from './mail-content.mjs'
 import { linkSession, notice, sessionNotice } from './workspace.mjs'
 import { checkReviewRevision } from './coordination.mjs'
 import { notify, notifyRegistered } from './mail.mjs'
@@ -393,7 +394,7 @@ export const activityActions = {
       WHERE p.status IN ('guest','member') ORDER BY p.name`)
       : null
     const messages = await c.all(
-      `SELECT m.id,m.subject,m.body,m.audience,m.created_at,m.recipients,m.opted_in,p.name,
+      `SELECT m.id,m.subject,m.body,m.formatting,m.audience,m.created_at,m.recipients,m.opted_in,p.name,
       count(d.notice) FILTER(WHERE d.status='sent')::int AS sent,
       count(d.notice) FILTER(WHERE d.status='queued')::int AS queued,
       count(d.notice) FILTER(WHERE d.status IN ('sending','uncertain'))::int AS uncertain,
@@ -402,7 +403,7 @@ export const activityActions = {
       WHERE m.activity=$1 GROUP BY m.id,p.name ORDER BY m.created_at DESC`,
       activity,
     )
-    return { event, roster, team, duties, candidates, messages }
+    return { event, roster, team, duties, candidates, messages, mailSignature: await savedSignature(c) }
   }),
   attendance: action(
     { activity: id, person: id, attended: z.boolean(), entered: z.iso.datetime().optional() },

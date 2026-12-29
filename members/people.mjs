@@ -243,7 +243,7 @@ async function profileGuide(c) {
 
 export const peopleActions = {
   ...membershipActions(sameName),
-  sessionStatus: action({}, async (c) => ({ status: c.me?.status, staff: c.staff, owner: c.owner })),
+  sessionStatus: action({}, async (c) => ({ status: c.me?.status, staff: c.staff, owner: c.owner, mailSender:c.mailSender })),
   state: action({}, async (c, { section } = {}) => {
     if (!c.user) return { local: c.local }
     if (c.me) delete c.me.profile.methods
@@ -275,6 +275,7 @@ export const peopleActions = {
       profileGuide: home || ['profile', 'records'].includes(section) ? await profileGuide(c) : undefined,
       ...(await membershipState(c)),
       staff: c.staff,
+      mailSender:c.mailSender,
       owner: c.owner,
       reminder: c.staff && (home || ['queue', 'network'].includes(section)) ? await nextReminder(c) : undefined,
       claimCount: c.owner ? counts.claims : undefined,
@@ -623,8 +624,9 @@ export const peopleActions = {
         c.user.id,
         p,
       ),
+      mailSignature: await c.one('SELECT content,enabled FROM mail_signature WHERE account=$1', c.user.id),
       eventMessages: await c.all(
-        `SELECT m.activity,m.subject,m.body,m.created_at FROM event_message m
+        `SELECT m.activity,m.subject,m.body,m.formatting,m.created_at FROM event_message m
          WHERE m.author=$2 OR EXISTS (SELECT 1 FROM member_notice n WHERE n.kind='eventMessage'
          AND n.target=m.id AND n.account=$1 AND n.person=$2) ORDER BY m.created_at DESC`, c.user.id,p),
       memberships: await c.all('SELECT started,ended FROM membership WHERE person=$1', p),

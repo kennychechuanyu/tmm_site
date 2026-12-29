@@ -1,5 +1,6 @@
+import { formattedMessage } from './mail-view.js'
 import { ref } from 'lit-html/directives/ref.js'
-import { html, app, api, btn, act, form, select, text, area, fold, agree, change, render } from './ui.js'
+import { html, app, api, btn, act, form, select, text, fold, agree, change, render } from './ui.js'
 import { saveCsv } from './data-export.js'
 
 const stamp = (t) => new Date(t).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
@@ -166,10 +167,16 @@ function bookings(a, roster) {
   }`
 }
 
-function compose(a, roster) {
+function compose(a, roster, composer, signature) {
   const chosen = new Set()
   let target,
     version = 0
+  const edited = () => {
+    app.dirty = 'message'
+    version++
+    if (target) render(null, target)
+  }
+  const message = composer(4000, signature, null, edited)
   const options = {
     registered: 'Confirmed participants',
     waitlist: 'People on the waitlist',
@@ -193,17 +200,19 @@ function compose(a, roster) {
     })
     picker.querySelector('output').textContent = chosen.size + ' selected'
     if (e.target.type !== 'search') {
-      app.dirty =
-        root.querySelector('[name=subject]').value || root.querySelector('[name=body]').value
-          ? 'message'
-          : false
+      if (e.target.name === 'subject') app.dirty = 'message'
       version++
       render(null, target)
     }
   }
   async function preview(d) {
     const current = version
-    const fields = { ...d, activity: a.id, selected: d.audience === 'selected' ? [...chosen] : [] }
+    const fields = {
+      ...d,
+      ...message.read(),
+      activity: a.id,
+      selected: d.audience === 'selected' ? [...chosen] : [],
+    }
     const { recipients, emails, key, signature } = await api('previewEventMessage', fields)
     if (current !== version || !target?.isConnected) return
     render(
@@ -211,7 +220,7 @@ function compose(a, roster) {
         <p class="eyebrow">${a.title}</p>
         <small>From ${app.state.me.name}</small>
         <h3>${d.subject}</h3>
-        <p class="prose-text">${d.body}</p>
+        ${formattedMessage(fields, true)}
         <p>
           <strong
             >${recipients.length} in My TMM · ${emails}
@@ -262,7 +271,7 @@ function compose(a, roster) {
             )}
           </div>
         </div>
-        ${text('subject', 'Subject', '', { max: 140 })}${area('body', 'Message (plain text)', '', 4000)}
+        ${text('subject', 'Subject', '', { max: 140 })}${message.field}
       </div>`,
       preview,
     )}
@@ -273,7 +282,7 @@ function compose(a, roster) {
     ></div>`
 }
 
-export function registrationTools(a, roster, messages, selected) {
+export async function registrationTools(a, roster, messages, selected, signature) {
   if (!['open', 'closed'].includes(a.state)) return null
   const booked = roster.filter((p) => p.state === 'registered').length
   const counts = [booked + ' / ' + a.capacity + ' confirmed', roster.length - booked + ' waiting']
@@ -285,8 +294,9 @@ export function registrationTools(a, roster, messages, selected) {
       <p>${counts.join(' · ')}</p>
       ${bookings(a, roster)}
     </section>`
+  const composer = roster.length ? (await import('./mail-compose.js')).composer : null
   return html`<section id="messages">
-    ${roster.length ? compose(a, roster) : html`<p>Messages are available once someone registers or joins the waitlist.</p>`}
+    ${roster.length ? compose(a, roster, composer, signature) : html`<p>Messages are available once someone registers or joins the waitlist.</p>`}
     ${
       messages.length > 0 &&
       html`<h3>Message history</h3>
@@ -294,7 +304,7 @@ export function registrationTools(a, roster, messages, selected) {
           fold(
             m.subject + ' · ' + stamp(m.created_at),
             html`<p>${m.name} · ${m.audience} · ${m.recipients} notified in My TMM</p>
-              <p class="prose-text">${m.body}</p>
+              ${formattedMessage(m)}
               <p>
                 ${m.opted_in} email copies · ${m.sent} accepted by mail server · ${m.queued} queued ·
                 ${m.skipped} skipped · ${m.uncertain} unconfirmed

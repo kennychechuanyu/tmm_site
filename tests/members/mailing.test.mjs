@@ -178,6 +178,7 @@ test('Mobile mailing links, owner preview and searchable membership records', as
   await click('Preview announcement')
   await frame.locator('#bulletin-preview').getByText('1 recipient').waitFor()
   assert.equal(await frame.locator('#bulletin-preview li').count(), 1)
+  page.once('dialog', (dialog) => dialog.accept())
   await open('access/only')
   await frame.getByRole('link', { name: 'All subscribers (2)' }).click()
   await frame.locator('.access-list').getByText('Ann Example').waitFor()

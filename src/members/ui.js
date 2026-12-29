@@ -74,8 +74,10 @@ export const go = async (route) => {
 }
 export async function change(action, values = {}, route) {
   if (app.dirty === 'message' && action !== 'sendEventMessage' && !confirm('Discard the unsent session message?')) return
+  if (app.dirty === 'announcement' && !['saveMailDraft','queueBulletin'].includes(action) &&
+    !confirm('Discard the unsaved announcement?')) return
   const result = await api(action, values)
-  if (app.dirty === 'message') app.dirty = false
+  if (['announcement','message'].includes(app.dirty)) app.dirty = false
   if (result.signedOut) {
     app.dirty = false
     app.channel?.postMessage('signed-out')

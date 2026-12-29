@@ -273,8 +273,10 @@ test('Fresh installation, encrypted PostgreSQL, STARTTLS mail, activation and th
           INSERT INTO subscriber(email,mode,source) VALUES('reader@example.test','each','account')
           RETURNING id,revision
         ), message AS (
-          INSERT INTO bulletin(id,author,subject,body,attachments)
-          SELECT gen_random_uuid(),id,'Event','Programme attached',$1 FROM person LIMIT 1 RETURNING id
+          INSERT INTO bulletin(id,author,subject,body,attachments,formatting)
+          SELECT gen_random_uuid(),id,'Event','Programme attached',$1,
+            '{"message":[{"kind":"p","runs":[{"text":"Programme attached","bold":true}]}]}'::jsonb
+            FROM person LIMIT 1 RETURNING id
         )
         INSERT INTO bulletin_delivery(bulletin,subscriber,revision)
         SELECT message.id,reader.id,reader.revision FROM message,reader`,
@@ -294,6 +296,9 @@ test('Fresh installation, encrypted PostgreSQL, STARTTLS mail, activation and th
       assert.equal(smtp.messages.length, 3)
       assert.match(smtp.messages[2], /Content-Disposition: attachment; filename=agenda.pdf/i)
       assert.ok(smtp.messages[2].includes(file))
+      assert.match(smtp.messages[2], /Content-Type: multipart\/alternative/i)
+      assert.match(smtp.messages[2], /Content-Type: text\/plain/i)
+      assert.match(smtp.messages[2], /Content-Type: text\/html/i)
     } finally {
       await operator.pool.end()
     }

@@ -18,6 +18,8 @@ const commands = [
   'invite',
   'staff-add',
   'staff-remove',
+  'mail-sender-add',
+  'mail-sender-remove',
   'owner-add',
   'owner-remove',
   'deliver',
@@ -62,6 +64,21 @@ try {
   if (['owner-add', 'owner-remove'].includes(command)) {
     console.log(await appointOwner(pool, subject, process.env.TMM_VERIFIED_EMAIL, command === 'owner-add'))
   }
+  if (['mail-sender-add','mail-sender-remove'].includes(command)) {
+    const person = id.parse(subject)
+    await transaction(pool, async ({one}) => {
+      if(command==='mail-sender-add') {
+        check(await one(`INSERT INTO mail_sender(term,account)
+          SELECT m.id,u.id FROM person p JOIN membership m ON p.id=m.person AND m.ended IS NULL
+          JOIN "user" u ON p.account=u.id AND u."emailVerified"
+          WHERE p.id=$1 AND p.status='member' AND u.email=$2
+          ON CONFLICT DO NOTHING RETURNING term`,person, process.env.TMM_VERIFIED_EMAIL))
+      } else {
+        check(await one('DELETE FROM mail_sender WHERE term IN (SELECT id FROM membership WHERE person=$1) RETURNING term',person))
+      }
+      await one('INSERT INTO audit(action,target) VALUES($1,$2)',command,person)
+    })
+  }
   if (['staff-add', 'staff-remove'].includes(command)) {
     const person = id.parse(subject)
     await transaction(pool, async ({ one }) => {
@@ -75,6 +92,7 @@ try {
         check(row.verified && row.status === 'member')
         await one('INSERT INTO staff(person) VALUES ($1) ON CONFLICT DO NOTHING', person)
       } else {
+        await one('DELETE FROM mail_sender WHERE term IN (SELECT id FROM membership WHERE person=$1)', person)
         await one('DELETE FROM membership_reviewer WHERE term IN (SELECT id FROM membership WHERE person=$1)', person)
         await one('DELETE FROM staff WHERE person=$1', person)
         await one('DELETE FROM organizer WHERE person=$1', person)

@@ -15,10 +15,12 @@ import { reminderActions } from './reminders.mjs'
 import { workspaceActions } from './workspace.mjs'
 import { workspace } from './page-data.mjs'
 
+import { signatureActions } from './mail-content.mjs'
 import { mailingActions } from './mailing-list.mjs'
 
 const actions = {
   workspace,
+  ...signatureActions,
   ...mailingActions,
   ...workspaceActions,
   ...coordinationActions,
@@ -157,15 +159,19 @@ export function endpoint(config) {
             c.managementLogin = !c.recovery && (c.strong || valid.password_login)
             if (c.me?.status === 'member' && c.managementLogin) {
               const grant = await c.one(
-                `SELECT f.owner_account=s."userId" AS owner,
+                `SELECT f.person IS NOT NULL AS staff, f.owner_account=s."userId" AS owner,
+                  EXISTS(SELECT 1 FROM mail_sender r JOIN membership m ON r.term=m.id
+                    WHERE m.person=$1 AND m.ended IS NULL AND r.account=s."userId"
+                    AND s."createdAt">=r.granted_at) AS sender,
                   s."createdAt">=f.owner_since AND
                   (NOT s.owner_password OR f.owner_password_since IS NULL
                     OR s."createdAt">=f.owner_password_since) AS after_appointment
-                 FROM staff f JOIN session s ON s.id=$2 WHERE f.person=$1`,
+                 FROM session s LEFT JOIN staff f ON f.person=$1 WHERE s.id=$2`,
                 c.me.id,
                 c.session.id,
               )
-              c.staff = !!grant
+              c.staff = !!grant?.staff
+              c.mailSender = !c.staff && grant?.sender || undefined
               c.owner = !!grant?.owner
               c.ownerReady = c.owner && !!grant.after_appointment
             }

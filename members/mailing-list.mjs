@@ -1,3 +1,5 @@
+import { checkContent, emailHtml, formatting, savedSignature } from './mail-content.mjs'
+import { messageText } from './message-format.mjs'
 import { validatePdf } from './receipts.mjs'
 import { dailyMailLimit, optionalMailLimit } from './mail-budget.mjs'
 import { randomUUID } from 'node:crypto'
@@ -112,10 +114,11 @@ const staleDraft = 'This draft changed or was removed. Reopen it before continui
 async function removeDraft(c, ref) {
   check(
     await c.one(
-      'DELETE FROM mail_draft WHERE author=$1 AND id=$2 AND revision=$3 RETURNING id',
+      'DELETE FROM mail_draft WHERE author=$1 AND id=$2 AND revision=$3 AND account=$4 RETURNING id',
       c.me.id,
       ref.id,
       ref.revision,
+      c.user.id,
     ),
     staleDraft,
     409,
@@ -178,15 +181,18 @@ const message = {
     .default([]),
   subject: required(140).regex(/^[^\r\n]+$/),
   body: required(6000),
+  formatting,
 }
-function owner(c) {
+const canSend = (c) => !!(c.mailSender || (c.staff && (!c.owner || c.ownerReady)))
+function requireSender(c) {
   requireVerifiedSession(c)
-  check(c.ownerReady, 'Only the network owner can schedule announcements. Sign in again if needed.')
+  check(canSend(c), 'Sign in again before sending announcements.')
 }
 const addresses = `SELECT a.id,a.email,a.revision,a.mode,p.name,p.status,p.institution
  FROM (${recipients}) a LEFT JOIN person p ON p.id=a.person`
 
 async function audience(c, d, key) {
+  checkContent(d, 6000)
   files(d.attachments)
   const sendAt = await schedule(c, d)
   const individual = d.audience === 'selected'
@@ -219,6 +225,7 @@ async function audience(c, d, key) {
         key,
         d.subject,
         d.body,
+        d.formatting,
         d.audience,
         d.draft,
         d.attachments,
@@ -303,24 +310,30 @@ export const mailingActions = {
     return update(c, row.email, 'off', row.revision, 'confirmed')
   }),
   mailingAdmin: action({}, async (c) => {
-    requireStaff(c)
+    if (!c.mailSender) requireStaff(c)
     const subscribers = await c.all(`${addresses} ORDER BY p.name NULLS LAST,a.email`)
     const summary = await c.one(`SELECT count(*)::int AS members,count(u.id)::int AS linked FROM person p
       LEFT JOIN "user" u ON u.id=p.account AND u."emailVerified" WHERE p.status='member'`)
-    const drafts = c.ownerReady
+    const drafts = canSend(c)
       ? await c.all(
           `SELECT id,revision,updated_at,content->>'subject' AS subject,
-      jsonb_array_length(content->'attachments') AS files FROM mail_draft WHERE author=$1 ORDER BY updated_at DESC`,
+      jsonb_array_length(content->'attachments') AS files FROM mail_draft WHERE author=$1 AND account=$2 ORDER BY updated_at DESC`,
           c.me.id,
+          c.user.id,
         )
       : []
-    const history = await c.all(`SELECT b.id,b.subject,b.body,b.created_at,b.cancelled_at,b.send_at,b.zone,
+    const history = await c.all(
+      `SELECT b.id,b.subject,b.body,b.formatting,b.created_at,b.cancelled_at,b.send_at,b.zone,
+      b.author, (SELECT name FROM person WHERE id=b.author) AS sender,
       ARRAY(SELECT f->>'name' FROM jsonb_array_elements(b.attachments) f) AS files,
       count(*) FILTER(WHERE d.status='queued')::int AS queued,
       count(*) FILTER(WHERE d.status='sent')::int AS sent,
       count(*) FILTER(WHERE d.status='skipped')::int AS skipped,
       count(*) FILTER(WHERE d.status IN ('sending','uncertain'))::int AS uncertain
-      FROM bulletin b LEFT JOIN bulletin_delivery d ON d.bulletin=b.id GROUP BY b.id ORDER BY queued DESC,b.created_at DESC`)
+      FROM bulletin b LEFT JOIN bulletin_delivery d ON d.bulletin=b.id WHERE $1 OR b.author=$2 GROUP BY b.id ORDER BY queued DESC,b.created_at DESC`,
+      c.staff,
+      c.me.id,
+    )
     const { used } = await c.one(
       "SELECT count(*)::int AS used FROM delivery WHERE attempted_at>now()-interval '24 hours'",
     )
@@ -331,7 +344,8 @@ export const mailingActions = {
       subscribers,
       ...summary,
       history,
-      canSend: c.ownerReady,
+      canSend: canSend(c),
+      mailSignature: canSend(c) ? await savedSignature(c) : undefined,
       budget: { cap, used, available },
     }
   }),
@@ -344,43 +358,47 @@ export const mailingActions = {
   saveMailDraft: action(
     { ...message, subject: short(140).regex(/^[^\r\n]*$/), body: short(6000) },
     async (c, { draft, ...content }) => {
-      owner(c)
+      requireSender(c)
+      checkContent(content, 6000)
       files(content.attachments)
       const saved = draft
         ? await c.one(
             `UPDATE mail_draft SET content=$2,revision=gen_random_uuid(),updated_at=now()
-      WHERE author=$1 AND id=$3 AND revision=$4 RETURNING id,revision`,
+      WHERE author=$1 AND id=$3 AND revision=$4 AND account=$5 RETURNING id,revision`,
             c.me.id,
             JSON.stringify(content),
             draft.id,
             draft.revision,
+            c.user.id,
           )
         : await c.one(
-            'INSERT INTO mail_draft(author,content) VALUES($1,$2) RETURNING id,revision',
+            'INSERT INTO mail_draft(author,content,account) VALUES($1,$2,$3) RETURNING id,revision',
             c.me.id,
             JSON.stringify(content),
+            c.user.id,
           )
       check(saved, staleDraft, 409)
       return { draft: saved, note: 'Draft saved.' }
     },
   ),
   readMailDraft: action({ id }, async (c, d) => {
-    owner(c)
+    requireSender(c)
     const row = await c.one(
-      'SELECT content,revision FROM mail_draft WHERE author=$1 AND id=$2',
+      'SELECT content,revision FROM mail_draft WHERE author=$1 AND id=$2 AND account=$3',
       c.me.id,
       d.id,
+      c.user.id,
     )
     check(row, staleDraft, 409)
     return { ...row.content, draft: { id: d.id, revision: row.revision } }
   }),
   deleteMailDraft: action({ draft: draftRef }, async (c, d) => {
-    owner(c)
+    requireSender(c)
     await removeDraft(c, d.draft)
     return { note: 'Draft deleted.' }
   }),
   previewBulletin: action(message, async (c, d) => {
-    owner(c)
+    requireSender(c)
     const { key, signature, rows, sendAt } = await audience(c, d, randomUUID())
     return {
       key,
@@ -391,7 +409,7 @@ export const mailingActions = {
     }
   }),
   queueBulletin: action({ ...message, key: id, signature, agree: z.literal(true) }, async (c, d) => {
-    owner(c)
+    requireSender(c)
     await c.one('SELECT pg_advisory_xact_lock(930058)')
     await c.one('LOCK TABLE subscriber IN SHARE MODE')
     const preview = await audience(c, d, d.key)
@@ -410,7 +428,8 @@ export const mailingActions = {
     )
     check(
       await c.one(
-        `INSERT INTO bulletin(id,author,subject,body,attachments,send_at,zone) VALUES($1,$2,$3,$4,$5,coalesce($6,now()),$7) ON CONFLICT DO NOTHING RETURNING id`,
+        `INSERT INTO bulletin(id,author,subject,body,attachments,send_at,zone,formatting,sender_account)
+         VALUES($1,$2,$3,$4,$5,coalesce($6,now()),$7,$8,$9) ON CONFLICT DO NOTHING RETURNING id`,
         d.key,
         c.me.id,
         d.subject,
@@ -418,6 +437,8 @@ export const mailingActions = {
         JSON.stringify(d.attachments),
         preview.sendAt,
         preview.sendAt ? d.zone : 'UTC',
+        d.formatting ? JSON.stringify(d.formatting) : null,
+        c.user.id,
       ),
       'Already scheduled.',
       409,
@@ -446,11 +467,13 @@ export const mailingActions = {
     }
   }),
   cancelBulletin: action({ bulletin: id }, async (c, d) => {
-    owner(c)
+    requireSender(c)
     check(
       await c.one(
-        'UPDATE bulletin SET cancelled_at=now() WHERE id=$1 AND cancelled_at IS NULL RETURNING id',
+        'UPDATE bulletin SET cancelled_at=now() WHERE id=$1 AND cancelled_at IS NULL AND (author=$2 OR $3) RETURNING id',
         d.bulletin,
+        c.me.id,
+        !!c.ownerReady,
       ),
     )
     await c.one(
@@ -462,13 +485,22 @@ export const mailingActions = {
   }),
 }
 
+// Older announcements predate account binding. New jobs need the original
+// sender to still hold a coordination role when the mail worker picks them up.
+const activeSender = `(b.sender_account IS NULL OR EXISTS(
+  SELECT 1 FROM person p JOIN "user" u ON u.id=p.account
+  WHERE p.id=b.author AND p.account=b.sender_account AND p.status='member' AND u."emailVerified"
+    AND (EXISTS(SELECT 1 FROM staff WHERE person=p.id) OR EXISTS(
+      SELECT 1 FROM mail_sender s JOIN membership m ON m.id=s.term
+      WHERE m.person=p.id AND m.ended IS NULL AND s.account=p.account AND s.granted_at<=b.created_at))))`
+
 // Claim one recipient at a time. Never automatically repeat an ambiguous SMTP attempt.
 async function reserve(c, cutoff, options) {
   return transaction(c.pool, async ({ one, all }) => {
     const row = await one(
       `SELECT s.* FROM subscriber s WHERE s.id IN (SELECT id FROM (${recipients}) a) AND EXISTS(
     SELECT 1 FROM bulletin_delivery d JOIN bulletin b ON b.id=d.bulletin
-    WHERE d.subscriber=s.id AND s.revision=d.revision AND d.status='queued' AND b.cancelled_at IS NULL AND b.send_at<=$1 AND ($2::uuid IS NULL OR b.id=$2)) AND (NOT $3 OR s.mode='each')
+    WHERE d.subscriber=s.id AND s.revision=d.revision AND d.status='queued' AND b.cancelled_at IS NULL AND ${activeSender} AND b.send_at<=$1 AND ($2::uuid IS NULL OR b.id=$2)) AND (NOT $3 OR s.mode='each')
     ORDER BY s.id LIMIT 1 FOR UPDATE OF s SKIP LOCKED`,
       cutoff,
       options.key,
@@ -476,8 +508,8 @@ async function reserve(c, cutoff, options) {
     )
     if (!row) return
     const items = await all(
-      `SELECT b.id,b.subject,b.body,jsonb_array_length(b.attachments)>0 AS attached FROM bulletin_delivery d JOIN bulletin b ON b.id=d.bulletin
-    WHERE d.subscriber=$1 AND d.revision=$2 AND d.status='queued' AND b.cancelled_at IS NULL AND b.send_at<=$3 AND ($5::uuid IS NULL OR b.id=$5)
+      `SELECT b.id,b.subject,b.body,b.formatting,jsonb_array_length(b.attachments)>0 AS attached FROM bulletin_delivery d JOIN bulletin b ON b.id=d.bulletin
+    WHERE d.subscriber=$1 AND d.revision=$2 AND d.status='queued' AND b.cancelled_at IS NULL AND ${activeSender} AND b.send_at<=$3 AND ($5::uuid IS NULL OR b.id=$5)
     ORDER BY b.created_at LIMIT $4 FOR UPDATE OF d SKIP LOCKED`,
       row.id,
       row.revision,
@@ -517,6 +549,8 @@ export async function deliverBulletins(c, deadline = Infinity, filter = {}) {
   await c.pool.query('DELETE FROM list_confirmation WHERE expires<=now()')
   await c.pool.query(`UPDATE bulletin_delivery SET status='skipped' WHERE status='queued'
     AND subscriber NOT IN (SELECT id FROM (${recipients}) a)`)
+  await c.pool.query(`UPDATE bulletin_delivery d SET status='skipped' FROM bulletin b
+    WHERE b.id=d.bulletin AND d.status='queued' AND NOT ${activeSender}`)
   const cutoff = (await c.pool.query('SELECT now()::text AS cutoff')).rows[0].cutoff
   let full = false
   async function worker() {
@@ -526,11 +560,21 @@ export async function deliverBulletins(c, deadline = Infinity, filter = {}) {
       const { row, items, attachments } = job
       const digestMode = row.mode === 'digest'
       const subject = digestMode ? 'TMM daily digest' : '[TMM] ' + items[0].subject
-      const body = items.map((x) => (digestMode ? x.subject + '\n\n' : '') + x.body).join('\n\n——\n\n')
+      const body = items
+        .map((x) => (digestMode ? x.subject + '\n\n' : '') + messageText(x))
+        .join('\n\n——\n\n')
       const footer = `\n\nTMM Network · ${certificateOrigin(c.origin)}/\nYou receive TMM announcements at this address.\nUnsubscribe: ${link(c)}stop/${row.id}/${stopKey(c, row)}\nManage subscription: ${link(c)}`
       let status = 'sent'
       try {
-        await c.mail(row.email, subject, body + footer, true, attachments)
+        const html = items.some((x) => x.formatting)
+          ? emailHtml(items, {
+              digest: digestMode,
+              home: certificateOrigin(c.origin) + '/',
+              manage: link(c),
+              stop: link(c) + 'stop/' + row.id + '/' + stopKey(c, row),
+            })
+          : undefined
+        await c.mail(row.email, subject, body + footer, true, attachments, html)
       } catch (e) {
         if (e.status === 429) {
           full = true

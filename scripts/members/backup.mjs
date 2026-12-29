@@ -17,6 +17,7 @@ const tables = [
   'member_delivery',
   'bulletin',
   'mail_draft',
+  'mail_signature',
   'activity',
   'organizer',
   'registration',
@@ -36,6 +37,7 @@ const tables = [
   'event_message',
 ]
 const transient = [
+  'mail_sender',
   'calendar_feed',
   'event_delivery',
   'mail_wakeup',
@@ -135,7 +137,12 @@ export async function restoreBackup(config, path) {
   return transaction(config.pool, async (db) => {
     const columns = await schema(db)
     // Older backups have no owner grant. Both fields restore as NULL.
-    const beforeTools = columns.filter((c) =>
+    const beforeFormatting = columns.filter((c) =>
+      !['mail_signature','mail_sender'].includes(c.table_name) &&
+      !(c.table_name === 'mail_draft' && c.column_name === 'account') &&
+      !(c.table_name === 'bulletin' && ['formatting','sender_account'].includes(c.column_name)) &&
+      !(c.table_name === 'event_message' && c.column_name === 'formatting'))
+    const beforeTools = beforeFormatting.filter((c) =>
       !['event_message','calendar_feed','event_delivery'].includes(c.table_name) &&
       !(c.table_name === 'activity' && ['registration_paused','calendar_revision'].includes(c.column_name)))
     const beforeSchedule = beforeTools.filter((c) =>
@@ -161,6 +168,7 @@ export async function restoreBackup(config, path) {
     if (
       ![
         columns,
+        beforeFormatting,
         beforeTools,
         beforeSchedule,
         beforeDelivery,
@@ -192,6 +200,7 @@ export async function restoreBackup(config, path) {
           'member_delivery',
           'bulletin',
           'mail_draft',
+          'mail_signature',
           'membership_reviewer',
           'request_review',
           'plan_session',
@@ -219,6 +228,8 @@ export async function restoreBackup(config, path) {
     // Keep restored information offline until the operator reconciles privacy changes and access.
     await db.one(`UPDATE person SET visibility='private',updates=false,profile=profile-'methods',profile_version=profile_version+1`)
     await db.one(`UPDATE recognition SET visible=false,link_digest=NULL,link_expires=NULL`)
+    if (!data.columns.some(c => c.table_name === 'mail_draft' && c.column_name === 'account'))
+      await db.one('UPDATE mail_draft d SET account=p.account FROM person p WHERE d.author=p.id')
     await db.one("UPDATE bulletin SET cancelled_at=coalesce(cancelled_at,now())")
     await db.one("UPDATE subscriber SET mode='off',revision=gen_random_uuid()")
     await db.one('DELETE FROM membership_reviewer')

@@ -70,6 +70,7 @@ export function nav(route) {
     }[route] || route
   const menu = {
     ...tabs,
+    ...(app.state.mailSender && { subscribers: 'Mailing list' }),
     ...(membershipReviewer && !staff && { membership: 'Membership (' + membershipCount + ')' }),
     ...(['guest', 'left'].includes(me?.status) && { join: 'Membership' }),
   }

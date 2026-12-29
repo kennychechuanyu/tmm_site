@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
+import { checkContent, emailHtml, formatting } from './mail-content.mjs'
+import { messageText } from './message-format.mjs'
 import { managed } from './activities.mjs'
 import { action, check, digest, id, required, requireVerifiedSession, transaction } from './core.mjs'
 import { certificateOrigin } from './domains.mjs'
@@ -10,6 +12,7 @@ const fields = {
   selected: z.array(id).max(10000).default([]),
   subject: required(140).regex(/^[^\r\n]+$/),
   body: required(4000),
+  formatting,
 }
 const addressKey = (c, email) => digest(c.secret, 'event-delivery', email)
 async function preview(c, d, key) {
@@ -18,11 +21,7 @@ async function preview(c, d, key) {
   check(['open', 'closed'].includes(a.state), 'This session is unavailable.', 409)
   const selected = d.audience === 'selected'
   check(selected ? d.selected.length > 0 : !d.selected.length, 'Choose recipients before previewing.', 400)
-  check(
-    !a.meeting_url || ![d.subject, d.body].some((s) => s.includes(a.meeting_url)),
-    'Keep joining links in Meeting access. Refer members to My activities.',
-    400,
-  )
+  checkContent(d, 4000, a.meeting_url)
   const rows = await c.all(
     `SELECT p.id,p.account,p.name,p.institution,p.updates,u.email,
     r.state,r.entered::text AS entered,r.attended
@@ -43,7 +42,19 @@ async function preview(c, d, key) {
   const signature = digest(
     c.secret,
     'event-message',
-    JSON.stringify([c.session.id, key, a.id, a.title, a.starts, a.ends, d.audience, d.subject, d.body, rows]),
+    JSON.stringify([
+      c.session.id,
+      key,
+      a.id,
+      a.title,
+      a.starts,
+      a.ends,
+      d.audience,
+      d.subject,
+      d.body,
+      d.formatting,
+      rows,
+    ]),
   )
   return { signature, rows }
 }
@@ -85,8 +96,8 @@ export const eventMessageActions = {
       check(recent.total < 12, 'This activity has reached its hourly message limit. Try again later.', 429)
       check(
         await c.one(
-          `INSERT INTO event_message(id,activity,author,subject,body,audience,recipients,opted_in)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING id`,
+          `INSERT INTO event_message(id,activity,author,subject,body,audience,recipients,opted_in,formatting)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING RETURNING id`,
           d.key,
           d.activity,
           c.me.id,
@@ -95,6 +106,7 @@ export const eventMessageActions = {
           d.audience,
           rows.length,
           emails,
+          d.formatting ? JSON.stringify(d.formatting) : null,
         ),
         'Already sent.',
         409,
@@ -166,7 +178,7 @@ export const eventMessageActions = {
 async function claim(c, key) {
   return transaction(c.pool, async ({ one }) => {
     const row = await one(
-      `SELECT d.notice,d.address_key,m.subject,m.body,m.activity,a.title,u.email,sender.name AS author,
+      `SELECT d.notice,d.address_key,m.subject,m.body,m.formatting,m.activity,a.title,u.email,sender.name AS author,
       (m.stopped_at IS NULL AND a.state IN ('open','closed') AND m.created_at>now()-interval '24 hours'
         AND sender.status='member' AND (EXISTS(SELECT FROM staff WHERE person=m.author)
           OR EXISTS(SELECT FROM organizer WHERE person=m.author AND activity=m.activity AND expires>now()))
@@ -199,13 +211,20 @@ export async function deliverEventMail(c, deadline = Infinity, key = null) {
       const root = certificateOrigin(c.origin) + '/my-tmm/'
       const body = [
         row.title + ' · Message from ' + row.author,
-        row.body,
+        messageText(row),
         'Session details: ' + root + '#activities/' + row.activity,
         'TMM Network · You enabled activity emails. Manage updates: ' + root + '#settings',
       ].join('\n\n')
       let status = 'sent'
       try {
-        await c.mail(row.email, '[TMM] ' + row.subject, body, true)
+        const html = row.formatting
+          ? emailHtml([row], {
+              home: certificateOrigin(c.origin) + '/',
+              manage: root + '#settings',
+              event: { title: row.title, author: row.author, url: root + '#activities/' + row.activity },
+            })
+          : undefined
+        await c.mail(row.email, '[TMM] ' + row.subject, body, true, [], html)
       } catch (error) {
         if (error.status === 429) {
           full = true

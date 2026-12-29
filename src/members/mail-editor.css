@@ -1,0 +1,187 @@
+.portal .mail-editor {
+  margin-bottom: 1rem;
+  min-width: 0;
+}
+.portal .mail-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 0.35rem;
+}
+.portal .mail-label .over-limit,
+.portal .mail-link-fields [role='alert'] {
+  color: var(--danger);
+}
+.portal .mail-border {
+  border: 1px solid #8795a7;
+  border-radius: 4px;
+  background: white;
+}
+.portal .mail-border:focus-within {
+  border-color: var(--link);
+  box-shadow: 0 0 0 1px var(--link);
+}
+.portal .mail-tools,
+.portal .mail-tools > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+.portal .mail-tools {
+  border-bottom: 1px solid var(--line);
+  padding: 5px;
+  gap: 4px;
+}
+.portal .mail-tools > span + span {
+  border-left: 1px solid var(--line);
+  padding-left: 4px;
+}
+.portal .mail-tools button,
+.portal .mail-tools select {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0;
+  width: 35px;
+  min-height: 36px;
+  border: none;
+  border-radius: 3px;
+  padding: 0;
+  font:
+    18px/1 Georgia,
+    serif;
+  color: var(--ink);
+  background: white;
+  cursor: pointer;
+}
+.portal .mail-tools select {
+  width: auto;
+  font:
+    600 16px/1.2 'Source Sans 3',
+    sans-serif;
+  padding: 0 4px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.portal .mail-tools button:not(:disabled):hover,
+.portal .mail-tools select:hover {
+  background: #edf2f7;
+}
+.portal .mail-tools button[aria-pressed='true']:not(:disabled) {
+  background: var(--ink);
+  color: white;
+}
+.portal .mail-tools button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.portal .mail-tools :focus-visible {
+  outline-offset: 0;
+}
+.portal .mail-border .mail-copy {
+  margin: 0;
+}
+.portal .mail-editor .ProseMirror {
+  padding: 14px;
+  min-height: 14rem;
+  max-height: 52vh;
+  overflow-y: auto;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.portal .mail-editor[data-field='signoff'] .ProseMirror {
+  min-height: 7rem;
+}
+.portal .ProseMirror > [data-kind]:not([data-kind='number']) {
+  counter-reset: item;
+}
+.portal .ProseMirror > :is([data-kind='bullet'], [data-kind='number']) {
+  padding-left: 28px;
+  position: relative;
+}
+.portal .ProseMirror > [data-kind='number'] {
+  counter-increment: item;
+}
+.portal .ProseMirror > :is([data-kind='bullet'], [data-kind='number'])::before {
+  position: absolute;
+  left: 0;
+  width: 22px;
+  text-align: right;
+  content: '•';
+  pointer-events: none;
+  user-select: none;
+}
+.portal .ProseMirror > [data-kind='number']::before {
+  content: counter(item) '.';
+}
+.portal .mail-link-fields {
+  padding: 0.8rem;
+  border-bottom: 1px solid var(--line);
+}
+.portal .mail-link-fields .actions {
+  margin: 0;
+}
+.portal .mail-link-fields label {
+  margin-bottom: 0.65rem;
+}
+.portal .mail-signature-tools {
+  margin: 0 0 1rem;
+}
+.portal .mail-signature-tools summary {
+  font-size: 1.05rem;
+}
+.portal .mail-signature-tools .mail-copy {
+  margin: 0;
+}
+.portal .mail-signature-tools .mail-label {
+  margin-top: 0.4rem;
+}
+.portal .mail-signature-tools .actions {
+  margin: 0.4rem 0;
+}
+.portal .mail-signature-tools .agree {
+  margin: 0.7rem 0;
+}
+.portal .mail-signature-tools [role='status'] {
+  font-size: 0.96rem;
+  color: var(--link);
+}
+.portal .mail-signature-review {
+  padding: 0.2rem 0.8rem;
+  border-left: 2px solid var(--line);
+}
+.portal .mail-signature-settings {
+  max-width: 44rem;
+}
+.portal .mail-signature-tools:has(details[open]) [data-review] {
+  display: none;
+}
+.portal #bulletin-source form > button {
+  margin-top: 0.8rem;
+}
+.portal .mail-label small {
+  font-variant-numeric: tabular-nums;
+}
+.portal .mail-editor .ProseMirror {
+  scroll-margin-top: 6rem;
+}
+.portal .mail-signature-tools [hidden] {
+  display: none;
+}
+@media (max-width: 560px) {
+  .portal .mail-tools button {
+    width: 36px;
+    min-height: 40px;
+  }
+  .portal .mail-tools > span + span {
+    padding-left: 2px;
+  }
+  .portal .mail-tools {
+    gap: 2px;
+  }
+  .portal .mail-editor .ProseMirror {
+    min-height: 12rem;
+  }
+}

@@ -1,3 +1,4 @@
+import { formattedMessage } from './mail-view.js'
 import { ref } from 'lit-html/directives/ref.js'
 import {
   html,
@@ -9,7 +10,6 @@ import {
   btn,
   form,
   select,
-  area,
   text,
   email,
   agree,
@@ -91,7 +91,7 @@ const stamp = (time, zone) =>
   zone
 const size = (file) => atob(file.data).length
 const description = (file) => file.name + ' (' + Math.ceil(size(file) / 1000) + ' KB)'
-function compose(rows, initial, saved) {
+function compose(rows, initial, saved, composer, signature) {
   const attachments = saved.attachments || []
   let reading = false
   const local = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -100,8 +100,14 @@ function compose(rows, initial, saved) {
   const scheduled = saved.timing === 'scheduled'
   const clear = () => {
     revision++
-    render(null, document.getElementById('bulletin-preview'))
+    const target = document.getElementById('bulletin-preview')
+    if (target) render(null, target)
   }
+  const edited = () => {
+    clear()
+    app.dirty = 'announcement'
+  }
+  const message = composer(6000, signature, saved.draft ? saved : null, edited)
   function fileList() {
     return attachments.map(
       (file) =>
@@ -112,7 +118,7 @@ function compose(rows, initial, saved) {
             'Remove',
             () => {
               attachments.splice(attachments.indexOf(file), 1)
-              clear()
+              edited()
               render(fileList(), document.getElementById('mail-files'))
             },
             'link',
@@ -146,15 +152,19 @@ function compose(rows, initial, saved) {
         added.push({ name: file.name, data: btoa(raw) })
       }
       attachments.push(...added)
-      if (target.isConnected) render(fileList(), target)
+      if (target.isConnected) {
+        edited()
+        render(fileList(), target)
+      }
     } finally {
       reading = false
     }
   }
-  function payload(data) {
+  function payload(data, draft = false) {
     if (reading) throw Error('Wait for attachments to finish loading.')
     return {
       ...data,
+      ...message.read(draft),
       selected: data.audience === 'selected' ? [...picked] : [],
       attachments: [...attachments],
       draft: saved.draft,
@@ -222,12 +232,12 @@ function compose(rows, initial, saved) {
     html`<div
       @input=${(e) => {
         if (e.target.type !== 'search') clear()
+        if (e.target.name === 'subject') app.dirty = 'announcement'
         if (e.target.name === 'timing')
           e.currentTarget.querySelector('.schedule-fields').hidden = e.target.value !== 'scheduled'
       }}
     >
-      ${chooser}${text('subject', 'Subject', saved.subject, { max: 140 })}
-      ${area('body', 'Message (plain text)', saved.body, 6000)}
+      ${chooser}${text('subject', 'Subject', saved.subject, { max: 140 })} ${message.field}
       <label
         >Attach PDFs<input
           type="file"
@@ -252,7 +262,7 @@ function compose(rows, initial, saved) {
         ${select('zone', 'Time zone', zones, zone)}
       </div>
       <p>Each email includes an unsubscribe link. Messages over the allowance wait until capacity returns.</p>
-      ${btn('Save draft', () => change('saveMailDraft', payload(Object.fromEntries(new FormData(document.querySelector('#bulletin-source form')))), 'subscribers'))}
+      ${btn('Save draft', () => change('saveMailDraft', payload(Object.fromEntries(new FormData(document.querySelector('#bulletin-source form'))), true), 'subscribers'))}
     </div>`,
     async (values) => {
       const current = revision
@@ -262,17 +272,11 @@ function compose(rows, initial, saved) {
       const { key, signature, recipients, sendAt, digests } = await api('previewBulletin', d)
       if (current !== revision) return
       const source = document.getElementById('bulletin-source')
-      if (
-        !target?.isConnected ||
-        source.querySelector('[name=subject]').value !== d.subject ||
-        source.querySelector('[name=body]').value !== d.body
-      )
-        return
+      if (!target?.isConnected || source.querySelector('[name=subject]').value !== d.subject) return
       render(
         html`<section class="panel" style="overflow-wrap:anywhere">
           <h3>${d.subject}</h3>
-          <p style="white-space:pre-wrap">${d.body}</p>
-          ${d.attachments.map((file) => html`<p>${description(file)}</p>`)}
+          ${formattedMessage(d, true)} ${d.attachments.map((file) => html`<p>${description(file)}</p>`)}
           <p>
             ${sendAt ? stamp(sendAt, d.zone) : 'Send now'}${digests ? ' · ' + digests + ' on daily delivery (06:20 UTC)' : ''}
           </p>
@@ -292,24 +296,32 @@ function compose(rows, initial, saved) {
 export async function subscribers(initial, selected, page) {
   const editing = initial === 'draft'
   const saved = editing ? await api('readMailDraft', { id: selected }) : {}
-  const data = page ?? await api('mailingAdmin')
-  const { subscribers: rows, history, drafts, canSend, budget } = data
+  const data = page ?? (await api('mailingAdmin'))
+  const { subscribers: rows, history, drafts, canSend, budget, mailSignature } = data
+  const composer = canSend ? (await import('./mail-compose.js')).composer : null
   return html`${heading('Mailing list', rows.length + ' subscribers receive TMM announcements.', 'Coordination')}
-    <p>
-      <a href="#access/subscribed">All subscribers (${rows.length})</a> ·
-      <a href="#access/only">Mailing list only (${rows.filter((r) => !r.name).length})</a>
-    </p>
+    ${
+      app.state.staff &&
+      html`<p>
+        <a href="#access/subscribed">All subscribers (${rows.length})</a> ·
+        <a href="#access/only">Mailing list only (${rows.filter((r) => !r.name).length})</a>
+      </p>`
+    }
+    ${app.state.mailSender && html`<p>You can send announcements and review your own drafts and deliveries.</p>`}
     <p>
       Mail allowance · ${budget.used} of ${budget.cap} used in the past 24 hours. Up to ${budget.available}
       announcement emails available now.
     </p>
     ${rows.length > budget.available && html`<p>At the current allowance, a full mailing will take multiple runs. Remaining messages stay queued.</p>`}
+    ${canSend && html`<p><a href="#signature">My email signature →</a></p>`}
     ${app.state.owner && !canSend && html`<p>Sign out and sign back in to schedule announcements.</p>`}
     ${
       canSend &&
       fold(
         editing ? 'Edit draft' : 'New announcement',
-        html`<div id="bulletin-source">${compose(rows, editing ? undefined : initial, saved)}</div>
+        html`<div id="bulletin-source">
+            ${compose(rows, editing ? undefined : initial, saved, composer, mailSignature)}
+          </div>
           <div id="bulletin-preview"></div>`,
         !!initial,
       )
@@ -344,15 +356,14 @@ export async function subscribers(initial, selected, page) {
           (r) =>
             html`<div>
               <p>
-                <strong style="overflow-wrap:anywhere">${r.subject}</strong> · ${stamp(r.send_at, r.zone)}
-                ${r.cancelled_at ? ' · Cancelled' : ''} <br />${r.queued} queued · ${r.sent} accepted by mail
-                server · ${r.skipped} skipped · ${r.uncertain} unconfirmed
-                ${canSend && r.queued > 0 && act('Cancel remaining deliveries', 'cancelBulletin', { bulletin: r.id }, 'link', 'Cancel all queued deliveries for this announcement?')}
+                <strong style="overflow-wrap:anywhere">${r.subject}</strong> · ${r.sender} ·
+                ${stamp(r.send_at, r.zone)} ${r.cancelled_at ? ' · Cancelled' : ''} <br />${r.queued} queued ·
+                ${r.sent} accepted by mail server · ${r.skipped} skipped · ${r.uncertain} unconfirmed
+                ${canSend && (r.author === app.state.me.id || app.state.owner) && r.queued > 0 && act('Cancel remaining deliveries', 'cancelBulletin', { bulletin: r.id }, 'link', 'Cancel all queued deliveries for this announcement?')}
               </p>
               ${fold(
                 'View announcement',
-                html`<p style="white-space:pre-wrap;overflow-wrap:anywhere">${r.body}</p>
-                  ${r.files.map((name) => html`<p>${name}</p>`)}`,
+                html`${formattedMessage(r)} ${r.files.map((name) => html`<p>${name}</p>`)}`,
               )}
             </div>`,
         )}`

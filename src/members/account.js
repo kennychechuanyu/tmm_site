@@ -384,6 +384,8 @@ export function settings() {
         `,
         )}
         ${act('Sign out on all devices', 'logoutAll')}
+        ${app.state.managementLogin && (app.state.staff || app.state.mailSender || app.state.organizer) && html`<h2>Email signature</h2>
+          <a href="#signature">Set up or edit your signature →</a>`}
         <h2>Membership and data</h2>
         <p><a href="#mailing">Manage mailing list →</a> Subscribe or unsubscribe from TMM announcements. This is separate from membership and activity notifications.</p>
         ${

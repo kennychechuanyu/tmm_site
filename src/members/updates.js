@@ -1,5 +1,7 @@
 import { html, app, api, act, heading, date, change, run } from './ui.js'
 
+import { formattedMessage } from './mail-view.js'
+
 const messages = {
   connected: ['Your profile is connected', 'profile'],
   approved: ['Approved for planning', 'activities/applications'],
@@ -19,7 +21,7 @@ const messages = {
 }
 export async function updates(value, data) {
   const page = /^\d{1,5}$/.test(value) ? Number(value) : 0
-  const { items, more } = data ?? await api('notices', { page })
+  const { items, more } = data ?? (await api('notices', { page }))
   const unread = items.filter((n) => !n.read_at).map((n) => n.id)
   return html`${heading('Notifications', 'Only you can see these updates. Marking one as read leaves the request or record unchanged.')}
     ${unread.length > 0 && act('Mark this page as read', 'readNotices', { ids: unread })}
@@ -40,11 +42,7 @@ export async function updates(value, data) {
           <h3>
             <a href=${href} @click=${open}>${n.subject || message}${n.title ? ' · ' + n.title : ''} →</a>
           </h3>
-          ${
-            n.body &&
-            html`<small>From ${n.sender}</small>
-              <p class="prose-text">${n.body}</p>`
-          }
+          ${n.body && html`<small>From ${n.sender}</small> ${formattedMessage(n)}`}
         </div>
         ${!n.read_at && act('Mark as read', 'readNotices', { ids: [n.id] }, 'link')}
       </div>`
