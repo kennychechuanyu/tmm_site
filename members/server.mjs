@@ -1,6 +1,9 @@
 import { isIP } from 'node:net'
 import { check, digest, limit, MemberError, queries, transaction } from './core.mjs'
 import { peopleActions, selectedWork } from './people.mjs'
+import { calendarActions } from './calendar-feed.mjs'
+import { eventMessageActions } from './event-messages.mjs'
+import { networkActions } from './network.mjs'
 import { activityActions } from './activities.mjs'
 import { communityActions } from './community.mjs'
 import { recognitionActions } from './recognition.mjs'
@@ -20,6 +23,9 @@ const actions = {
   ...reminderActions,
   ...financeActions,
   ...peopleActions,
+  ...calendarActions,
+  ...eventMessageActions,
+  ...networkActions,
   ...activityActions,
   ...recognitionActions,
   ...eventClaims,
@@ -166,6 +172,12 @@ export function endpoint(config) {
         })
       }
       // Release the session and profile locks before contacting Crossref.
+      if (key === 'servicePdf') {
+        const { renderServiceRecord } = await import('./render-certificate.mjs')
+        const file = await renderServiceRecord(response.rows, config.publicOrigin ?? origin, local)
+        check(file.length <= 2800000, 'Choose fewer entries or use the print option.', 413)
+        response = { pdf: file.toString('base64') }
+      }
       if (key === 'lookupWork') {
         const { lookupWork } = await import('./work-lookup.mjs')
         const work = selectedWork.safeParse(await lookupWork(response.doi))

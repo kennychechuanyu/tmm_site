@@ -109,8 +109,15 @@ export function login() {
     organize: activityName && 'Sign in to help organize the ' + activityName + '.',
     interest: activityName && 'Sign in to get an email when registration opens for the ' + activityName + '.',
     board: html`Sign in to the members-only Community board to post a question or reply privately. <a href="/community/#board">How introductions work →</a>`,
+    calendar: 'Sign in to see your personal calendar and manage your calendar subscription.',
+    statement: 'Sign in to prepare your service record from your accepted certificates.',
+    manage: 'Sign in with your password to manage an assigned session.',
     activities:
-      app.next === 'activities/schedule'
+      app.next === 'activities/applications'
+        ? 'Sign in to check your proposals and applications.'
+        : app.next === 'activities/hosting'
+        ? 'Sign in with your password to see the sessions you organize.'
+        : app.next?.startsWith('activities/schedule')
         ? 'Sign in to submit a scheduled session for review.'
         : app.next === 'activities/propose'
         ? 'Sign in to propose an activity.'
@@ -237,7 +244,7 @@ function joinForm(me) {
 export async function connect() {
   if (app.state.me) {
     return html`<section>
-      ${heading('Join TMM', 'Membership is free. Join to use the Community board, propose an activity or volunteer to organize one.')}
+      ${heading('Join TMM', 'Membership is free. Join to register for sessions, use the Community board or organize an activity. You can keep your certificates without joining.')}
       ${joinForm(app.state.me)}
     </section>`
   }
@@ -430,7 +437,7 @@ export function settings() {
           (r) =>
             html`<p class="row">${dateLabel(r)} · ${r.kind} · ${
               r.claim_status ? html`${r.claim_status} ${!r.resolved_at && html`<a href="#claim">View request</a>`}` : r.idea_title || callFor(r)
-                ? html`${r.idea_title || callFor(r).name} · ${r.resolved_at ? 'Closed' : html`<a href="#activities">Manage response</a>`}`
+                ? html`${r.idea_title || callFor(r).name} · ${r.resolved_at ? 'Closed' : html`<a href="#activities/applications">Manage response</a>`}`
                 : r.resolved_at
                   ? 'Reviewed'
                   : 'Pending review'
@@ -453,8 +460,9 @@ export function privacy() {
     <p>A coordinator reviews your application, including your verified email and profile details. We email you when a decision or question is ready. Approval creates a public listing in People. Anyone can see your name, affiliation, photo and other profile details you provide. A My TMM account alone does not create a listing. Guests can collect attendance certificates without joining. Published event programs and news are separate.</p>
     <p>Selected works and your notes have the same audience as your profile. When you choose <strong>Import from DOI</strong>, TMM sends the DOI to Crossref to retrieve publication details. We don’t send your profile or email. You can also add a work manually.</p>
     <h2>Activities and collaboration</h2>
-    <p>Only the coordinating team reviews activity ideas, volunteer applications and registration notice requests. You can withdraw a pending response in My activities. A notice request covers one activity and is separate from the mailing list.</p>
-    <p>The team managing your activity can see your name, affiliation, registration and attendance. Coordinators review proposals, organizer applications, reports and requests. They can see the sign-in address linked to a request. Approved activity descriptions are public.</p>
+    <p>Optional calendar subscriptions share confirmed session titles and times with the calendar provider and anyone who has the link. Revoke the link in My calendar. Copies already imported may remain.</p>
+    <p>Only the coordinating team reviews activity ideas, volunteer applications and registration notice requests. You can withdraw a pending response under <a href="#activities/applications">Activities → Applications &amp; proposals</a>. A notice request covers one activity and is separate from the mailing list.</p>
+    <p>The team managing your activity can see your name, affiliation, registration and attendance. It can send session messages in Notifications. With email updates enabled, you also receive an individual copy. This does not subscribe you to announcements or share your address with organizers. Coordinators review proposals, organizer applications, reports and requests. They can see the sign-in address linked to a request. Approved activity descriptions are public.</p>
     <p>Only members can read published board posts. When you request an introduction, the author sees your name and message. Only after acceptance can you see each other's supplied contact addresses. Never put private information in a post.</p>
     <h2>Recognition and verification</h2>
     <p>For the inaugural event, TMM compares your verified email with a private, keyed fingerprint of the address in the organizer or attendance records. Unclaimed matches expire after 180 days. Guest names are encrypted until connection. A match does not join you to the network, publish a certificate or subscribe you to emails.</p>

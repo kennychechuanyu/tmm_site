@@ -2,14 +2,16 @@ import { html, app, api, act, heading, date, change, run } from './ui.js'
 
 const messages = {
   connected: ['Your profile is connected', 'profile'],
-  approved: ['Approved for planning', 'activities'],
-  declined: ['Your application or proposal was declined', 'activities'],
+  approved: ['Approved for planning', 'activities/applications'],
+  declined: ['Your application or proposal was declined', 'activities/applications'],
   applicationClosed: ['Your session organizer application was closed', 'activities'],
   assigned: ['You have organizer access', 'activities'],
   unassigned: ['Your organizer access has ended', 'activities'],
   opened: ['Registration opened for your session', 'activities'],
   rescheduled: ['The session time changed', 'activities'],
   cancelled: ['The session was cancelled', 'activities'],
+  bookingCancelled: ['The organizing team cancelled your booking', 'activities'],
+  eventMessage: ['Session message', 'activities'],
   promoted: ['You moved from the waitlist to a confirmed place', 'activities'],
   offer: ['A certificate was offered for your review', 'records'],
   intro: ['You received an introduction request', 'board/introductions'],
@@ -26,15 +28,24 @@ export async function updates(value) {
       const [message, route] = messages[n.kind] || ['Your TMM record changed', 'overview']
       const path = app.state.me.status === 'guest' ? 'records' : route
       const session = n.title && path === 'activities' && !['approved', 'declined'].includes(n.kind)
-      const href = '#' + path + (session || n.kind === 'offer' ? '/' + n.target : '')
+      const href = '#' + path + (session || n.kind === 'offer' ? '/' + (n.session || n.target) : '')
       const open = (e) => {
         if (n.read_at || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
         e.preventDefault()
         run(() => change('readNotices', { ids: [n.id] }, href.slice(1)))
       }
       return html`<div class="workspace-line">
-        <div><small>${!n.read_at && html`<strong>Unread · </strong>`}${date(n.created_at)}</small>
-        <h3><a href=${href} @click=${open}>${message}${n.title ? ' · ' + n.title : ''} →</a></h3></div>
+        <div>
+          <small>${!n.read_at && html`<strong>Unread · </strong>`}${date(n.created_at)}</small>
+          <h3>
+            <a href=${href} @click=${open}>${n.subject || message}${n.title ? ' · ' + n.title : ''} →</a>
+          </h3>
+          ${
+            n.body &&
+            html`<small>From ${n.sender}</small>
+              <p class="prose-text">${n.body}</p>`
+          }
+        </div>
         ${!n.read_at && act('Mark as read', 'readNotices', { ids: [n.id] }, 'link')}
       </div>`
     })}

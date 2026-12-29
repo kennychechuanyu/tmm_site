@@ -57,6 +57,9 @@ app.load = async (proof) => {
     const reviewing = tab === 'review'
     const verifying = tab === 'verify'
     if (verifying || reviewing) render(nothing, frame)
+    // A rapid second tap must not open the menu of a workspace being replaced.
+    const previousNav = frame.querySelector('.workspace-nav')
+    if (previousNav) previousNav.inert = true
     const previousPane = frame.querySelector('.review-pane')
     if (previousPane) previousPane.inert = true
     const listTop = frame.querySelector('.review-list')?.scrollTop || 0
@@ -114,11 +117,11 @@ app.load = async (proof) => {
       content = await pages.connect()
     } else if (
       ['guest', 'left'].includes(state.me.status) &&
-      (['join', 'board', 'organize', 'interest'].includes(tab) ||
-        (tab === 'activities' && ['propose', 'schedule'].includes(id)))
-    )
+      ['join', 'board', 'organize', 'interest', 'calendar', 'activities'].includes(tab)
+    ) {
+      tab = 'join'
       content = await pages.connect()
-    else if (tab === 'records' && id) content = await records(id)
+    } else if (tab === 'records' && id) content = await records(id)
     else if (tab === 'updates' && ['guest', 'member'].includes(state.me.status)) content = await pages.updates(id)
     else if (tab === 'statement') content = await statement(id)
     else if (tab === 'certificate') content = await certificate(id, false)
@@ -197,6 +200,7 @@ app.load = async (proof) => {
       window.scrollTo({ top: 0, behavior: 'instant' })
       return
     }
+    render(nothing, frame)
     render(
       html`${nav(tab)}
         <p class="aside">${err.message}</p>
@@ -229,7 +233,10 @@ if (frame) {
     }
   })
   window.addEventListener('hashchange', (event) => {
-    if (app.dirty && !confirm('Leave the profile editor and discard your unsaved changes?')) {
+    const discard = app.dirty === 'message'
+      ? 'Leave this session and discard the unsent message?'
+      : 'Leave the profile editor and discard your unsaved changes?'
+    if (app.dirty && !confirm(discard)) {
       history.replaceState(null, '', event.oldURL)
       return
     }

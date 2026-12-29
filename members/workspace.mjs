@@ -80,7 +80,9 @@ export const workspaceActions = {
   notices: action({ page: z.int().min(0).max(100000).default(0) }, async (c, { page }) => {
     const rows = await c.all(
       `SELECT n.id,n.kind,n.target,n.created_at,n.read_at,
-      CASE WHEN n.kind='offer' THEN (SELECT e.title FROM recognition x JOIN activity e ON e.id=x.activity
+      m.subject,m.body,m.activity AS session,(SELECT name FROM person WHERE id=m.author) AS sender,
+      CASE WHEN n.kind='eventMessage' THEN (SELECT title FROM activity WHERE id=m.activity)
+      WHEN n.kind='offer' THEN (SELECT e.title FROM recognition x JOIN activity e ON e.id=x.activity
         WHERE x.id=n.target AND x.person=n.person)
       WHEN n.kind IN ('approved','declined') THEN (SELECT split_part(r.detail,chr(10),1) FROM request r
         WHERE r.id=n.target AND r.person=n.person AND r.account=n.account)
@@ -88,7 +90,8 @@ export const workspaceActions = {
       (SELECT 1 FROM registration r WHERE r.activity=a.id AND r.person=n.person)
       OR EXISTS (SELECT 1 FROM organizer o WHERE o.activity=a.id AND o.person=n.person AND o.expires>now())
       THEN a.title END AS title
-      FROM member_notice n LEFT JOIN activity a ON a.id=n.target AND n.kind IN ('assigned','unassigned','promoted','opened','rescheduled','cancelled','applicationClosed')
+      FROM member_notice n LEFT JOIN event_message m ON n.kind='eventMessage' AND m.id=n.target
+      LEFT JOIN activity a ON a.id=n.target AND n.kind IN ('bookingCancelled','assigned','unassigned','promoted','opened','rescheduled','cancelled','applicationClosed')
       WHERE n.account=$1 AND n.person=$2 ORDER BY n.created_at DESC,n.id LIMIT 51 OFFSET $3`,
       ...recipient(c),
       page * 50,

@@ -16,6 +16,8 @@ const coordination =
     (await import('./coordination.js'))[view](...args)
 export const views = {
   overview,
+  calendar: async () => (await import('./my-calendar.js')).myCalendar(),
+  network: async () => (await import('./network.js')).network(),
   settings,
   profile,
   records,

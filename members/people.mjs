@@ -193,6 +193,7 @@ async function withdraw(c, person, status) {
   await c.one(`UPDATE subscriber s SET mode='off',revision=gen_random_uuid(),changed_at=now()
     FROM member_delivery d JOIN membership m ON m.id=d.term WHERE d.subscriber=s.id AND m.person=$1
       AND m.ended IS NULL AND d.inherited AND s.source='coordinator' AND s.mode<>'off'`,person)
+  await c.one('DELETE FROM calendar_feed WHERE person=$1', person)
   await c.one('UPDATE membership SET ended=now() WHERE person=$1 AND ended IS NULL', person)
   await c.one('DELETE FROM notification WHERE person=$1', person)
   await c.one('UPDATE person SET updates=false WHERE id=$1', person)
@@ -598,7 +599,11 @@ export const peopleActions = {
   updates: action({ enabled: z.boolean() }, async (c, { enabled }) => {
     check(c.me && ['guest', 'member'].includes(c.me.status))
     await c.one('UPDATE person SET updates=$2 WHERE id=$1', c.me.id, enabled)
-    if (!enabled) await c.one('DELETE FROM notification WHERE person=$1', c.me.id)
+    if (!enabled) {
+      await c.one('DELETE FROM notification WHERE person=$1', c.me.id)
+      await c.one(`UPDATE event_delivery d SET status='skipped' FROM member_notice n
+        WHERE n.id=d.notice AND n.person=$1 AND d.status='queued'`, c.me.id)
+    }
     return { note: 'Email preference saved.' }
   }),
   export: action({}, async (c) => {
@@ -613,6 +618,10 @@ export const peopleActions = {
         c.user.id,
         p,
       ),
+      eventMessages: await c.all(
+        `SELECT m.activity,m.subject,m.body,m.created_at FROM event_message m
+         WHERE m.author=$2 OR EXISTS (SELECT 1 FROM member_notice n WHERE n.kind='eventMessage'
+         AND n.target=m.id AND n.account=$1 AND n.person=$2) ORDER BY m.created_at DESC`, c.user.id,p),
       memberships: await c.all('SELECT started,ended FROM membership WHERE person=$1', p),
       registrations: await c.all(
         'SELECT r.*,a.title FROM registration r JOIN activity a ON a.id=r.activity WHERE r.person=$1',

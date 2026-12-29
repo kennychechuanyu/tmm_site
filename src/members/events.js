@@ -14,6 +14,8 @@ import {
   change,
   eventUrl,
 } from './ui.js'
+import { sections } from './workspaces.js'
+import { registrationTools } from './registration.js'
 import { roles } from './records.js'
 import { eventCalendar } from './calendar.js'
 import { callFor } from '../../members/open-call.mjs'
@@ -61,21 +63,22 @@ const eventForm = (a = {}, plan) =>
           ...(a.id ? { activity: a.id } : {}),
           ...(plan ? { ticket: plan.id } : {}),
         },
-        a.id ? undefined : 'activities',
+        a.id ? undefined : plan ? 'activities/applications' : 'activities',
       ),
   )
-const eventSummary = (a) => html`<p class="eyebrow">${kinds[a.kind]} · ${a.state}</p>
-  <h2>${a.title}</h2><p>${stamp(a.starts)} – ${stamp(a.ends)} · ${zone}</p>
-  <p class="prose-text">${a.notes}</p>`
+const eventSummary = (a, detail = false) => html`<p class="eyebrow">${kinds[a.kind]} · ${a.state}</p>
+  ${detail ? html`<h1>${a.title}</h1>` : html`<h3><a href=${'#activities/' + a.id}>${a.title}</a></h3>`}<p>${stamp(a.starts)} – ${stamp(a.ends)} · ${zone}</p>
+  ${detail && html`<p class="prose-text">${a.notes}</p>`}`
 export async function activity(activity) {
   const { event } = await api('activity', { activity })
   const open = event.state === 'open' && new Date(event.starts) > new Date()
   const ongoing = event.state === 'open' && !open && new Date(event.ends) > new Date()
   const member = app.state.me?.status === 'member'
   return html`<article class="panel"><a href="/events/">← All events</a>
-    ${eventSummary(event)}
+    ${eventSummary(event,true)}
+    ${open&&event.registration_paused&&html`<p>New registrations are paused. Existing bookings remain valid.</p>`}
     <div class="actions">
-      ${open && html`<a class="primary" href=${'#activities/' + event.id}>${member ? 'Registration & meeting access' : app.state.email ? 'Join TMM to register' : 'Sign in to register'} →</a>`}
+      ${open && html`<a class="primary" href=${'#activities/' + event.id}>${event.registration_paused ? 'Check activity status' : member ? 'Registration & meeting access' : app.state.email ? 'Join TMM to register' : 'Sign in to register'} →</a>`}
       ${open && calendarButton(event)}
       ${ongoing && html`<a class="primary" href=${'#activities/' + event.id}>${member ? 'Meeting access' : 'Sign in for meeting access'} →</a>`}
       ${!open && html`<a href="/events/">Explore other events →</a>`}
@@ -128,6 +131,34 @@ function application(activity) {
         ),
       )
 }
+export function managedSessions(events) {
+  const now = Date.now()
+  const stages = [
+    ['Scheduled', (a) => a.state === 'open' && Date.parse(a.ends) > now],
+    ['Proposed sessions', (a) => a.state === 'proposed'],
+    ['Past sessions', (a) => a.state === 'closed' || (a.state === 'open' && Date.parse(a.ends) <= now)],
+    ['Cancelled', (a) => a.state === 'cancelled'],
+  ]
+  if (!events.length) return html`<p>No sessions to manage yet.</p>`
+  return stages.map(([title, filter]) => {
+    const rows = events.filter(filter)
+    if (!rows.length) return null
+    if (title === 'Scheduled') rows.reverse()
+    return html`<h2>${title}</h2>${rows.map((a) => {
+      const published = ['open','closed'].includes(a.state)
+      return html`<div class="workspace-line">
+        <div><h3>${a.title}</h3>
+          <small>${stamp(a.starts)} · ${sessionProgress({...a,recognized:false})}${published ? ' · ' + a.seats + ' / ' + a.capacity + ' registered' : ''}</small>
+        </div>
+        <div class="actions">
+          ${published && html`<a href=${'#manage/'+a.id+'/roster'}>Registrations</a><a href=${'#manage/'+a.id+'/messages'}>Messages</a>`}
+          <a href=${'#manage/'+a.id}>Manage →</a>
+        </div>
+      </div>`
+    })}`
+  })
+}
+
 export async function activities(selected, ticket) {
   if (selected === 'propose') return proposeActivity()
   if (selected === 'schedule') {
@@ -142,45 +173,67 @@ export async function activities(selected, ticket) {
     </section>`
   }
   const { events: calendar } = await api('calendar')
-  const events = calendar.filter(e => !app.state.staff || e.mine || e.assigned || e.booking ||
-    e.id===selected || ['open','closed'].includes(e.state))
+  const assigned = calendar.filter(e => e.assigned)
+  const hosting = assigned.length > 0 && app.state.managementLogin
+  const subsections = sections('My activities', {
+    activities:'Sessions',
+    'activities/applications':'Applications & proposals',
+    ...(hosting && {'activities/hosting':'Organizing'}),
+  }, selected==='applications' || selected==='hosting' ? 'activities/'+selected : 'activities')
+  if (selected === 'applications') return html`${subsections}
+    ${heading('Applications & proposals','Track open calls, registration notices and proposals. Register separately for a place when a session opens.')}
+    ${myResponses(calendar)}`
+  if (selected === 'hosting') return html`${subsections}
+    ${heading('Sessions you organize', 'Manage registration, send session updates and review contributions. Times shown in ' + zone + '.')}
+    ${hosting ? managedSessions(assigned) : html`<p>No active organizer access for this sign-in.</p>`}`
+  const events = selected ? calendar.filter(e => e.id===selected) : calendar.filter(
+    e => e.mine || e.assigned || e.booking || ['open','closed'].includes(e.state))
+  if (selected && !events.length) return html`${subsections}${heading('Session unavailable')}
+    <a href="#activities">All sessions →</a>`
+  const now = Date.now()
   const rank = (e) => {
-    if (e.state === 'cancelled' || e.state === 'closed' || Date.parse(e.ends) <= Date.now()) return 3
+    if (e.state === 'cancelled' || e.state === 'closed' || Date.parse(e.ends) <= now) return 3
+    if (e.state==='proposed') return 1
     if (e.assigned || e.booking === 'registered') return 0
     return e.mine || ['interested', 'waitlist'].includes(e.booking) ? 1 : 2
   }
   events.sort((a,b) => rank(a)-rank(b) || (rank(a) === 3 ? -1 : 1)*(Date.parse(a.starts)-Date.parse(b.starts)))
-  const visible = selected && events.find((e) => e.id === selected)
-  if (visible) events.splice(0, 0, ...events.splice(events.indexOf(visible), 1))
-  return html`${heading('My activities', 'Times are shown in ' + zone + '. Check here for schedule changes and waitlist promotions.')}
-    ${!selected && myResponses(events)}
-    ${selected && html`<a href="#activities">← All activities and applications</a>`}
-    ${!events.length && html`<p>No sessions yet. <a href="/activities/">Explore open calls →</a></p>`}
+  return html`${subsections}
+    ${selected
+      ? null
+      : html`${heading('My activities', 'Register for a session or check your place. Times shown in ' + zone + '.')}
+        <div class="actions">
+          <a href="/activities/">Explore open calls</a>
+          <a href="#activities/propose">Propose an activity or research project</a>
+        </div>`}
+    ${!events.length && html`<p>No sessions yet. Applications and registration notices are under Applications & proposals.</p>`}
     ${events.map((a,i) => {
       const upcoming = a.state === 'open' && new Date(a.starts) > new Date()
       const enrolled = ['registered', 'waitlist'].includes(a.booking)
-      return html`${!visible && (!i || rank(events[i-1])!==rank(a)) && html`<h2>${['Coming up','Following & proposed','Other sessions','Past & cancelled'][rank(a)]}</h2>`}<article class=${visible === a ? 'row current-activity' : 'row'}>
-        ${eventSummary(a)}
+      return html`${!selected && (!i || rank(events[i-1])!==rank(a)) && html`<h2>${['Coming up','Following & proposed','Other sessions','Past & cancelled'][rank(a)]}</h2>`}<article class=${selected ? 'row current-activity' : 'row'}>
+        ${eventSummary(a, !!selected)}
         <p>${a.mine ? 'Your proposal · ' : ''}${a.assigned ? 'Organizer · ' : ''}${sessionProgress(a)}${
           a.booking && a.state !== 'cancelled'
             ? ' · ' +
               {
                 registered: 'Registered · place confirmed',
-                waitlist: 'Waitlisted · no place yet',
-                interested: 'Interested · register to reserve a place',
+                waitlist: 'Waitlisted · position '+a.position+' · no place yet',
+                interested: upcoming && !a.registration_paused ? 'Interested · register to reserve a place' : 'Interested',
                 cancelled: 'Registration cancelled',
               }[a.booking]
             : ''
         }${a.attended ? ' · Attendance confirmed' : ''}
         ${upcoming && html` · ${a.seats} of ${a.capacity} places taken`}</p>
+        ${upcoming&&a.registration_paused&&html`<p>Waitlist promotions are also paused. You can still cancel an existing booking.</p>`}
+        ${upcoming&&selected&&html`<p>Session messages appear in <a href="#updates">Notifications</a>. Turn on <a href="#settings">email updates</a> to receive a copy.</p>`}
         <div class="actions">
           ${a.recognized && html`<a href="#records">Certificates →</a>`}
           ${a.joining && meetingButton(a.id)}
           ${upcoming && (a.booking === 'registered' || a.assigned) && calendarButton(a)}
-          ${upcoming && !enrolled && act(a.seats < a.capacity ? 'Register' : 'Join waitlist', 'register', { activity: a.id, state: 'registered' }, 'primary')}
-          ${upcoming && (!a.booking || a.booking === 'cancelled') && act('Interested', 'register', { activity: a.id, state: 'interested' })}
+          ${upcoming && !a.registration_paused && !enrolled && act(a.seats < a.capacity ? 'Register' : 'Join waitlist', 'register', { activity: a.id, state: 'registered' }, 'primary')}
+          ${upcoming && !a.registration_paused && (!a.booking || a.booking === 'cancelled') && act('Interested', 'register', { activity: a.id, state: 'interested' })}
           ${upcoming && a.booking && a.booking !== 'cancelled' && act('Cancel', 'register', { activity: a.id, state: 'cancelled' }, 'line', 'Give up your place or remove your interest?')}
-          ${['open', 'closed'].includes(a.state) && html`<a href=${eventUrl(a)}>Activity page ↗</a>`}
+          ${(selected || a.inaugural) && ['open', 'closed'].includes(a.state) && html`<a href=${eventUrl(a)}>Activity page ↗</a>`}
           ${(a.assigned && app.state.managementLogin) && html`<a class="line" href=${'#manage/' + a.id}>Manage activity</a>`}
         </div>
         ${a.assigned && !app.state.managementLogin && html`<p>Sign in with your password to manage this activity.</p>`}
@@ -189,7 +242,7 @@ export async function activities(selected, ticket) {
     })}`
 }
 export async function manage(activity, selected) {
-  const { event: a, roster, team, duties, candidates: directory } = await api('dashboard', { activity })
+  const { event: a, roster, team, duties, messages, candidates: directory } = await api('dashboard', { activity })
   const { staff, me } = app.state
   const people = staff ? directory : roster.filter((p) => p.state === 'registered')
   const candidates = people.filter((p) => p.id !== me.id && !['left', 'suspended'].includes(p.status))
@@ -212,8 +265,27 @@ export async function manage(activity, selected) {
     filters.querySelector('output').textContent = count + ' of ' + duties.length + ' records'
   }
   const canEdit = !started && ['proposed', 'open'].includes(a.state)
-  return html`<a href=${staff ? '#planning' : '#activities'}>← All activities</a>
-    ${heading(a.title, stamp(a.starts) + ' · ' + a.state, 'Organizer dashboard')}
+  const published = ['open','closed'].includes(a.state)
+  const base = 'manage/' + activity + '/'
+  const seats = roster.filter(p=>p.state==='registered').length
+  const tabs = {
+    [base+'details']: 'Details & team',
+    ...(published && {
+      [base+'roster']: 'Registrations',
+      [base+'messages']: 'Event communications',
+    }),
+    ...((published || duties.length) && {[base+'recognition']:'Recognition'}),
+  }
+  const fallback = published ? ended ? 'recognition' : 'roster' : 'details'
+  const view = Object.hasOwn(tabs,base+selected) ? selected
+    : duties.some(d => d.id===selected) ? 'recognition' : fallback
+  const head = html`<a href=${staff ? '#planning' : '#activities/hosting'}>← ${staff ? 'Manage sessions' : 'Sessions you organize'}</a>
+    ${heading(a.title, stamp(a.starts) + ' · ' + zone + ' · ' + sessionProgress({...a,seats,recognized:false}), 'Organizer dashboard')}
+    ${sections('Manage this session', tabs, base+view)}`
+  if (view === 'roster' || view === 'messages') return html`${head}${registrationTools(a,roster,messages,view)}`
+  if (view === 'details') return html`${head}
+    <p class="prose-text">${a.notes}</p>
+    <p>${stamp(a.starts)} – ${stamp(a.ends)} · Capacity ${a.capacity}</p>
     <div class="actions">
       ${staff && a.proposer !== me.id && a.state === 'proposed' && !started && act('Approve and open', 'decideEvent', { activity, state: 'open' }, 'primary')}
       ${a.state === 'open' && ended && act('Close activity', 'decideEvent', { activity, state: 'closed' })}
@@ -250,14 +322,8 @@ export async function manage(activity, selected) {
         )
       }`,
     )}
-    ${fold(
-      'Registrations (' + roster.length + ')',
-      html`${roster.map(
-        (p) => html`
-      <div class="row">${p.name} · ${p.institution} · ${p.state} ${p.attended ? ' · attended' : ''}
-      ${started && p.state === 'registered' && p.id !== me.id && act(p.attended ? 'Undo attendance' : 'Mark attended', 'attendance', { activity, person: p.id, attended: !p.attended })}</div>`,
-      )}`,
-    )}
+    `
+  return html`${head}
     <h2>Recognition review</h2>
     ${
       duties.length > 0 &&
@@ -270,7 +336,9 @@ export async function manage(activity, selected) {
       <output aria-live="polite">${duties.length} of ${duties.length} records</output>
     </div>`
     }
-    <p>Check the evidence and the recipient. Assigning a record adds it to the person’s Certificates without sending email. Only the recipient can accept and share it.</p>
+    ${!ended && html`<p>You can record contributions after this session ends.</p>`}
+    ${ended && !duties.length && html`<p>No contributions recorded yet.</p>`}
+    ${duties.length > 0 && html`<p>${staff ? 'Check the evidence and the recipient. Assigning a record adds it to the person’s Certificates without sending email.' : 'The coordinating team reviews contributions before assigning certificates.'} Only the recipient can accept and share a certificate.</p>`}
     ${
       !a.inaugural &&
       ended &&

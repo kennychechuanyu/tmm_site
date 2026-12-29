@@ -33,8 +33,11 @@ const tables = [
   'request_review',
   'plan_session',
   'member_notice',
+  'event_message',
 ]
 const transient = [
+  'calendar_feed',
+  'event_delivery',
   'mail_wakeup',
   'list_confirmation',
   'bulletin_delivery',
@@ -132,7 +135,10 @@ export async function restoreBackup(config, path) {
   return transaction(config.pool, async (db) => {
     const columns = await schema(db)
     // Older backups have no owner grant. Both fields restore as NULL.
-    const beforeSchedule = columns.filter((c) =>
+    const beforeTools = columns.filter((c) =>
+      !['event_message','calendar_feed','event_delivery'].includes(c.table_name) &&
+      !(c.table_name === 'activity' && ['registration_paused','calendar_revision'].includes(c.column_name)))
+    const beforeSchedule = beforeTools.filter((c) =>
       !['mail_draft','mail_wakeup'].includes(c.table_name) &&
       !(c.table_name === 'bulletin' && ['send_at','zone','attachments'].includes(c.column_name)))
     const beforeDelivery = beforeSchedule.filter(c => c.table_name !== 'member_delivery')
@@ -155,6 +161,7 @@ export async function restoreBackup(config, path) {
     if (
       ![
         columns,
+        beforeTools,
         beforeSchedule,
         beforeDelivery,
         beforeList,
@@ -189,11 +196,16 @@ export async function restoreBackup(config, path) {
           'request_review',
           'plan_session',
           'member_notice',
+          'event_message',
         ].includes(table) &&
         !data.columns.some((c) => c.table_name === table)
       )
         continue
       if (typeof data.rows[table] !== 'string') throw Error('Missing backup table.')
+      if (table === 'activity' && !data.columns.some(c => c.table_name === table && c.column_name === 'registration_paused'))
+        data.rows[table] = JSON.stringify(JSON.parse(data.rows[table]).map(row => ({
+          ...row, registration_paused: false, calendar_revision: 0
+        })))
       if (table === 'bulletin' && !data.columns.some(c => c.table_name === table && c.column_name === 'send_at'))
         data.rows[table] = JSON.stringify(JSON.parse(data.rows[table]).map(row => ({
           ...row, send_at: row.created_at, zone: 'UTC', attachments: []

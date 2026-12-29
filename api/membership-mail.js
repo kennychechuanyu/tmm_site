@@ -1,5 +1,6 @@
 import { configuration } from '../members/config.mjs'
 import { id, verifyRuntime } from '../members/core.mjs'
+import { deliverEventMail } from '../members/event-messages.mjs'
 import { deliverBulletins } from '../members/mailing-list.mjs'
 import { networkOrigin } from '../members/domains.mjs'
 
@@ -33,6 +34,7 @@ export default async function wake(req, res) {
     )
     if (!claim.rowCount) res.statusCode = 401
     else {
+      await deliverEventMail(live, Math.min(deadline, Date.now()+12000))
       await deliverBulletins(live, deadline, { regular: true })
       res.statusCode = 204
     }

@@ -12,7 +12,8 @@ BEGIN
         AND runs.end_time < now()-interval '7 days';
   END IF;
   DELETE FROM tmm.mail_wakeup WHERE expires <= now();
-  IF EXISTS (SELECT FROM tmm.mail_wakeup) OR NOT EXISTS (
+  IF EXISTS (SELECT FROM tmm.mail_wakeup) THEN RETURN; END IF;
+  IF NOT EXISTS (SELECT FROM tmm.event_delivery WHERE status='queued') AND NOT EXISTS (
     SELECT FROM tmm.bulletin_delivery d
     JOIN tmm.bulletin b ON b.id=d.bulletin
     JOIN tmm.subscriber s ON s.id=d.subscriber AND s.revision=d.revision

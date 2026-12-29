@@ -30,7 +30,7 @@ import {
 } from './ui.js'
 
 export { roles }
-const participation = (role) => ['reading', 'challenge', 'attendance'].includes(role)
+export const participation = (role) => ['reading', 'challenge', 'attendance'].includes(role)
 const year = (r) => new Date(r.starts).getUTCFullYear()
 const certificateHost = new URL(certificateOrigin(location.origin)).host
 const url = (r) => verificationUrl(location.origin, r.id)
@@ -906,8 +906,9 @@ export async function statement(period) {
   const { records } = await api('records')
   const issued = records.filter((r) => r.state === 'issued' && (!period || String(year(r))===period))
   let combine=true
-  if (!issued.length) throw Error('You have no issued records yet.')
-  const selected = new Set(issued.map((r) => r.id))
+  if (!issued.length) return html`${heading('Academic service record','Accept an offered certificate before preparing your record.')}<a href="#records">Go to Certificates →</a>`
+  const service = issued.filter(r=>!participation(r.role))
+  const selected = new Set((service.length?service:issued).map((r) => r.id))
   const rows = () => issued.filter((r) => selected.has(r.id))
   let entries
   const entry = (group) => {
@@ -931,29 +932,67 @@ export async function statement(period) {
     events(rows()).map((group) => keyed(group.map((r) => r.id).join(','), entry(group))),
     entries,
   )
+  const summary=()=>{
+    const chosen=rows()
+    const n=chosen.filter(r=>!participation(r.role)).length
+    const text=n===chosen.length?'Academic service record':n?'Service and participation record':'Participation record'
+    return text+(period?' · '+period:'')
+  }
+  const tally=()=>{
+    const size=events(rows()).length
+    return size+(size===1?' activity':' activities')+' · '+selected.size+(selected.size===1?' entry':' entries')+' selected'
+  }
+  function bulk(filter){
+    selected.clear()
+    const inputs=document.querySelectorAll('.statement-tools fieldset input')
+    issued.forEach((r,i)=>{
+      inputs[i].checked=filter(r)
+      if(inputs[i].checked)selected.add(r.id)
+    })
+    update()
+  }
   function update(e, r) {
-    if (e.target.checked) selected.add(r.id)
-    else selected.delete(r.id)
+    if(r){
+      if (e.target.checked) selected.add(r.id)
+      else selected.delete(r.id)
+    }
+    document.querySelector('.statement h2').textContent=summary()
+    document.querySelector('.statement-tools output').textContent=tally()
     drawEntries()
     loadArt(entries)
     document
-      .querySelectorAll('.statement-tools button')
+      .querySelectorAll('.statement-tools .exports button')
       .forEach((button) => (button.disabled = !selected.size))
     document.querySelector('.statement-empty').hidden = !!selected.size
   }
   return html`<a href="#records">← Certificates</a>
-    ${heading('Prepare a service record', 'Choose which confirmed roles to include. This selection does not change what is public.')}
+    ${heading('Academic service record', 'Choose entries for your CV or PDF. This selection does not change what is public.')}
     ${period && html`<p>${period} · <a href="#statement">Include other years →</a></p>`}
+    ${!period && displayYear(issued).length>1&&html`<div class="actions">Export a year ${displayYear(issued).map(y=>html`<a href=${'#statement/'+y}>${y}</a>`)}</div>`}
     <div class="statement-tools">
-      <fieldset><legend>Include in this copy</legend>${issued.map(
+      <fieldset><legend>Include in this copy</legend>
+      <div class="actions">
+        ${service.length>0&&service.length<issued.length&&btn('Academic service only',()=>bulk(r=>!participation(r.role)),'link')}
+        ${btn('Select all',()=>bulk(()=>true),'link')}${btn('Clear selection',()=>bulk(()=>false),'link')}
+      </div>
+      ${issued.map(
         (r) => html`<label class="agree">
-        <input type="checkbox" checked @change=${(e) => update(e, r)} /><span>${roles[r.role]} · ${r.title} (${year(r)})</span></label>`,
+        <input type="checkbox" ?checked=${selected.has(r.id)} @change=${(e) => update(e, r)} /><span>${roles[r.role]} · ${r.title} (${year(r)})</span></label>`,
       )}
       </fieldset>
-      <div><p>Only public certificates include a verification link. Private entries will be visible to anyone who receives your copy.</p>
+      <div><output aria-live="polite">${tally()}</output>
+        <p>Only public certificates include a verification link. Private entries will be visible to anyone who receives your copy.</p>
         ${events(issued).some(g=>g.length>1) && html`<label class="agree"><input type="checkbox" checked @change=${e=>{combine=e.target.checked}}><span>Combine roles at the same activity in copied CV entries</span></label>`}
-        <div class="actions">
-          ${btn('Print or save PDF', () => print('.statement .entry:not([hidden])'), 'primary')}
+        <p>This summary groups issued roles by session. For independently verifiable proof, also send the original certificates.</p>
+        <div class="actions exports">
+          ${btn('Download record (PDF)',async()=>{
+            if(selected.size>500)throw Error('Choose a year, select up to 500 entries or print a copy.')
+            const {pdf}=await api('servicePdf',{records:[...selected]})
+            const url=URL.createObjectURL(new Blob([Uint8Array.from(atob(pdf),c=>c.charCodeAt(0))],{type:'application/pdf'}))
+            download('TMM-record'+(period?'-'+period:'')+'.pdf',url)
+            setTimeout(()=>URL.revokeObjectURL(url),30000)
+          },'primary')}
+          ${btn('Print or save PDF', () => print('.statement .entry:not([hidden])'),'link')}
           ${btn('Copy CV entries', async () => {
             await navigator.clipboard.writeText((combine?events(rows()).map(combinedCitation):rows().map(bibliography)).join('\n\n'))
             note('Selected CV entries copied.')
@@ -962,7 +1001,7 @@ export async function statement(period) {
     </div>
     <article class="statement">
       <p class="eyebrow">${app.state.local ? 'Local sample · ' : ''}Theory, Model, Measurement Network</p>
-      <h2>Service and participation record${period?' · '+period:''}</h2>
+      <h2>${summary()}</h2>
       <p>Selected by the recipient. Check each public entry online or ask for a temporary link for a private entry.</p>
       <p class="statement-empty" hidden>Select at least one role to continue.</p>
       <div ${ref((el) => { if (el) { entries = el; drawEntries() } })}></div>

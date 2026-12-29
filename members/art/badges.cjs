@@ -14,8 +14,8 @@ const roles = require('../roles.json')
 const series = {
   first: ['speaker', 'panelist', 'moderator', 'lead', 'co', 'attendance'],
   service: ['speaker', 'panelist', 'moderator', 'organizer', 'discussant', 'contributor'],
-  completion: ['reading', 'challenge'],
-  mixed: ['speaker', 'panelist', 'moderator', 'organizer', 'discussant', 'contributor', 'reading', 'challenge'],
+  completion: ['reading', 'challenge', 'attendance'],
+  mixed: ['speaker', 'panelist', 'moderator', 'organizer', 'discussant', 'contributor', 'reading', 'challenge', 'attendance'],
 }
 const labels = { first: 'Inaugural Event', service: 'Academic Service', completion: 'Participation', mixed: 'Service & Participation' }
 const ink = 'currentColor'

@@ -2,7 +2,16 @@ import { linkSession, notice, sessionNotice } from './workspace.mjs'
 import { checkReviewRevision } from './coordination.mjs'
 import { notify, notifyRegistered } from './mail.mjs'
 import { z } from 'zod'
-import { action, check, id, missing, requireMember, requireVerifiedSession, required, requireStaff } from './core.mjs'
+import {
+  action,
+  check,
+  id,
+  missing,
+  requireMember,
+  requireVerifiedSession,
+  required,
+  requireStaff,
+} from './core.mjs'
 
 const meetingUrl = z.union([
   z.literal(''),
@@ -22,7 +31,8 @@ const eventFields = {
   starts: z.iso.datetime(),
   ends: z.iso.datetime(),
 }
-const calendar = 'id,title,notes,starts,ends,capacity,kind,state,inaugural'
+const calendar =
+  'id,title,notes,starts,ends,capacity,kind,state,inaugural,registration_paused,calendar_revision'
 const event = async (c, activity) =>
   missing(await c.one('SELECT * FROM activity WHERE id=$1 FOR UPDATE', activity))
 export async function managed(c, activity) {
@@ -40,7 +50,7 @@ export async function managed(c, activity) {
   return row
 }
 async function promote(c, a, direct) {
-  if (a.state !== 'open' || a.starts <= new Date()) return
+  if (a.state !== 'open' || a.registration_paused || a.starts <= new Date()) return
   const { count } = await c.one(
     `SELECT count(*)::int AS count FROM registration WHERE activity=$1 AND state='registered'`,
     a.id,
@@ -90,8 +100,12 @@ export const activityActions = {
   calendar: action({}, async (c) => {
     requireMember(c)
     const events = await c.all(
-      `SELECT a.id,a.title,a.notes,a.starts,a.ends,a.capacity,a.kind,a.state,a.inaugural,r.state AS booking,r.attended,
-      (a.meeting_url IS NOT NULL AND a.state='open' AND a.ends>now() AND r.state='registered') AS joining,
+      `SELECT a.id,a.title,a.notes,a.starts,a.ends,a.capacity,a.kind,a.state,a.inaugural,a.registration_paused,a.calendar_revision,
+      r.state AS booking,r.attended,
+      CASE WHEN r.state='waitlist' THEN (SELECT count(*)::int FROM registration q JOIN person pq ON pq.id=q.person
+        WHERE q.activity=a.id AND q.state='waitlist' AND pq.status='member'
+          AND (q.entered,q.person)<=(r.entered,r.person)) END AS position,
+      (a.meeting_url IS NOT NULL AND a.state='open' AND a.ends>now() AND (r.state='registered' OR (o.person IS NOT NULL AND $3))) AS joining,
       EXISTS(SELECT 1 FROM recognition x WHERE x.activity=a.id AND x.person=$1 AND x.state='issued') AS recognized,
       (a.proposer=$1) AS mine, (o.person IS NOT NULL) AS assigned,
       (SELECT count(*)::int FROM registration WHERE activity=a.id AND state='registered') AS seats
@@ -101,18 +115,28 @@ export const activityActions = {
       ORDER BY a.starts DESC`,
       c.me.id,
       c.staff,
+      c.managementLogin,
     )
-    return { events }
+    const subscription = await c.one(
+      `SELECT f.created_at FROM calendar_feed f JOIN membership m ON m.id=f.term
+      WHERE f.person=$1 AND f.account=$2 AND m.person=f.person AND m.ended IS NULL`,
+      c.me.id,
+      c.user.id,
+    )
+    return { events, subscription }
   }),
   meeting: action({ activity: id }, async (c, { activity }) => {
     requireMember(c)
     return missing(
       await c.one(
-        `SELECT a.meeting_url AS url FROM activity a JOIN registration r ON r.activity=a.id
-      WHERE a.id=$1 AND r.person=$2 AND r.state='registered' AND a.state='open'
+        `SELECT a.meeting_url AS url FROM activity a
+      WHERE a.id=$1 AND (EXISTS(SELECT FROM registration r WHERE r.activity=a.id AND r.person=$2 AND r.state='registered')
+      OR ($3 AND EXISTS(SELECT FROM organizer o WHERE o.activity=a.id AND o.person=$2 AND o.expires>now())))
+      AND a.state='open'
       AND a.ends>now() AND a.meeting_url IS NOT NULL`,
         activity,
         c.me.id,
+        c.managementLogin,
       ),
     )
   }),
@@ -152,7 +176,7 @@ export const activityActions = {
     )
     check(d.capacity >= seats, 'Capacity is below the number of registered members.', 409)
     await c.one(
-      `UPDATE activity SET title=$2,notes=$3,kind=$4,capacity=$5,starts=$6,ends=$7 WHERE id=$1`,
+      `UPDATE activity SET title=$2,notes=$3,kind=$4,capacity=$5,starts=$6,ends=$7,calendar_revision=calendar_revision+1 WHERE id=$1`,
       a.id,
       d.title,
       d.notes,
@@ -178,7 +202,11 @@ export const activityActions = {
         check(a.proposer !== c.me.id && a.state === 'proposed' && a.starts > new Date())
       } else if (state === 'closed') check(a.state === 'open' && a.ends <= new Date())
       else check(a.starts > new Date() || a.state === 'proposed')
-      await c.one('UPDATE activity SET state=$2 WHERE id=$1', activity, state)
+      await c.one(
+        'UPDATE activity SET state=$2,calendar_revision=calendar_revision+1 WHERE id=$1',
+        activity,
+        state,
+      )
       if (state !== 'open') {
         await c.one('UPDATE activity SET meeting_url=NULL WHERE id=$1', activity)
         await c.one(
@@ -196,7 +224,13 @@ export const activityActions = {
     },
   ),
   grant: action(
-    { activity: id, person: id, expires: z.iso.datetime(), ticket: id.optional(), revision: z.int().nonnegative().default(0) },
+    {
+      activity: id,
+      person: id,
+      expires: z.iso.datetime(),
+      ticket: id.optional(),
+      revision: z.int().nonnegative().default(0),
+    },
     async (c, d) => {
       requireStaff(c)
       requireVerifiedSession(c)
@@ -273,6 +307,11 @@ export const activityActions = {
       const row = await c.one('SELECT state FROM registration WHERE activity=$1 AND person=$2', a.id, c.me.id)
       if (['registered', 'waitlist'].includes(row?.state) && d.state !== 'cancelled')
         return { state: row.state }
+      check(
+        !a.registration_paused || d.state === 'cancelled',
+        'Registration is paused. Please check back later.',
+        409,
+      )
       // All changes to the queue and capacity share the activity lock.
       await c.one(
         `INSERT INTO registration(activity,person,state) VALUES($1,$2,$3)
@@ -285,12 +324,55 @@ export const activityActions = {
       return c.one('SELECT state FROM registration WHERE activity=$1 AND person=$2', a.id, c.me.id)
     },
   ),
+  registrationGate: action({ activity: id, paused: z.boolean() }, async (c, d) => {
+    const a = await managed(c, d.activity)
+    check(
+      a.state === 'open' && a.starts > new Date() && d.paused !== a.registration_paused,
+      'Registration has changed or already ended. Refresh the activity.',
+      409,
+    )
+    await c.one('UPDATE activity SET registration_paused=$2 WHERE id=$1', a.id, d.paused)
+    if (!d.paused) await promote(c, { ...a, registration_paused: false })
+    await c.audit(d.paused ? 'registration.pause' : 'registration.resume', a.id)
+    return {
+      note: d.paused
+        ? 'Registration paused. Existing places are kept.'
+        : 'Registration resumed. Available places have been allocated in waitlist order.',
+    }
+  }),
+  cancelBooking: action(
+    { activity: id, person: id, state: z.enum(['registered', 'waitlist']), entered: z.iso.datetime() },
+    async (c, d) => {
+      const a = await managed(c, d.activity)
+      check(a.state === 'open' && a.starts > new Date(), 'Registration has ended.', 409)
+      check(
+        await c.one(
+          `UPDATE registration SET state='cancelled' WHERE activity=$1 AND person=$2
+      AND state=$3 AND entered=$4::timestamptz AND NOT attended RETURNING person`,
+          a.id,
+          d.person,
+          d.state,
+          d.entered,
+        ),
+        'This booking has changed. Refresh the activity.',
+        409,
+      )
+      await notice(c, d.person, 'bookingCancelled', a.id)
+      await notify(c, d.person, 'activity')
+      await promote(c, a)
+      await c.audit('registration.cancel.' + a.id, d.person)
+      return { note: 'Booking cancelled. The member has been notified in My TMM.' }
+    },
+  ),
   dashboard: action({ activity: id }, async (c, { activity }) => {
     const event = await managed(c, activity)
     if (event.ends <= new Date() || event.state !== 'open') delete event.meeting_url
     const roster = await c.all(
-      `SELECT p.id,p.name,p.institution,r.state,r.attended FROM registration r
-      JOIN person p ON p.id=r.person WHERE r.activity=$1 AND r.state IN ('registered','waitlist') ORDER BY r.entered`,
+      `SELECT p.id,p.name,p.institution,r.state,r.attended,
+        to_char(r.entered,'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS entered,
+        CASE WHEN r.state='waitlist' THEN row_number() OVER (PARTITION BY r.state ORDER BY r.entered,r.person)::int END AS position
+        FROM registration r
+      JOIN person p ON p.id=r.person WHERE r.activity=$1 AND r.state IN ('registered','waitlist') ORDER BY r.state,r.entered,r.person`,
       activity,
     )
     const team = await c.all(
@@ -310,20 +392,35 @@ export const activityActions = {
       FROM person p LEFT JOIN "user" u ON u.id=p.account
       WHERE p.status IN ('guest','member') ORDER BY p.name`)
       : null
-    return { event, roster, team, duties, candidates }
-  }),
-  attendance: action({ activity: id, person: id, attended: z.boolean() }, async (c, d) => {
-    const a = await managed(c, d.activity)
-    check(a.starts <= new Date() && d.person !== c.me.id && ['open', 'closed'].includes(a.state))
-    missing(
-      await c.one(
-        `UPDATE registration SET attended=$3 WHERE activity=$1 AND person=$2 AND state='registered' RETURNING person`,
-        a.id,
-        d.person,
-        d.attended,
-      ),
+    const messages = await c.all(
+      `SELECT m.id,m.subject,m.body,m.audience,m.created_at,m.recipients,m.opted_in,p.name,
+      count(d.notice) FILTER(WHERE d.status='sent')::int AS sent,
+      count(d.notice) FILTER(WHERE d.status='queued')::int AS queued,
+      count(d.notice) FILTER(WHERE d.status IN ('sending','uncertain'))::int AS uncertain,
+      count(d.notice) FILTER(WHERE d.status='skipped')::int AS skipped
+      FROM event_message m JOIN person p ON p.id=m.author LEFT JOIN event_delivery d ON d.message=m.id
+      WHERE m.activity=$1 GROUP BY m.id,p.name ORDER BY m.created_at DESC`,
+      activity,
     )
-    await c.audit('attendance.' + a.id, d.person)
-    return {}
+    return { event, roster, team, duties, candidates, messages }
   }),
+  attendance: action(
+    { activity: id, person: id, attended: z.boolean(), entered: z.iso.datetime().optional() },
+    async (c, d) => {
+      const a = await managed(c, d.activity)
+      check(a.starts <= new Date() && d.person !== c.me.id && ['open', 'closed'].includes(a.state))
+      missing(
+        await c.one(
+          `UPDATE registration SET attended=$3 WHERE activity=$1 AND person=$2 AND state='registered'
+         AND ($4::timestamptz IS NULL OR (entered=$4::timestamptz AND attended<>$3)) RETURNING person`,
+          a.id,
+          d.person,
+          d.attended,
+          d.entered,
+        ),
+      )
+      await c.audit('attendance.' + a.id, d.person)
+      return {}
+    },
+  ),
 }

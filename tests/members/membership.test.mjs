@@ -114,6 +114,7 @@ test('A membership-only reviewer can handle applications from the mobile workspa
   await frame.locator('[name=email]').fill(address)
   await frame.locator('[name=password]').fill(password)
   await frame.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await frame.locator('button.workspace-menu').click()
   await frame.getByRole('link', { name: 'Membership (1)' }).click()
   await frame.getByRole('heading', { name: application.name }).waitFor()
   assert.equal(await frame.locator('[href="#finance"]').count(), 0)

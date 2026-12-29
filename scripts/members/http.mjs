@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import sirv from 'sirv'
 import vercel from '../../vercel.json' with { type: 'json' }
+import { calendarFeed } from '../../members/calendar-feed.mjs'
 import { endpoint } from '../../members/server.mjs'
 import { sandbox } from './sandbox.mjs'
 
@@ -23,6 +24,7 @@ export async function serve(options) {
       res.statusCode = 403
       return res.end()
     }
+    if (req.url.startsWith('/api/calendar?')) return calendarFeed({...config,pool:config.runtime},req,res)
     if (req.url === '/api/members') return handle(req, res)
     if (req.method === 'GET') return assets(req, res)
     res.statusCode = 405

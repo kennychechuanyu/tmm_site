@@ -43,7 +43,7 @@ export const records = (c, person, sharedOnly = false) =>
   )
 
 const cache = new Map()
-const completion = (role) => ['challenge', 'reading'].includes(role)
+const completion = (role) => ['challenge', 'reading', 'attendance'].includes(role)
 async function artwork(row, format, keys = [row.role]) {
   const series = row.inaugural ? 'first' : keys.every(completion) ? 'completion' : keys.some(completion) ? 'mixed' : 'service'
   const year = row.starts.getUTCFullYear()
@@ -97,6 +97,13 @@ export const recognitionActions = {
     await c.audit('owner.self-approve', d.record)
     await c.audit('issue', d.record)
     return { note: 'Your certificate is private. You can now download the original PDF.' }
+  }),
+  servicePdf:action({records:z.array(id).min(1).max(500)},async(c,d)=>{
+    check(c.me)
+    const rows=await c.all(`SELECT ${profileColumns} ${source}
+      WHERE r.person=$1 AND r.state='issued' AND r.id=ANY($2::uuid[]) ORDER BY a.starts DESC,a.id,r.role`,c.me.id,d.records)
+    check(rows.length===d.records.length,'A record is no longer available. Review your certificates again.',409)
+    return {rows}
   }),
   certificatePdf: action({ record: id }, async (c, { record }) => {
     check(c.me)

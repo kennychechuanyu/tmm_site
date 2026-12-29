@@ -16,7 +16,8 @@ import {
   date,
 } from './ui.js'
 import { sessionProgress } from './open-call.js'
-import { peopleList, approveOrganizer } from './events.js'
+import { peopleList, approveOrganizer, managedSessions } from './events.js'
+import { sections } from './workspaces.js'
 import { activities, callFor, ideaKind, interestKind, volunteerKind } from '../../members/open-call.mjs'
 import { peopleRoster } from './people-roster.js'
 import { reviewProfiles } from './profile-claims.js'
@@ -76,7 +77,7 @@ function requestActions(r, coordinators) {
       application &&
       r.email &&
       html`
-      <p>The applicant will see this decision in My activities. No email will be sent. Publishing a session and assigning event access are separate steps.</p>
+      <p>The applicant will see this decision under Applications &amp; proposals. No email will be sent. Publishing a session and assigning event access are separate steps.</p>
       <div class="actions">
         ${act('Approve', 'decideRequest', { ...request, decision: 'approved' }, 'primary', 'Approve this ' + (r.kind === ideaKind ? 'proposal' : 'organizer application') + ' for planning?')}
         ${act('Decline', 'decideRequest', { ...request, decision: 'declined' }, 'line', 'Decline this request and show the decision to the applicant?')}
@@ -246,7 +247,6 @@ export async function inbox(id, filter) {
         (waiting.length ? ' Awaiting replies (' + waiting.length + ').' : ''),
       app.state.owner ? 'Network owner' : 'Coordinating team',
     )}
-    <p><a href="#membership">Membership applications (${app.state.membershipCount} to review) →</a></p>
     <nav class="hub-filters" aria-label="Filter requests">
       ${Object.entries(filters).map(([key, [name, test]]) => html`<a href=${path(key)} aria-current=${key === filter ? 'page' : 'false'}>${name} (${all.filter(test).length})</a>`)}
     </nav>
@@ -278,7 +278,7 @@ export async function inbox(id, filter) {
             ? current.body()
             : html`<h2>Coordination</h2>
           <p>Applications, proposals and review requests will appear here.</p>
-          <a class="workspace-link" href="#planning">Activities and open calls →</a>
+          <a class="workspace-link" href="#planning">Manage sessions →</a>
           <a class="workspace-link" href="#access">People and access →</a>`
         }
       </aside>
@@ -346,21 +346,20 @@ export async function access(filter) {
 }
 
 export async function planning(selected) {
-  const data = await team()
-  const { events } = await api('calendar')
+  if (!app.state.staff) throw Error('Only coordinators can manage all sessions. Open Activities for your own sessions.')
+  const tabs = sections('Activity management', {planning:'Sessions','planning/calls':'Open calls & plans'},selected ? 'planning/calls' : 'planning')
+  if (!selected) {
+    const {events} = await api('calendar')
+    return html`${tabs}
+      ${heading('Manage sessions','Manage bookings, contact participants and confirm contributions. Times shown in ' + Intl.DateTimeFormat().resolvedOptions().timeZone + '.', 'Coordination')}
+      <div class="actions"><a href="#activities/schedule">Submit a scheduled session →</a><a href="/activities/">Public activities ↗</a></div>
+      ${managedSessions(events)}`
+  }
+  const [data, {events}] = await Promise.all([team(),api('calendar')])
   const ideas = data.requests.filter((r) => r.kind === ideaKind)
   const plans=data.decisions.filter(r=>r.decision==='approved')
-  const stages = [
-    ['Proposed sessions', (a) => a.state === 'proposed'],
-    ['Scheduled', (a) => a.state === 'open' && Date.parse(a.ends) > Date.now()],
-    [
-      'Past sessions',
-      (a) => a.state === 'closed' || (a.state === 'open' && Date.parse(a.ends) <= Date.now()),
-    ],
-    ['Cancelled', (a) => a.state === 'cancelled'],
-  ]
-  return html`${heading('Activities', 'From proposals and open calls to registration, attendance and service.', 'Coordination')}
-    <div class="actions"><a href="#activities/schedule">Submit a scheduled session →</a><a href="/activities/">Public activities ↗</a></div>
+  return html`${tabs}
+    ${heading('Open calls & plans','Review proposals and connect approved plans to scheduled sessions.', 'Coordination')}
     ${
       ideas.length > 0 &&
       html`<h2>Proposals</h2>${ideas.map(
@@ -423,17 +422,7 @@ export async function planning(selected) {
         )}`,
       )
     }
-    ${stages.map(([title, filter]) => {
-      const rows = events.filter(filter)
-      if (!rows.length) return null
-      if (title === 'Scheduled') rows.reverse()
-      return html`<h2>${title}</h2>${rows.map(
-        (a) => html`
-        <div class="workspace-line"><div><h3>${a.title}</h3>
-        <small>${date(a.starts)} · ${a.seats} registered · ${a.state}</small></div>
-        <a href=${'#manage/' + a.id}>Manage →</a></div>`,
-      )}`
-    })}
+
   `
 }
 

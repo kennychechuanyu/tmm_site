@@ -1,3 +1,4 @@
+import roles from './roles.json' with { type: 'json' }
 import { createRequire } from 'node:module'
 import PDFDocument from 'pdfkit'
 import identity from './art/identity.cjs'
@@ -108,6 +109,41 @@ function body(doc, r, copy, left, width) {
   check(false, fallback, 422)
 }
 
+function mark(doc, variant, x, y, size, color) {
+  const { strokes, radius } = identity.designs[variant]
+  doc
+    .save()
+    .translate(x, y)
+    .scale(size / 42)
+    .translate(0, identity.centreY)
+  for (const { angle, path, scale = 1, weight } of strokes) {
+    doc
+      .save()
+      .rotate(angle)
+      .scale(scale)
+      .translate(0, identity.offset)
+      .path(path)
+      .lineCap('round')
+      .lineWidth(weight)
+      .stroke(color)
+      .restore()
+  }
+  doc.circle(0, 0, radius).fill(brass).restore()
+}
+
+function wordmark(doc, l, centerY) {
+  const size = 33
+  mark(doc, 'standard', l + size / 2, centerY, size, ink)
+  doc
+    .save()
+    .translate(l, centerY - size / 2)
+    .scale(size / 42)
+    .translate(lettering.x, lettering.y)
+    .scale(lettering.scale)
+  for (const path of lettering.paths) doc.path(path).fill(ink)
+  doc.restore()
+}
+
 export async function renderCertificate(r, site, local, placeholder, qr) {
   const origin = certificateOrigin(site)
   const copy = certificateText(r)
@@ -131,23 +167,8 @@ export async function renderCertificate(r, site, local, placeholder, qr) {
       .text(value, x, y, { lineBreak: false, ...options })
   const label = (value, x, y) => text(value, x, y, bold, 9, gold, { characterSpacing: 1.55 })
 
-  function mark(variant, x, y, size, color) {
-    const { strokes, radius } = identity.designs[variant]
-    doc.save().translate(x, y).scale(size / 42).translate(0, identity.centreY)
-    for (const { angle, path, scale = 1, weight } of strokes) {
-      doc.save().rotate(angle).scale(scale).translate(0, identity.offset)
-        .path(path).lineCap('round').lineWidth(weight).stroke(color).restore()
-    }
-    doc.circle(0, 0, radius).fill(brass).restore()
-  }
-
   rule(39, ink, 1.15)
-  const size = 33
-  mark('standard', l + size / 2, 79, size, ink)
-  doc.save().translate(l, 79 - size / 2).scale(size / 42)
-    .translate(lettering.x, lettering.y).scale(lettering.scale)
-  for (const path of lettering.paths) doc.path(path).fill(ink)
-  doc.restore()
+  wordmark(doc, l, 79)
   doc
     .moveTo(l + 119, 65)
     .lineTo(l + 119, 92)
@@ -156,7 +177,7 @@ export async function renderCertificate(r, site, local, placeholder, qr) {
   text(issuer, l + 134, 69, sans, 13.5)
   if (local) label('SAMPLE', end - 46, 72)
   rule(117, pale)
-  mark('engraved', 473, 214, 137, '#667e98')
+  mark(doc, 'engraved', 473, 214, 137, '#667e98')
   text('Certificate of', l - 1, 161, serif, 37)
   text(copy.purpose, l - 1, 202, medium, 39)
   rule(286, brass, 1.55, l + 54)
@@ -185,6 +206,136 @@ export async function renderCertificate(r, site, local, placeholder, qr) {
   if (local) text('LOCAL SAMPLE   /   NOT A CREDENTIAL', l, 804, bold, 8.2, muted, { characterSpacing: 0.95 })
   const host = new URL(origin).host
   text(host, end - doc.font(bold).fontSize(10).widthOfString(host), 802, bold, 10)
+  const done = new Promise((resolve, reject) => {
+    doc.once('error', reject)
+    doc.once('end', () => resolve(Buffer.concat(parts)))
+  })
+  doc.end()
+  return done
+}
+
+// Recipient-selected summary. Only individual original certificates carry file proofs.
+export async function renderServiceRecord(rows, site, local) {
+  const count = rows.filter((r) => certificateText(r).purpose === 'Academic Service').length
+  const title =
+    count === rows.length
+      ? 'Academic service record'
+      : count
+        ? 'Service and participation record'
+        : 'Participation record'
+  const doc = new PDFDocument({
+    size: 'A4',
+    margin: 0,
+    font: null,
+    autoFirstPage: false,
+    info: { Title: title, Author: issuer },
+  })
+  const parts = []
+  doc.on('data', (part) => parts.push(part))
+  const left = 48,
+    right = 547,
+    width = right - left
+  let page = 0,
+    y = 0,
+    last,
+    firstRow
+  const sessions = new Set(rows.map((r) => r.activity)).size
+  const recipient = rows.every((r) => r.issued_name === rows[0].issued_name) ? rows[0].issued_name : null
+  const day = (d) => new Date(d).toLocaleDateString('en-GB', { timeZone: 'UTC', dateStyle: 'long' })
+  const line = (t, x, at, face = sans, size = 11, color = ink, opts = {}) =>
+    doc
+      .font(face)
+      .fontSize(size)
+      .fillColor(color)
+      .text(t, x, at, { lineBreak: false, ...opts })
+  const rule = (at, color = pale) => doc.moveTo(left, at).lineTo(right, at).lineWidth(0.75).stroke(color)
+  const startPage = () => {
+    doc.addPage()
+    page++
+    rule(36, ink)
+    wordmark(doc, left, 67)
+    line(issuer, left + 135, 58, sans, 13)
+    if (local) line('SAMPLE', right - 38, 60, bold, 10, gold)
+    rule(97)
+    line(title, left, 114, medium, 26)
+    y = 154
+    if (recipient) draw(block(recipient, medium, 17, 0))
+    line(
+      'Prepared ' +
+        day(new Date()) +
+        '   /   ' +
+        sessions +
+        (sessions === 1 ? ' session' : ' sessions') +
+        '   /   ' +
+        rows.length +
+        (rows.length === 1 ? ' entry' : ' entries'),
+      left,
+      y + 6,
+      sans,
+      11,
+      muted,
+    )
+    rule(757, brass)
+    line(
+      'Selected by the recipient. Verify each public entry online or ask for a private review link.',
+      left,
+      770,
+      sans,
+      10,
+      muted,
+    )
+    line(local ? 'LOCAL SAMPLE' : 'tmmpsych.org', left, 790, bold, 10)
+    line('Page ' + page, right - 45, 790, bold, 10)
+    y += 39
+    firstRow = y
+  }
+  const block = (value, font, size, gap = 0, color = ink) => ({
+    ...paragraph(doc, value, font, width, size),
+    gap,
+    color,
+  })
+  const draw = (b) => {
+    y += b.gap
+    for (const runs of b.lines) {
+      let x = left
+      for (const run of runs) {
+        line(run.text, x, y, run.face, b.size, b.color)
+        x += doc.widthOfString(run.text)
+      }
+      y += b.leading
+    }
+  }
+  for (const r of rows) {
+    if (!page) startPage()
+    const heading = block(r.title, medium, 16, 6)
+    const blocks = [
+      block(
+        roles[r.role] + (count && count !== rows.length ? '   ·   ' + certificateText(r).purpose : ''),
+        sans,
+        12,
+        6,
+        gold,
+      ),
+    ]
+    const identity = [!recipient && r.issued_name, r.affiliation].filter(Boolean).join('   ·   ')
+    if (identity) blocks.push(block(identity, sans, 11.5, 2))
+    if (r.detail) blocks.push(block(r.detail, sans, 10.5, 2, muted))
+    const height = blocks.reduce((h, b) => h + b.height + b.gap, 0) + 37
+    if (y + height + (r.activity === last ? 0 : heading.height + 24) > 750) startPage()
+    if (y === firstRow || r.activity !== last) {
+      rule(y)
+      line(day(r.starts) + (r.activity === last ? '   ·   continued' : ''), left, y + 6, bold, 10, muted)
+      y += 18
+      draw(heading)
+    }
+    check(y + height <= 750, fallback, 422)
+    blocks.forEach(draw)
+    const verify = r.visible ? verificationUrl(site, r.id) : 'Private certificate'
+    line('Issued ' + day(r.issued_at), left, y + 5, sans, 9, muted)
+    line(verify, left + 123, y + 5, sans, 9, ink, r.visible ? { link: verify, underline: true } : {})
+    y += 34
+    last = r.activity
+  }
   const done = new Promise((resolve, reject) => {
     doc.once('error', reject)
     doc.once('end', () => resolve(Buffer.concat(parts)))

@@ -394,7 +394,10 @@ test('Password sign-in is scoped to the current owner and a newly issued session
   await page.getByRole('heading', { name: 'Finances', exact: true }).waitFor()
   await c.pool.query('DELETE FROM "rateLimit"')
   await page.setViewportSize({ width: 375, height: 812 })
-  const settings = () => page.locator('a[href="#settings"]').first().click()
+  const settings = async () => {
+    await page.locator('button.workspace-menu').click()
+    await page.locator('a[href="#settings"]').first().click()
+  }
   await settings()
   await page.getByText('Two-step sign-in · Off').waitFor()
   await page.getByText('Set up two-step sign-in', { exact: true }).click()
@@ -411,6 +414,8 @@ test('Password sign-in is scoped to the current owner and a newly issued session
   await page.getByRole('button', { name: 'Confirm and turn off' }).click()
   await page.getByText('Two-step sign-in · Off').waitFor()
   await page.locator('a[href="#queue"]').first().click()
+  await page.getByRole('heading', {name:'Review inbox'}).waitFor()
+  await page.locator('button.workspace-menu').click()
   await page.locator('a[href="#finance"]').first().click()
   await page.getByText('Add income or an expense').waitFor()
   await appointOwner(c.pool, me.id, null, false)

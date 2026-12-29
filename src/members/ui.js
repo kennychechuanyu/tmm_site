@@ -70,7 +70,9 @@ export const go = async (route) => {
   await app.load()
 }
 export async function change(action, values = {}, route) {
+  if (app.dirty === 'message' && action !== 'sendEventMessage' && !confirm('Discard the unsent session message?')) return
   const result = await api(action, values)
+  if (app.dirty === 'message') app.dirty = false
   if (result.signedOut) {
     app.dirty = false
     app.channel?.postMessage('signed-out')

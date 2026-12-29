@@ -173,7 +173,10 @@ test('Coordinators can review and hand off work on desktop and mobile, and switc
   await button('Approve').click()
   await page.getByText(/Decision visible in My activities/).waitFor()
   assert.equal((await user('state')).requests.find((r) => r.kind === 'activity idea').decision, 'approved')
+  await page.locator('button.workspace-menu').click()
   await link('planning').click()
+  await page.getByRole('heading', { name: 'Manage sessions' }).waitFor()
+  await page.getByRole('link', { name: 'Open calls & plans', exact: true }).click()
   await page.getByText('Planning teams', { exact: true }).waitFor()
   const member = await browser.newPage({ viewport: { width: 360, height: 800 } })
   member.setDefaultTimeout(7500)
@@ -199,11 +202,26 @@ test('Coordinators can review and hand off work on desktop and mobile, and switc
   await page.getByText(/Reading Group · 1 pending/).click()
   await page.getByText('Private notice list').waitFor()
   await shot('planning-mobile')
+  await page.locator('button.workspace-menu').click()
   await link('access').click()
   await page.getByText('People & access', { exact: true }).waitFor()
+  await page.locator('button.workspace-menu').click()
   await link('changes').click()
   await page.getByRole('heading', { name: 'Recent changes' }).waitFor()
-  await link('overview').click()
+  // Keep the response in flight to verify that taps cannot reopen the previous menu.
+  let resume
+  const pause = new Promise((resolve) => { resume = resolve })
+  await page.route('**/api/members', async (route) => {
+    await pause
+    await route.continue()
+  }, { times: 1 })
+  try {
+    await link('overview').click()
+    await page.locator('nav.workspace-nav[aria-label="Coordination"][inert]').waitFor({ state: 'attached' })
+  } finally {
+    resume()
+  }
+  await page.getByRole('navigation', { name: 'Member area' }).getByRole('button', {name:'My TMM menu'}).click()
   await link('board').click()
   await page.getByRole('heading', { name: 'Community board' }).waitFor()
   await page.getByRole('link', { name: 'Find people', exact: true }).click()

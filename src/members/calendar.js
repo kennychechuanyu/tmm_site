@@ -24,21 +24,29 @@ function fold(line) {
   }
   return output
 }
-export function eventCalendar({ id, title, starts, ends }, pageURL) {
+export function eventCalendar(event, pageURL) {
+  return agendaCalendar([event], () => pageURL)
+}
+export function agendaCalendar(events, url) {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//TMM Network//Activities//EN',
     'CALSCALE:GREGORIAN',
-    'BEGIN:VEVENT',
-    'UID:' + id + '@tmm-network',
-    'DTSTAMP:' + stamp(Date.now()),
-    'DTSTART:' + stamp(starts),
-    'DTEND:' + stamp(ends),
-    'SUMMARY:' + escape(title),
-    'DESCRIPTION:Check My TMM for current times and joining instructions.',
-    'URL:' + pageURL,
-    'END:VEVENT',
+    'X-WR-CALNAME:My TMM',
+    ...events.flatMap(({ id, title, starts, ends, calendar_revision = 0 }) => [
+      'BEGIN:VEVENT',
+      'CLASS:PRIVATE',
+      'SEQUENCE:' + calendar_revision,
+      'UID:' + id + '@tmm-network',
+      'DTSTAMP:' + stamp(Date.now()),
+      'DTSTART:' + stamp(starts),
+      'DTEND:' + stamp(ends),
+      'SUMMARY:' + escape(title),
+      'DESCRIPTION:Check My TMM for current times and joining instructions.',
+      'URL:' + url(id),
+      'END:VEVENT',
+    ]),
     'END:VCALENDAR',
     '',
   ]
@@ -69,5 +77,7 @@ export function reminderCalendar({ id, title, followUp, revision }) {
     'END:VEVENT',
     'END:VCALENDAR',
     '',
-  ].map(fold).join('\r\n')
+  ]
+    .map(fold)
+    .join('\r\n')
 }

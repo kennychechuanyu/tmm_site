@@ -44,7 +44,8 @@ export async function migrate(config) {
   await installWorkspace(pool)
   const list = await readFile(new URL('../../members/mailing-list.sql', import.meta.url), 'utf8')
   const options = await readFile(new URL('../../members/bulletin-options.sql', import.meta.url), 'utf8')
-  await transaction(pool, ({ db }) => db.query(list + '\n' + options))
+  const tools = await readFile(new URL('../../members/event-tools.sql', import.meta.url), 'utf8')
+  await transaction(pool, ({ db }) => db.query([list, options, tools].join('\n')))
 }
 
 export async function grants(pool) {

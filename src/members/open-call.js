@@ -36,7 +36,7 @@ export function proposeActivity() {
       <p>The coordinating team will review your idea and follow up before sharing it or recruiting organizers.</p>
       ${agree('TMM coordinators may review my name, affiliation and proposal and contact me at my sign-in email about this idea.')}
     `,
-      (d) => change('suggestActivity', d, 'activities'),
+      (d) => change('suggestActivity', d, 'activities/applications'),
     )}
     <p>Already have a date and capacity? <a href="#activities/schedule">Submit a session for review →</a></p>
   </section>`
@@ -55,19 +55,30 @@ export function sessionProgress(a) {
   if (a.state === 'proposed') return 'Preparing · session under review'
   if (a.state === 'closed' || Date.parse(a.ends) <= Date.now()) return 'Completed'
   if (Date.parse(a.starts) <= Date.now()) return 'In progress'
+  if (a.registration_paused) return 'Registration paused'
   return a.seats >= a.capacity ? 'Waitlist open' : 'Registration open'
 }
 
 export function myResponses(events) {
-  const decisions = app.state.requests.filter((r) => r.decision)
+  const decisions = app.state.requests.filter((r) => r.decision && (r.kind === ideaKind || callFor(r)))
   const requests = app.state.requests.filter(pending)
   const ideas = app.state.requests.filter((r) => r.kind === ideaKind && !r.resolved_at)
-  return html`<section class="panel">
+  const volunteers = app.state.requests.filter((r) => r.kind === 'organizer application' && !r.resolved_at)
+  return html`<section class="application-status">
     <div class="actions">
       <a href="/activities/">View calls for organizers</a>
       <a href="#activities/propose">Propose an activity or research project</a>
       <a href="#activities/schedule">Submit a scheduled session</a>
     </div>
+    ${!decisions.length && !ideas.length && !requests.length && !volunteers.length && html`<p>You have no open requests or decisions yet.</p>`}
+    ${volunteers.map((r) => {
+      const session = events.find((e) => e.id === r.target)
+      return html`<div class="row">
+        ${session ? html`<a href=${'#activities/' + session.id}>${session.title}</a>` : 'Session'}
+        · Organizer application · ${progress(r)}
+        · ${act('Withdraw application', 'withdrawApplication', { ticket:r.id }, 'link', 'Withdraw your application?')}
+      </div>`
+    })}
     ${
       decisions.length > 0 &&
       html`<h2>Decisions</h2>
@@ -113,7 +124,7 @@ function responsePage(slug, kind) {
   const approved = volunteer && app.state.requests.find(r=>r.kind===kind && r.target===activity.id && r.decision==='approved')
   if (approved && !current) return html`<section>
     ${heading(activity.name,'Your organizer application has been approved for planning. Event access is assigned separately.')}
-    <a href="#activities">My activities →</a></section>`
+    <a href="#activities/applications">My activities →</a></section>`
   if (volunteer && !current && activity.stage !== 'recruiting') {
     return html`${heading(activity.name, 'The organizing team is preparing its first session.')}
       <a href=${'#interest/' + slug}>Notify me when registration opens →</a>`
@@ -133,7 +144,7 @@ function responsePage(slug, kind) {
             <p>
               ${volunteer ? 'The coordinating team will review your application and contact you privately to discuss your role.' : 'You asked to hear when registration opens. You can decide then whether to attend.'}
             </p>
-            <div class="actions">${withdraw(current)}<a href="#activities">My activities →</a></div>`
+            <div class="actions">${withdraw(current)}<a href="#activities/applications">My activities →</a></div>`
         : volunteer
           ? html`<p>
                 Share a few sentences about your first session or round. You can decide on dates and frequency
