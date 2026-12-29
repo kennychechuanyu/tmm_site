@@ -95,16 +95,21 @@ test('Public pages have distinct titles, canonical URLs and parseable search met
   const titles = new Set()
   const descriptions = new Set()
   const origin = links[0].origin
+  assert.equal(origin, 'https://tmmpsych.org')
+  assert.ok(read('sitemap-index.xml').includes('<loc>' + origin + '/sitemap-0.xml</loc>'))
   assert.ok(links.length >= 14)
   assert.ok(read('robots.txt').includes('Sitemap: ' + origin + '/sitemap-index.xml'))
   for (const url of links) {
     assert.equal(url.origin, origin)
     assert.doesNotMatch(url.pathname, /^\/(thanks|my-tmm|verify|404|api)\b/)
     const page = read(url.pathname.slice(1) + 'index.html')
+    assert.equal(page.match(/<h1\b/g)?.length, 1, url.href)
+    assert.equal(page.match(/rel="canonical"/g)?.length, 1, url.href)
     const title = page.match(/<title>(.*?)<\/title>/)[1]
     titles.add(title)
     descriptions.add(page.match(/<meta name="description" content="([^"]+)"/)[1])
     assert.ok(page.includes('rel="canonical" href="' + url.href + '"'))
+    assert.ok(page.includes('property="og:url" content="' + url.href + '"'))
     assert.ok(!page.includes('noindex'))
     const image = new URL(page.match(/property="og:image" content="([^"]+)"/)[1])
     assert.equal(image.origin, origin)
@@ -113,12 +118,31 @@ test('Public pages have distinct titles, canonical URLs and parseable search met
       '@graph'
     ]
     const node = (type) => graph.find((item) => item['@type'] === type)
+    const webPage = graph.find((item) => item['@id'] === url.href)
+    assert.equal(webPage.url, url.href)
+    assert.equal(webPage.publisher['@id'], node('Organization')['@id'])
+    assert.equal(webPage.isPartOf['@id'], origin + '/#site')
+    if (webPage.mainEntity)
+      assert.ok(graph.some((item) => item['@id'] === webPage.mainEntity['@id']), url.href)
     if (url.pathname === '/') {
       assert.equal(node('WebSite').name, 'TMM')
+      assert.ok(node('WebSite').alternateName.includes('TMM Network'))
+      assert.ok(existsSync('.members-dist' + new URL(node('Organization').logo).pathname))
       assert.equal(node('Organization').url, url.href)
       assert.ok(title.includes(node('Organization').name))
       assert.ok(title.includes('Psychological Science'))
     } else assert.equal(node('BreadcrumbList').itemListElement.at(-1).item, url.href)
+    if (url.pathname === '/resources/') {
+      for (const entry of node('ItemList').itemListElement) {
+        assert.ok(links.some((link) => link.href === entry.url))
+        assert.ok(page.includes('href="' + new URL(entry.url).pathname + '"'))
+      }
+    }
+    if (['/resources/data-versus-phenomena/', '/resources/illusions-of-understanding/'].includes(url.pathname)) {
+      const { citation } = node('LearningResource')
+      assert.ok(citation.length > 0)
+      for (const link of citation) assert.ok(page.includes('href="' + link + '"'), link)
+    }
     if (url.pathname === '/events/interpretability-panel/') {
       assert.equal(node('Event').startDate, '2026-10-15T13:30:00.000Z')
       assert.equal(node('Event').location.url, url.href)
@@ -129,11 +153,45 @@ test('Public pages have distinct titles, canonical URLs and parseable search met
   }
   assert.equal(titles.size, links.length)
   assert.equal(descriptions.size, links.length)
-  for (const path of ['my-tmm', 'verify', 'thanks']) {
-    const page = read(path + '/index.html')
+  for (const path of ['my-tmm/index.html', 'verify/index.html', 'thanks/index.html', '404.html']) {
+    const page = read(path)
     assert.ok(page.includes('noindex'))
     assert.ok(!page.includes('application/ld+json'))
+    assert.ok(!page.includes('rel="canonical"'))
   }
+})
+
+test('Every sitemap page is reachable through ordinary HTML links from the homepage', () => {
+  const paths = new Set([...read('sitemap-0.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => new URL(m[1]).pathname))
+  const reached = new Set(['/'])
+  for (const path of reached) {
+    const html = read(path.slice(1) + 'index.html')
+    for (const [, target] of html.matchAll(/<a\b[^>]*\bhref="(\/[^"#?]*)/g)) {
+      if (paths.has(target)) reached.add(target)
+    }
+  }
+  assert.deepEqual(reached, paths)
+})
+
+test('Public directory redirects preserve assets, functions and private routes', () => {
+  const { redirects } = JSON.parse(readFileSync('vercel.json', 'utf8'))
+  const rule = redirects.find((r) => r.source.startsWith('/:directory('))
+  assert.equal(rule.destination, 'https://tmmpsych.org/:directory/')
+  assert.equal(rule.permanent, true)
+  const pattern = new RegExp('^/' + rule.source.slice('/:directory'.length) + '$')
+  for (const [, url] of read('sitemap-0.xml').matchAll(/<loc>(.*?)<\/loc>/g)) {
+    const { pathname } = new URL(url)
+    assert.doesNotMatch(pathname, pattern)
+    if (pathname !== '/') assert.match(pathname.slice(0, -1), pattern)
+  }
+  for (const path of ['/my-tmm', '/verify', '/api/calendar', '/people-private', '/events/inaugural-roles.json', '/events/interpretability-panel.ics'])
+    assert.doesNotMatch(path, pattern)
+  for (const suffix of ['', '/', '/index.html']) {
+    const old = redirects.find((r) => r.source === '/news/2025-10-14-founding-discussion' + suffix)
+    assert.ok(old.permanent && redirects.indexOf(old) < redirects.indexOf(rule))
+    assert.equal(old.destination, 'https://tmmpsych.org/news/2025-11-14-founding-discussion/')
+  }
+  assert.equal(redirects.find((r) => r.source === '/sitemap.xml').destination, 'https://tmmpsych.org/sitemap-index.xml')
 })
 
 test('The original host redirects the public sitemap while leaving sessions and review links in place', () => {

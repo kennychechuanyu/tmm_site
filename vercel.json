@@ -15,6 +15,21 @@
       "permanent": true
     },
     {
+      "source": "/news/2025-10-14-founding-discussion/",
+      "destination": "https://tmmpsych.org/news/2025-11-14-founding-discussion/",
+      "permanent": true
+    },
+    {
+      "source": "/news/2025-10-14-founding-discussion/index.html",
+      "destination": "https://tmmpsych.org/news/2025-11-14-founding-discussion/",
+      "permanent": true
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "https://tmmpsych.org/sitemap-index.xml",
+      "permanent": true
+    },
+    {
       "source": "/index.html",
       "destination": "https://tmmpsych.org/",
       "permanent": true
@@ -22,6 +37,11 @@
     {
       "source": "/:page((?:about|activities|community|contact|events|news|people|resources)(?:/[a-z0-9-]+)*)/index.html",
       "destination": "https://tmmpsych.org/:page/",
+      "permanent": true
+    },
+    {
+      "source": "/:directory((?:about|activities|community|contact|events|news|people|resources)(?:/[a-z0-9-]+)*)",
+      "destination": "https://tmmpsych.org/:directory/",
       "permanent": true
     },
     {

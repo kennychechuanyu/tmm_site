@@ -6,7 +6,7 @@ A default local build has membership disabled. The hosted release uses both prod
 
 Keep both production aliases on the same project so existing profile links, review links and printed QR codes continue to work. Each host requires its own sign-in. The original installation identifier in `members/domains.mjs` must stay fixed for existing encrypted keys, backups, database ownership checks and PDF signatures.
 
-Deploy support for both hosts before changing DNS. Check HTTPS, the directory, verification and the anonymous portal on each host. Then set production `TMM_ORIGIN` to `https://tmmpsych.org` and rebuild to change canonical links, the sitemap, messages and new certificates. To roll back, restore the previous production origin and rebuild. Keep the same database and secrets. Change `TMM_FROM` to `contact@tmmpsych.org` only after verifying the mailbox and sending domain. Rebuild to publish the new contact address.
+Public pages, canonical links and the sitemap use `https://tmmpsych.org` in every build. The public redirects in `vercel.json` and the Astro site URL use the same domain. Set production `TMM_ORIGIN` to `https://tmmpsych.org` for the membership service. Keep the same database and secrets. Change `TMM_FROM` to `contact@tmmpsych.org` only after verifying the mailbox and sending domain. Rebuild to publish the new contact address.
 
 ## Run locally
 
