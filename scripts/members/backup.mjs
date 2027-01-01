@@ -19,6 +19,7 @@ const tables = [
   'mail_draft',
   'mail_signature',
   'activity',
+  'session_report',
   'organizer',
   'registration',
   'recognition',
@@ -137,7 +138,8 @@ export async function restoreBackup(config, path) {
   return transaction(config.pool, async (db) => {
     const columns = await schema(db)
     // Older backups have no owner grant. Both fields restore as NULL.
-    const beforeFormatting = columns.filter((c) =>
+    const beforeReports = columns.filter((c) => c.table_name !== 'session_report')
+    const beforeFormatting = beforeReports.filter((c) =>
       !['mail_signature','mail_sender'].includes(c.table_name) &&
       !(c.table_name === 'mail_draft' && c.column_name === 'account') &&
       !(c.table_name === 'bulletin' && ['formatting','sender_account'].includes(c.column_name)) &&
@@ -168,6 +170,7 @@ export async function restoreBackup(config, path) {
     if (
       ![
         columns,
+        beforeReports,
         beforeFormatting,
         beforeTools,
         beforeSchedule,
@@ -201,6 +204,7 @@ export async function restoreBackup(config, path) {
           'bulletin',
           'mail_draft',
           'mail_signature',
+          'session_report',
           'membership_reviewer',
           'request_review',
           'plan_session',

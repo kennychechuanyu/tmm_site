@@ -26,6 +26,7 @@ const reads = {
   person: (c, d) => peopleActions.person.handle(c, { person: d.id, publicOnly: false }),
   updates: (c, d) => workspaceActions.notices.handle(c, { page: d.index ?? 0 }),
   manage: (c, d) => activityActions.dashboard.handle(c, { activity: d.id }),
+  sessionRecord: (c, d) => activityActions.dashboard.handle(c, { activity: d.id, preferReport: true }),
   planning: (c) => {
     requireStaff(c)
     return activityActions.calendar.handle(c)
@@ -48,7 +49,7 @@ export const workspace = action(
   { section: z.enum(Object.keys(reads)), id: id.optional(), index: z.int().min(0).max(100000).optional() },
   async (c, d) => {
     check(
-      ['person', 'manage'].includes(d.section) === !!d.id &&
+      ['person', 'manage', 'sessionRecord'].includes(d.section) === !!d.id &&
         (d.index === undefined || d.section === 'updates'),
       'Check the requested page.',
       400,

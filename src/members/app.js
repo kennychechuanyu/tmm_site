@@ -31,10 +31,12 @@ function endReview() {
 }
 // Only request the data for this navigation. Never pass a claim, private link
 // or other unrecognized fragment to the server as a page identifier.
-async function pageData(tab, id) {
+async function pageData(tab, id, selected) {
   const section = tab || 'overview'
-  if (['person', 'manage'].includes(section) && /^[a-f0-9-]{36}$/i.test(id))
-    return api('workspace', { section, id })
+  if (['person', 'manage'].includes(section) && /^[a-f0-9-]{36}$/i.test(id)) {
+    const record = section === 'manage' && (!selected || ['roster', 'messages'].includes(selected))
+    return api('workspace', { section: record ? 'sessionRecord' : section, id })
+  }
   if (section === 'updates')
     return api('workspace', { section, index: /^\d{1,5}$/.test(id) ? Number(id) : 0 })
   if (['statement', 'certificate', 'attendance'].includes(section))
@@ -86,7 +88,7 @@ app.load = async (proof) => {
     // People and certificate verification do not need the account, activity or board screens.
     const [{ state, page }, pages] = app.directory || reviewing || verifying
       ? [{ state: {} }, null]
-      : await Promise.all([pageData(tab, id), import('./member-pages.js').then((mod) => mod.prepare(tab))])
+      : await Promise.all([pageData(tab, id, selected), import('./member-pages.js').then((mod) => mod.prepare(tab))])
     if (current !== revision) return
     if (app.state.view !== state.view) app.lastReview = app.enroll = app.newAddress = app.reviewLater = null
     app.state = state

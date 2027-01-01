@@ -48,10 +48,11 @@ export async function network(page) {
     const trend = growth.filter((m) => m.month.startsWith(period))
     const scale = Math.max(...trend.map((m) => m.members), 1)
     const unique = contributors.find((r) => String(r.year ?? '') === period)
+    const imported = data.some((r) => r.imported)
     const metrics = [
       ['Sessions ended', ended.length],
-      ['Recorded attendances', sum(data, 'attendance')],
-      ['Confirmed bookings', sum(data, 'registered')],
+      ['Attendance', sum(data, 'attendance')],
+      ['Registrations', sum(data, 'registered')],
       ['Distinct organizers', unique?.organizers || 0],
       ['Contributors', unique?.contributors || 0],
       ['Approved service roles', sum(data, 'contributions')],
@@ -79,10 +80,19 @@ export async function network(page) {
           'Capacity',
           'Confirmed',
           'Waitlisted',
-          'Recorded attendances',
+          'Attendance',
           'Organizers',
           'Approved service roles',
           'Issued service certificates',
+          'Registration and attendance source',
+          'Teams cancellations',
+          'Teams unidentified',
+          'Teams participant records',
+          'During programme',
+          'Outside programme only',
+          'Teams connections',
+          'Registrations with participant records',
+          'Registrations with multiple records',
         ],
         ...data.map((r) => [
           r.title,
@@ -95,9 +105,20 @@ export async function network(page) {
           r.organizers,
           r.contributions,
           r.issued,
+          r.imported ? 'Microsoft Teams' : 'My TMM',
+          r.cancelled,
+          r.unidentified,
+          r.listed,
+          r.during,
+          r.imported ? r.listed - r.during : null,
+          r.connections,
+          r.linked,
+          r.multiple,
         ]),
       ])
     return html`${stats(metrics)}
+      ${imported && html`<p>Registration and attendance include the final Teams counts for the inaugural webinar.
+        Open its session record for the breakdown.</p>`}
       <div class="actions">
         ${btn('Download overview (.csv)', csv)}<small
           >Current snapshot and selected period · no personal records</small
@@ -106,9 +127,9 @@ export async function network(page) {
       ${fold(
         'How these figures are counted',
         html`<p>
-            Sessions use the UTC start year. Cancelled and proposed sessions are excluded. Bookings include
-            future sessions. Attendance counts a person once per session, using marked attendance or an
-            approved attendance record. Missing attendance is unknown.
+            Sessions use the UTC start year. Cancelled and proposed sessions are excluded. Registrations
+            include confirmed places at future sessions. For sessions run through My TMM, each person
+            counts once per session if marked present or approved for attendance. Missing attendance is unknown.
           </p>
           <p>
             Approved service roles include offers awaiting acceptance and issued certificates. Organizers and
@@ -117,7 +138,7 @@ export async function network(page) {
           </p>
           <p>
             Membership change counts terms started minus terms ended. Imported members appear when their terms
-            were recorded in My TMM. Historical registrations and attendance may be incomplete.
+            were recorded in My TMM.
           </p>`,
       )}
       <h3>Membership history</h3>
@@ -147,8 +168,7 @@ export async function network(page) {
             <div>
               <a href=${'#manage/' + r.id}>${r.title} →</a>
               <small
-                >${date(r.starts)} · ${r.registered} registered · ${r.attendance} recorded
-                ${r.attendance === 1 ? 'attendance' : 'attendances'} · ${r.contributions} approved service
+                >${date(r.starts)} · ${r.registered} registered · ${r.imported ? r.attendance + ' attended (Teams)' : r.attendance + ' marked present'} · ${r.contributions} approved service
                 ${r.contributions === 1 ? 'role' : 'roles'}</small
               >
             </div>

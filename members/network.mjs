@@ -3,7 +3,8 @@ import { recipients } from './mailing-list.mjs'
 
 // Only aggregates and published session titles cross the staff boundary.
 // Contributions count roles. Attendance counts one person per session even
-// when both a registration and an attendance certificate exist.
+// when both a registration and an attendance certificate exist. For imported
+// sessions the source totals replace both counts, so claims never inflate them.
 export const networkActions = {
   networkOverview: action({}, async (c) => {
     requireStaff(c)
@@ -53,12 +54,14 @@ export const networkActions = {
         count(DISTINCT person) FILTER(WHERE role IN ('lead','co','organizer'))::int AS organizers
       FROM recognition WHERE role NOT IN ('attendance','reading','challenge') AND state IN ('offered','issued')
       GROUP BY activity
-    ) SELECT a.id,a.title,a.starts,a.ends,a.kind,a.capacity,a.registration_paused,
-      coalesce(b.registered,0) AS registered,coalesce(b.waiting,0) AS waiting,
+    ) SELECT a.id,a.title,a.starts,a.ends,a.kind,CASE WHEN t.activity IS NULL THEN a.capacity END AS capacity,a.registration_paused,
+      coalesce(t.registered,b.registered,0) AS registered,CASE WHEN t.activity IS NULL THEN coalesce(b.waiting,0) END AS waiting,
+      t.activity IS NOT NULL AS imported,t.cancelled,t.during,t.unidentified,t.listed,t.connections,t.linked,t.multiple,
       coalesce(v.contributions,0) AS contributions,coalesce(v.issued,0) AS issued,
       coalesce(v.organizers,0) AS organizers,
-      (SELECT count(*)::int FROM present p WHERE p.activity=a.id) AS attendance
+      coalesce(t.reported,(SELECT count(*)::int FROM present p WHERE p.activity=a.id)) AS attendance
       FROM activity a LEFT JOIN bookings b ON b.activity=a.id LEFT JOIN service v ON v.activity=a.id
+      LEFT JOIN session_report t ON t.activity=a.id AND a.state='closed' AND a.inaugural
       WHERE a.state IN ('open','closed') ORDER BY a.starts DESC,a.id`)
     const contributors = await c.all(`SELECT extract(year FROM a.starts)::int AS year,
       count(DISTINCT r.person)::int AS contributors,

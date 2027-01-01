@@ -146,13 +146,17 @@ export function managedSessions(events) {
     if (title === 'Scheduled') rows.reverse()
     return html`<h2>${title}</h2>${rows.map((a) => {
       const published = ['open','closed'].includes(a.state)
+      const imported = a.report_registered != null
+      const summary = imported
+        ? a.report_registered + ' registered · ' + a.report_attendance + ' attended (Teams)'
+        : a.seats + ' / ' + a.capacity + ' registered'
       return html`<div class="workspace-line">
         <div><h3>${a.title}</h3>
-          <small>${stamp(a.starts)} · ${sessionProgress({...a,recognized:false})}${published ? ' · ' + a.seats + ' / ' + a.capacity + ' registered' : ''}</small>
+          <small>${stamp(a.starts)} · ${sessionProgress({...a,recognized:false})}${published ? ' · ' + summary : ''}</small>
         </div>
         <div class="actions">
-          ${published && html`<a href=${'#manage/'+a.id+'/roster'}>Registrations</a><a href=${'#manage/'+a.id+'/messages'}>Messages</a>`}
-          <a href=${'#manage/'+a.id}>Manage →</a>
+          ${published && !imported && html`<a href=${'#manage/'+a.id+'/roster'}>Registrations</a><a href=${'#manage/'+a.id+'/messages'}>Messages</a>`}
+          <a href=${'#manage/'+a.id}>${imported ? 'Session record' : 'Manage'} →</a>
         </div>
       </div>`
     })}`
@@ -241,11 +245,35 @@ export async function activities(selected, ticket, page) {
       </article>`
     })}`
 }
+
+function sessionReport(a, r) {
+  const timeZone = 'Europe/Brussels'
+  const time = (t) => new Date(t).toLocaleTimeString('en-GB', { timeZone, timeStyle: 'short' })
+  return html`<section id="session-report">
+    <h2>Registration & attendance</h2>
+    <p>Final Microsoft Teams reports · ${new Date(a.starts).toLocaleDateString('en-GB', { timeZone, dateStyle: 'long' })}</p>
+    <dl class="network-stats">
+      <div><dt>Registered</dt><dd>${r.registered}</dd></div>
+      <div><dt>Cancelled</dt><dd>${r.cancelled}</dd></div>
+      <div><dt>Teams attendance</dt><dd>${r.reported}</dd></div>
+      <div><dt>During the programme</dt><dd>${r.during}</dd></div>
+    </dl>
+    <p>Teams counted ${r.listed} participant records and ${r.unidentified} unidentified participants.
+      Of the ${r.listed} records with connection times, ${r.during} overlapped the programme
+      (${time(a.starts)}–${time(a.ends)} Brussels time) and ${r.listed - r.during} fell entirely outside it.</p>
+    ${fold('How to read these figures', html`<p>Registered excludes the ${r.cancelled} cancellations.
+        The ${r.connections} connections include people leaving and rejoining.</p>
+      <p>${r.linked} registrations were linked to at least one participant record.
+        ${r.multiple} were linked to several. People could share a link or join without one,
+        so the reports cannot give a reliable attendance rate for registrants.</p>`)}
+    <p><small>Only totals were imported. Individual attendance and certificates are reviewed separately
+      under Recognition.</small></p>
+  </section>`
+}
+
 export async function manage(activity, selected, page) {
-  const { event: a, roster, team, duties, messages, mailSignature, candidates: directory } = page ?? await api('dashboard', { activity })
+  const { event: a, report, roster = [], team, duties = [], messages, mailSignature, candidates: directory } = page ?? await api('dashboard', { activity })
   const { staff, me } = app.state
-  const people = staff ? directory : roster.filter((p) => p.state === 'registered')
-  const candidates = people.filter((p) => p.id !== me.id && !['left', 'suspended'].includes(p.status))
   const started = new Date(a.starts) <= new Date(),
     ended = new Date(a.ends) <= new Date()
   function filterDuties() {
@@ -271,21 +299,24 @@ export async function manage(activity, selected, page) {
   const tabs = {
     [base+'details']: 'Details & team',
     ...(published && {
-      [base+'roster']: 'Registrations',
-      [base+'messages']: 'Event communications',
+      [base+'roster']: report ? 'Session record' : 'Registrations',
+      ...(!report && { [base+'messages']: 'Event communications' }),
     }),
     ...((published || duties.length) && {[base+'recognition']:'Recognition'}),
   }
-  const fallback = published ? ended ? 'recognition' : 'roster' : 'details'
+  const fallback = !published ? 'details' : ended && !report ? 'recognition' : 'roster'
   const view = Object.hasOwn(tabs,base+selected) ? selected
     : duties.some(d => d.id===selected) ? 'recognition' : fallback
   const head = html`<a href=${staff ? '#planning' : '#activities/hosting'}>← ${staff ? 'Manage sessions' : 'Sessions you organize'}</a>
     ${heading(a.title, stamp(a.starts) + ' · ' + zone + ' · ' + sessionProgress({...a,seats,recognized:false}), 'Organizer dashboard')}
     ${sections('Manage this session', tabs, base+view)}`
+  if (report && view === 'roster') return html`${head}${sessionReport(a, report)}`
   if (view === 'roster' || view === 'messages') return html`${head}${await registrationTools(a,roster,messages,view,mailSignature)}`
+  const people = staff ? directory : roster.filter((p) => p.state === 'registered')
+  const candidates = people.filter((p) => p.id !== me.id && !['left', 'suspended'].includes(p.status))
   if (view === 'details') return html`${head}
     <p class="prose-text">${a.notes}</p>
-    <p>${stamp(a.starts)} – ${stamp(a.ends)} · Capacity ${a.capacity}</p>
+    <p>${stamp(a.starts)} – ${stamp(a.ends)}${report ? '' : ' · Capacity ' + a.capacity}</p>
     <div class="actions">
       ${staff && a.proposer !== me.id && a.state === 'proposed' && !started && act('Approve and open', 'decideEvent', { activity, state: 'open' }, 'primary')}
       ${a.state === 'open' && ended && act('Close activity', 'decideEvent', { activity, state: 'closed' })}

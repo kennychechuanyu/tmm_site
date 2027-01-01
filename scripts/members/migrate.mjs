@@ -46,7 +46,8 @@ export async function migrate(config) {
   const options = await readFile(new URL('../../members/bulletin-options.sql', import.meta.url), 'utf8')
   const tools = await readFile(new URL('../../members/event-tools.sql', import.meta.url), 'utf8')
   const formatting = await readFile(new URL('../../members/mail-format.sql', import.meta.url), 'utf8')
-  await transaction(pool, ({ db }) => db.query([list, options, tools, formatting].join('\n')))
+  const report = await readFile(new URL('../../members/session-report.sql', import.meta.url), 'utf8')
+  await transaction(pool, ({ db }) => db.query([list, options, tools, formatting, report].join('\n')))
 }
 
 export async function grants(pool) {

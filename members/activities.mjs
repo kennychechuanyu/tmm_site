@@ -102,7 +102,7 @@ export const activityActions = {
     requireMember(c)
     const events = await c.all(
       `SELECT a.id,a.title,a.notes,a.starts,a.ends,a.capacity,a.kind,a.state,a.inaugural,a.registration_paused,a.calendar_revision,
-      r.state AS booking,r.attended,
+      r.state AS booking,r.attended,t.registered AS report_registered,t.reported AS report_attendance,
       CASE WHEN r.state='waitlist' THEN (SELECT count(*)::int FROM registration q JOIN person pq ON pq.id=q.person
         WHERE q.activity=a.id AND q.state='waitlist' AND pq.status='member'
           AND (q.entered,q.person)<=(r.entered,r.person)) END AS position,
@@ -112,6 +112,8 @@ export const activityActions = {
       (SELECT count(*)::int FROM registration WHERE activity=a.id AND state='registered') AS seats
       FROM activity a LEFT JOIN registration r ON r.activity=a.id AND r.person=$1
       LEFT JOIN organizer o ON o.activity=a.id AND o.person=$1 AND o.expires>now()
+      LEFT JOIN session_report t ON t.activity=a.id AND a.inaugural AND a.state='closed'
+        AND $3 AND ($2 OR o.person IS NOT NULL)
       WHERE a.state IN ('open','closed') OR a.proposer=$1 OR o.person IS NOT NULL OR r.person IS NOT NULL OR $2
       ORDER BY a.starts DESC`,
       c.me.id,
@@ -365,9 +367,21 @@ export const activityActions = {
       return { note: 'Booking cancelled. The member has been notified in My TMM.' }
     },
   ),
-  dashboard: action({ activity: id }, async (c, { activity }) => {
+  dashboard: action({ activity: id }, async (c, { activity, preferReport }) => {
     const event = await managed(c, activity)
     if (event.ends <= new Date() || event.state !== 'open') delete event.meeting_url
+    const report = event.inaugural && event.state === 'closed'
+      ? await c.one(
+          `SELECT registered,cancelled,reported,unidentified,listed,during,connections,linked,multiple
+            FROM session_report WHERE activity=$1`,
+          activity,
+        )
+      : null
+    if (preferReport && report) {
+      // The totals view does not need the directory, recognition records or mail settings.
+      const { id, title, starts, ends, state } = event
+      return { event: { id, title, starts, ends, state }, report }
+    }
     const roster = await c.all(
       `SELECT p.id,p.name,p.institution,r.state,r.attended,
         to_char(r.entered,'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS entered,
@@ -403,7 +417,7 @@ export const activityActions = {
       WHERE m.activity=$1 GROUP BY m.id,p.name ORDER BY m.created_at DESC`,
       activity,
     )
-    return { event, roster, team, duties, candidates, messages, mailSignature: await savedSignature(c) }
+    return { event, report, roster, team, duties, candidates, messages, mailSignature: await savedSignature(c) }
   }),
   attendance: action(
     { activity: id, person: id, attended: z.boolean(), entered: z.iso.datetime().optional() },
